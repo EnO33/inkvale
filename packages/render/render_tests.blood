@@ -401,3 +401,70 @@ test "every villager and every wild plant has a mesh of its own" {
         assert mesh.pick.vertices > 0u32
     }
 }
+
+/// A world whose traveller is at Mill Brook, with every way open.
+priv fn at_the_brook() -> inkvale.sim.World {
+    let world = meadow()
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Ink }) }
+    world.settle_in(.MillBrook, inkvale.sim.Player {})
+    world
+}
+
+test "water is drawn only where there is a pond, flat, at the height it stands at" {
+    assert water_mesh(meadow()).vertices == 0u32
+    let world = at_the_brook()
+    let water = water_mesh(world)
+    assert water.vertices > 0u32
+    // Below the banks, above the bed in the middle.
+    let .Some(pond) = world.zone.pond else { assert false; return }
+    let level = water_level(world)
+    assert level < metres(world.zone.level_mm())
+    assert level > metres(world.terrain.height_at(pond.at.x, pond.at.z)) + 1.0
+}
+
+test "a line in the water and a bite change what is drawn" {
+    let world = at_the_brook()
+    world.rod = .Reed
+    let bank = world.bank(0)
+    world.put_player(inkvale.sim.Player { x: bank.x, z: bank.z })
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let view = View { calm: true, ..test_view(detail) }
+    let _ = renderer.draw(world, view)
+    let before = renderer.draw(world, view)
+    let _ = world.apply(.Cast(0))
+    let waiting = renderer.draw(world, view)
+    // The float is one more thing to draw.
+    assert waiting.len() > before.len()
+    for _ in 0..300u32 {
+        if world.biting() { break }
+        world.step(inkvale.sim.Intent {})
+    }
+    assert world.biting()
+    let biting = renderer.draw(world, view)
+    assert biting.len() == waiting.len() && biting != waiting
+}
+
+test "a shoal that gave its fish casts no shadow until it bites again" {
+    let world = at_the_brook()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let view = View { calm: true, ..test_view(detail) }
+    let _ = renderer.draw(world, view)
+    let all = renderer.draw(world, view).len()
+    world.shoals[2].ready_at = world.tick + 1000
+    assert renderer.draw(world, view).len() < all
+}
+
+test "the mill has a wheel, and only a place with a mill has one to turn" {
+    assert wheel_mesh().vertices > 0u32
+    assert wheel_place(meadow(), 0.0) == .None
+    let world = at_the_brook()
+    let .Some(still) = wheel_place(world, 0.0) else { assert false; return }
+    let .Some(turned) = wheel_place(world, 1.0) else { assert false; return }
+    assert still != turned
+    // The wheel's middle stays where it hangs, whatever its turn.
+    let hub = still.transform_point3(rgb(0.0, 0.0, 0.0))
+    let turned_hub = turned.transform_point3(rgb(0.0, 0.0, 0.0))
+    assert std.f32.abs(hub.x - turned_hub.x) < 0.001 && std.f32.abs(hub.y - turned_hub.y) < 0.001
+}

@@ -1,0 +1,142 @@
+/// Fishing: shoals in a pond, a line cast at one, a bite to wait for and to answer in time.
+namespace inkvale.sim
+
+/// The traveller's fishing rod.
+@derive(Copy, Eq, Show)
+pub enum Rod {
+    Missing
+    /// Reaches the shoals near the bank.
+    Reed
+    /// Reaches the deep water too.
+    Long
+}
+
+/// How far a rod casts.
+pub fn Rod.reach_mm(rod: Rod) -> i32 {
+    match rod {
+        .Missing => 0i32,
+        .Reed => 2700i32,
+        .Long => 5200i32,
+    }
+}
+
+/// The traveller stands this far outside the line they can wade to when fishing.
+priv const BANK_CLEAR_MM: i32 = 60i32
+/// A bite comes between these many ticks after the cast, or after a bite was missed.
+priv const BITE_SOONEST: u64 = 45
+priv const BITE_SPREAD: u64 = 75
+/// How long a bite lasts: a little over a second, and half a second more per level
+/// of fishing beyond the first.
+priv const BITE_TICKS: u64 = 40
+priv const BITE_TICKS_PER_LEVEL: u64 = 15
+/// Hours before a shoal that gave a fish bites again; one less for a practised fisher.
+priv const WARY_HOURS: u64 = 2
+priv const FISH_XP: u32 = 2u32
+
+/// A shoal in the pond of the place the traveller is in.
+@derive(Copy, Eq)
+pub struct Shoal {
+    pub x: i32
+    pub z: i32
+    pub fish: inkvale.content.Item
+    pub deep: bool
+    /// The tick from which it bites again.
+    pub ready_at: u64
+}
+
+pub fn Shoal.ready(s: Shoal, tick: u64) -> bool {
+    tick >= s.ready_at
+}
+
+/// The line in the water: at which shoal, and when the next bite begins.
+@derive(Copy, Eq, Show)
+pub struct Line {
+    pub shoal: u64
+    pub bite_at: u64
+}
+
+/// The shoals of a zone's pond; none in a zone without one.
+priv fn shoals_of(zone: inkvale.content.Zone) -> Vec<Shoal> {
+    let shoals: Vec<Shoal> = []
+    let .Some(pond) = zone.pond else { return shoals }
+    for swim in pond.shoals() {
+        shoals.push(Shoal { x: swim.at.x, z: swim.at.z, fish: swim.fish, deep: swim.deep, ready_at: 0 })
+    }
+    shoals
+}
+
+/// Where the traveller stands to fish shoal `index`: as far out as they can wade.
+pub fn World.bank(w: World, index: u64) -> inkvale.content.Spot {
+    let shoal = w.shoals[index]
+    let at = inkvale.content.Spot { x: shoal.x, z: shoal.z }
+    let .Some(pond) = w.zone.pond else { return at }
+    pond.stand(inkvale.content.Swim { at, fish: shoal.fish, deep: shoal.deep }, BANK_CLEAR_MM)
+}
+
+/// How far the traveller is from shoal `index`.
+priv fn cast_length(w: World, index: u64) -> i64 {
+    distance((w.player.x - w.shoals[index].x).to_i64(), (w.player.z - w.shoals[index].z).to_i64())
+}
+
+/// The rod that reaches shoal `index` from the bank.
+priv fn rod_for(w: World, index: u64) -> Rod {
+    if w.shoals[index].deep { .Long } else { .Reed }
+}
+
+/// Whether shoal `index` has something to catch and is near enough for the rod it
+/// takes, whether or not the traveller has that rod: without it, trying says so.
+priv fn in_sight(w: World, index: u64) -> bool {
+    w.shoals[index].ready(w.tick) && cast_length(w, index) <= rod_for(w, index).reach_mm().to_i64()
+}
+
+/// How long a bite lasts for this traveller.
+priv fn bite_ticks(w: World) -> u64 {
+    BITE_TICKS + BITE_TICKS_PER_LEVEL * (w.skills.level(.Fishing).to_u64() - 1)
+}
+
+/// When the next bite begins for a line that is in the water from `tick` on: soon, but
+/// never at the same moment twice.
+priv fn next_bite(w: World, shoal: u64, tick: u64) -> u64 {
+    tick + BITE_SOONEST + std.rand.splitmix_word(w.zone.seed + shoal, tick) % BITE_SPREAD
+}
+
+/// Whether a fish is on the line right now.
+pub fn World.biting(w: World) -> bool {
+    let .Some(line) = w.line else { return false }
+    w.tick >= line.bite_at && w.tick < line.bite_at + bite_ticks(w)
+}
+
+/// A bite that nobody answered passes, and another comes.
+priv fn nibble(mut w: World) {
+    let .Some(line) = w.line else { return }
+    if w.tick >= line.bite_at + bite_ticks(w) { w.line = .Some(Line { shoal: line.shoal, bite_at: next_bite(w, line.shoal, w.tick) }) }
+}
+
+/// Casts the line at a shoal.
+priv fn cast(mut w: World, index: u64) -> Vec<Event> {
+    if index >= w.shoals.len() { return refused(.NothingThere) }
+    if w.rod == .Missing { return refused(.NoRod) }
+    if !w.shoals[index].ready(w.tick) { return refused(.NothingThere) }
+    if !in_sight(w, index) { return refused(.TooFar) }
+    if w.rod.reach_mm() < rod_for(w, index).reach_mm() { return refused(.OutOfCast) }
+    // The traveller turns to the water.
+    let (face_x, face_z) = towards(w.shoals[index].x - w.player.x, w.shoals[index].z - w.player.z)
+    w.player = Player { face_x, face_z, moving: false, ..w.player }
+    w.line = .Some(Line { shoal: index, bite_at: next_bite(w, index, w.tick) })
+    [Event.LineCast]
+}
+
+/// Brings the line in: with a fish during a bite, with nothing at any other moment.
+priv fn reel(mut w: World) -> Vec<Event> {
+    let .Some(line) = w.line else { return refused(.NothingThere) }
+    let caught = w.biting()
+    w.line = .None
+    if !caught { return [Event.ReeledEmpty] }
+    let fish = w.shoals[line.shoal].fish
+    let hours = if w.skills.level(.Fishing) >= 3u32 { WARY_HOURS - 1 } else { WARY_HOURS }
+    w.shoals[line.shoal].ready_at = w.tick + hours * TICKS_PER_HOUR
+    w.bag.add(fish, 1u32)
+    let events: Vec<Event> = [Event.Gained { item: fish, count: 1u32 }]
+    earn(mut w, .Fishing, FISH_XP, mut events)
+    events
+}

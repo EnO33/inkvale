@@ -49,5 +49,20 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
             },
             .Enough | .Quest { .. } => "Tomorrow, dear. My shelves are only so long.",
         },
+        .Tomas => match line {
+            .Hello => "Mind the bank, it's soft. I'm Tomas. I fished this pond every day of my life, until it went still. Now I mostly look at it.",
+            .Chat(turn) => match turn {
+                0u32 => "Water that doesn't move isn't resting. It's waiting.",
+                1u32 => "A minnow is not a small trout. People get that wrong.",
+                _ => "The mill used to talk all day. You stop hearing a thing like that, and then you miss it.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "A fish like that. Well. You've the patience for it, then.",
+                .Likes => "That'll go well with supper. Thanks.",
+                .Neutral => "Thank you. I'll keep it dry.",
+                .Dislikes => "Hm. Not one for the pond, that.",
+            },
+            .Enough | .Quest { .. } => "One's plenty for a day. Keep the rest.",
+        },
     }
 }

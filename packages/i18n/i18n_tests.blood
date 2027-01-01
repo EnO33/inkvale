@@ -5,6 +5,7 @@ priv fn every_text() -> Vec<Text> {
     let texts: Vec<Text> = [
         .Title, .Tagline, .SceneLabel, .FrameRate(60u32), .Graphics(true), .Graphics(false),
         .WalkHint, .ContextLost, .Journal, .UnderWay, .Finished, .NoQuests, .AllDone, .CanGiven, .GoalWater, .Away(12u32), .Map, .YouAreHere, .GoalIsHere,
+        .Mind, .Pull, .RodGiven, .LineCast, .Bite, .ReeledEmpty, .NoRod, .OutOfCast,
         .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
         .Sow, .Water, .Watered(1u32), .Watered(3u32), .NoCan, .NothingToWater, .SeedChoice,
         .UseBench, .Workbench, .NoRecipes, .CanFitted, .Lacking, .Skills,
@@ -51,6 +52,11 @@ priv fn every_text() -> Vec<Text> {
             texts.push(.Restore { place, stage })
             texts.push(.GoalRestore { place, stage })
         }
+    }
+    for item in inkvale.content.ITEMS {
+        if item.kind() != .Fish { continue }
+        texts.push(.Cast(item))
+        texts.push(.GoalFish(item))
     }
     for place in inkvale.content.PLACES {
         texts.push(.Place(place))
@@ -149,9 +155,21 @@ test "french counts zero and one as singular, and its adjectives agree" {
     assert Lang.Fr.say(.ItemName { item: .Radish, count: 5u32 }) == "radis"
 }
 
-test "every item has a singular and a plural name in english" {
+test "every item has a singular and a plural name in english, the same only for fish that take none" {
     for item in inkvale.content.ITEMS {
-        assert Lang.En.say(.ItemName { item, count: 1u32 }) != Lang.En.say(.ItemName { item, count: 2u32 })
+        let same = Lang.En.say(.ItemName { item, count: 1u32 }) == Lang.En.say(.ItemName { item, count: 2u32 })
+        // One trout, two trout; one carp, two carp.
+        assert same == (item == .Trout || item == .Carp)
+    }
+}
+
+test "every item has its own name, in both languages" {
+    for lang in LANGS {
+        for i in 0..inkvale.content.ITEMS.len() {
+            for j in (i + 1)..inkvale.content.ITEMS.len() {
+                assert lang.say(.ItemName { item: inkvale.content.ITEMS[i], count: 1u32 }) != lang.say(.ItemName { item: inkvale.content.ITEMS[j], count: 1u32 })
+            }
+        }
     }
 }
 

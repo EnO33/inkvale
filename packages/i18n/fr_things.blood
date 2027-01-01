@@ -6,6 +6,7 @@ priv fn french_place(place: inkvale.content.Place) -> str {
     match place {
         .Meadow => "La Prairie",
         .Hollow => "Le Creux",
+        .MillBrook => "Le Ru du Moulin",
     }
 }
 
@@ -14,6 +15,7 @@ priv fn french_place_in_sentence(place: inkvale.content.Place) -> str {
     match place {
         .Meadow => "la Prairie",
         .Hollow => "le Creux",
+        .MillBrook => "le Ru du Moulin",
     }
 }
 
@@ -22,6 +24,7 @@ priv fn french_to_place(place: inkvale.content.Place) -> str {
     match place {
         .Meadow => "à la Prairie",
         .Hollow => "au Creux",
+        .MillBrook => "au Ru du Moulin",
     }
 }
 
@@ -29,7 +32,7 @@ priv fn french_to_place(place: inkvale.content.Place) -> str {
 priv fn french_agreed(place: inkvale.content.Place, participle: str) -> str {
     match place {
         .Meadow => "${participle}e",
-        .Hollow => participle,
+        .Hollow | .MillBrook => participle,
     }
 }
 
@@ -38,6 +41,7 @@ priv fn french_skill(skill: inkvale.content.Skill) -> str {
         .Foraging => "Cueillette",
         .Farming => "Jardinage",
         .Crafting => "Artisanat",
+        .Fishing => "Pêche",
     }
 }
 
@@ -51,6 +55,8 @@ priv fn french_bonus(skill: inkvale.content.Skill, level: u32) -> str {
         (.Farming, 3u32) => "\u{00a0}: chaque récolte donne un de plus",
         (.Crafting, 2u32) => "\u{00a0}: la ficelle se fait par deux",
         (.Crafting, 3u32) => "\u{00a0}: l'encre se fait par deux",
+        (.Fishing, 2u32) => "\u{00a0}: une touche dure plus longtemps",
+        (.Fishing, 3u32) => "\u{00a0}: les bancs reviennent plus vite",
         _ => "",
     }
 }
@@ -76,14 +82,17 @@ priv fn french_item(item: inkvale.content.Item, plural: bool) -> str {
         .Posy => if plural { "petits bouquets" } else { "petit bouquet" },
         .Woad => if plural { "feuilles de guède" } else { "feuille de guède" },
         .BluePigment => if plural { "godets de bleu guède" } else { "godet de bleu guède" },
+        .Minnow => if plural { "vairons" } else { "vairon" },
+        .Trout => if plural { "truites de ruisseau" } else { "truite de ruisseau" },
+        .Carp => if plural { "carpes miroir" } else { "carpe miroir" },
     }
 }
 
 /// Whether an item's name is feminine, which decides "un" or "une".
 priv fn french_feminine(item: inkvale.content.Item) -> bool {
     match item {
-        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad => true,
-        .Pebble | .Reed | .Mint | .Radish | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .Posy => false,
+        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad | .Trout | .Carp => true,
+        .Pebble | .Reed | .Mint | .Radish | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .Posy | .Minnow => false,
     }
 }
 

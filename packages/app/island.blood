@@ -29,6 +29,8 @@ pub struct State {
     pub browser_lang: inkvale.i18n.Lang
     /// Whether the browser asks for reduced motion, used until the player chooses.
     pub browser_calm: bool
+    /// What the action button last offered for the target.
+    pub offered: Option<inkvale.sim.Offer>
     /// The goal as the HUD last showed it.
     pub pointer: Option<inkvale.ui.Pointer>
     /// How much of the page is still bare after the traveller arrived in a place.
@@ -88,6 +90,7 @@ priv fn init(move _props: ()) -> State {
         may_save: false,
         browser_lang: .En,
         browser_calm: false,
+        offered: .None,
         pointer: .None,
         turn: 0.0,
         time_s: 0.0,
@@ -218,8 +221,12 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
         s.stale = true
     }
     let target = s.world.target()
-    if target != s.target {
+    let offered = offered(s.world, target)
+    if target != s.target || offered != s.offered {
+        // A fish on the line is the one thing the player must be told at once.
+        if offered == .Some(.Pull) { s.notices.push(.Bite) }
         s.target = target
+        s.offered = offered
         s.stale = true
     }
     if s.notices.age(dt_ms) { s.stale = true }

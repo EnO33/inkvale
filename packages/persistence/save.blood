@@ -18,10 +18,12 @@
 /// and the stage, its time and the plants are stored per place under `places` instead
 /// of once. In older saves they are the Meadow's, and every other place is a sketch
 /// nobody has been to.
+/// Version 7: adds the fishing rod, and per place when each shoal bites again. A line
+/// in the water is not stored: loading brings it in.
 namespace inkvale.persistence
 
 /// The version `encode_world` writes.
-pub const SAVE_VERSION: u64 = 6
+pub const SAVE_VERSION: u64 = 7
 
 /// Where the game lives in the browser's local storage, and where a save that could
 /// not be read is set aside before a new game overwrites it.
@@ -47,7 +49,7 @@ pub fn encode_world(w: inkvale.sim.World) -> str {
         if place.index() > 0 { out.push(",") }
         out.push("\"${place.key()}\":${page_text(place, w.page(place))}")
     }
-    out.push("},\"can\":\"${can_key(w.can)}\",\"plots\":[")
+    out.push("},\"can\":\"${can_key(w.can)}\",\"rod\":\"${rod_key(w.rod)}\",\"plots\":[")
     for i in 0..w.plots.len() {
         if i > 0 { out.push(",") }
         out.push(plot_text(w.plots[i]))
@@ -96,8 +98,30 @@ priv fn page_text(place: inkvale.content.Place, page: inkvale.sim.Away) -> str {
         if i > 0 { out.push(",") }
         out.push("${page.ripe_at[i]}")
     }
+    out.push("],\"shoals\":[")
+    for i in 0..page.shoals_at.len() {
+        if i > 0 { out.push(",") }
+        out.push("${page.shoals_at[i]}")
+    }
     out.push("]}")
     out
+}
+
+priv fn rod_key(rod: inkvale.sim.Rod) -> str {
+    match rod {
+        .Missing => "none",
+        .Reed => "reed",
+        .Long => "long",
+    }
+}
+
+priv fn read_rod(key: str) -> inkvale.sim.Rod fails { LoadError } {
+    match key {
+        "none" => .Missing,
+        "reed" => .Reed,
+        "long" => .Long,
+        _ => fail .Unreadable,
+    }
 }
 
 priv fn can_key(can: inkvale.sim.Can) -> str {
@@ -139,7 +163,7 @@ priv fn read_world(root: std.json.Cursor) -> inkvale.sim.World fails { LoadError
         let places = root.field("places")?
         for place in inkvale.content.PLACES {
             // A place the save does not know stays a sketch nobody has been to.
-            if places.opt_field(place.key())? is .Some(entry) { w.set_page(place, read_page(entry, place, w.tick)?) }
+            if places.opt_field(place.key())? is .Some(entry) { w.set_page(place, read_page(entry, place, w.tick, version)?) }
         }
     } else {
         let meadow = inkvale.content.Place.Meadow
@@ -148,9 +172,11 @@ priv fn read_world(root: std.json.Cursor) -> inkvale.sim.World fails { LoadError
             stage: if version >= 5 { read_stage(root.field("stage")?.as_str()?)? } else { .Paint },
             restored_at: if version >= 5 { std.num.min(root.field("restored_at")?.as_u64()?, w.tick) } else { 0 },
             ripe_at: read_plants(root.field("plants")?, root.field("seed")?.as_u64()?, meadow)?,
+            shoals_at: [],
         }
         w.set_page(meadow, page)
     }
+    if version >= 7 { w.rod = read_rod(root.field("rod")?.as_str()?)? }
     if version >= 2 {
         w.can = read_can(root.field("can")?.as_str()?)?
         read_plots(mut w, root.field("plots")?)?
@@ -197,12 +223,24 @@ priv fn known_place(key: str) -> inkvale.content.Place fails { LoadError } {
 
 /// Reads how a place was left. A restoration cannot have happened after `tick`, the
 /// moment the game was saved.
-priv fn read_page(entry: std.json.Cursor, place: inkvale.content.Place, tick: u64) -> inkvale.sim.Away fails { LoadError, std.json.Bad } {
+priv fn read_page(entry: std.json.Cursor, place: inkvale.content.Place, tick: u64, version: u64) -> inkvale.sim.Away fails { LoadError, std.json.Bad } {
     inkvale.sim.Away {
         stage: read_stage(entry.field("stage")?.as_str()?)?,
         restored_at: std.num.min(entry.field("restored_at")?.as_u64()?, tick),
         ripe_at: read_plants(entry.field("plants")?, entry.field("seed")?.as_u64()?, place)?,
+        shoals_at: if version >= 7 { read_times(entry.field("shoals")?)? } else { [] },
     }
+}
+
+/// Reads a list of ticks.
+priv fn read_times(list: std.json.Cursor) -> Vec<u64> fails { std.json.Bad } {
+    let times: Vec<u64> = []
+    let rest = list
+    loop {
+        let .Some(entry) = rest.next_elem()? else { break }
+        times.push(entry.as_u64()?)
+    }
+    times
 }
 
 priv fn read_stage(key: str) -> inkvale.content.Stage fails { LoadError } {
@@ -280,11 +318,6 @@ priv fn read_player(c: std.json.Cursor) -> inkvale.sim.Player fails { LoadError,
 /// order, which only means something while the place grows from the same seed: a list
 /// written for another seed is dropped, and everything there is ripe.
 priv fn read_plants(list: std.json.Cursor, seed: u64, place: inkvale.content.Place) -> Vec<u64> fails { std.json.Bad } {
-    let ripe_at: Vec<u64> = []
-    let rest = list
-    loop {
-        let .Some(entry) = rest.next_elem()? else { break }
-        ripe_at.push(entry.as_u64()?)
-    }
+    let ripe_at = read_times(list)?
     if seed == place.zone().seed { ripe_at } else { [] }
 }

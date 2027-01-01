@@ -133,3 +133,52 @@ test "the introduction can be skipped from the journal, once" {
     assert !hud(s).can_skip_intro
     assert s.world.knows(.Twine) && s.notices.texts().contains(.QuestDone(.SteadyHand))
 }
+
+/// A game in which the traveller stands on the bank of the pond with a rod.
+priv fn by_the_pond() -> State {
+    let s = init(())
+    for place in inkvale.content.PLACES { s.world.set_page(place, inkvale.sim.Away { stage: .Ink }) }
+    s.world.settle_in(.MillBrook, inkvale.sim.Player {})
+    s.world.rod = .Reed
+    let bank = s.world.bank(0)
+    s.world.put_player(inkvale.sim.Player { x: bank.x, z: bank.z })
+    s.target = s.world.target()
+    s
+}
+
+test "the button casts, then minds the line, then says to pull when a fish is on" {
+    let s = by_the_pond()
+    let cmds = web.Cmds.new<Msg>()
+    let fish = s.world.shoals[0].fish
+    assert hud(s).action == .Some(.Cast(fish))
+    act(mut s)
+    assert hud(s).action == .Some(.Mind) && s.notices.texts().contains(.LineCast)
+    // Frames pass until the bite: the button changes without the target changing.
+    let told = false
+    for _ in 0..400u32 {
+        on_frame(mut s, web.FrameEvent { dt_ms: 33.4 }, mut cmds)
+        if hud(s).action == .Some(.Pull) {
+            told = s.notices.texts().contains(.Bite)
+            break
+        }
+    }
+    assert told
+    act(mut s)
+    assert s.notices.texts().contains(.Gained { item: fish, count: 1u32 })
+    assert hud(s).action != .Some(.Pull)
+}
+
+test "pulling too soon is told, and the line can be cast again" {
+    let s = by_the_pond()
+    act(mut s)
+    act(mut s)
+    assert s.notices.texts().contains(.ReeledEmpty)
+    assert hud(s).action == .Some(.Cast(s.world.shoals[0].fish))
+}
+
+test "without a rod, the pond says what is missing" {
+    let s = by_the_pond()
+    s.world.rod = .Missing
+    act(mut s)
+    assert s.notices.texts().contains(.NoRod)
+}

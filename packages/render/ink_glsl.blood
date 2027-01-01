@@ -22,6 +22,7 @@ uniform mat4 u_unproject;
 uniform vec4 u_wave;
 uniform vec2 u_stages;
 uniform float u_turn;
+uniform float u_time;
 uniform vec4 u_stick;
 uniform float u_stick_on;
 out vec4 o_color;
@@ -31,6 +32,8 @@ const vec3 INK = vec3(0.13, 0.12, 0.17);
 const vec3 GRAPHITE = vec3(0.38, 0.38, 0.43);
 const int BLANK = 0;
 const int SKY = 1;
+// The outline group of water, `INK_WATER` in the meshes.
+const int WATER = 44;
 
 float eye_depth(float raw) {
   float ndc = raw * 2.0 - 1.0;
@@ -78,11 +81,17 @@ float hatching(vec2 at, int shade, float gaps) {
 // The stage of the drawing at a pixel: the stage behind the wave where the wave has
 // passed, the stage before it elsewhere. `u_wave` is the wave's centre on the ground,
 // its radius and the width of its front; the sky follows the wave's progress as a whole.
-float stage_at(vec2 uv, float raw, int group, float ragged) {
+float stage_at(vec2 ground, int group, float ragged) {
   if (group == SKY) return mix(u_stages.x, u_stages.y, clamp(u_wave.z / 60.0, 0.0, 1.0));
-  vec4 world = u_unproject * vec4(uv * 2.0 - 1.0, raw * 2.0 - 1.0, 1.0);
-  float from_centre = length(world.xz / world.w - u_wave.xy) + ragged;
+  float from_centre = length(ground - u_wave.xy) + ragged;
   return mix(u_stages.y, u_stages.x, smoothstep(u_wave.z - u_wave.w, u_wave.z, from_centre));
+}
+
+// Glints on water: short bright strokes that drift, left as bare paper in the wash.
+float glint(vec2 ground) {
+  float across = sin(ground.x * 2.3 + 1.6 * sin(ground.y * 1.1 + u_time * 0.5));
+  float along = sin(ground.y * 5.1 - u_time * 0.35 + ground.x * 0.7);
+  return smoothstep(0.86, 0.97, across * along);
 }
 
 vec3 sky(vec2 uv, float px) {
@@ -119,11 +128,14 @@ void main() {
   float hatch = hatching(frag / px + shake * 5.0, tag & 3, tremor.g);
 
   // The front of the wave is ragged, like a wash spreading through wet paper.
-  float stage = stage_at((vec2(p) + 0.5) / u_size, raw, group, (tremor.g - 0.5) * 5.0);
+  vec4 world = u_unproject * vec4((vec2(p) + 0.5) / u_size * 2.0 - 1.0, raw * 2.0 - 1.0, 1.0);
+  vec2 ground = world.xz / world.w;
+  float stage = stage_at(ground, group, (tremor.g - 0.5) * 5.0);
   float inked = smoothstep(0.0, 1.0, stage);
   float painted = smoothstep(1.0, 2.0, stage);
   float tooth = grain.r - 0.5;
   vec3 wash = group == SKY ? sky(v_uv, px) : here.rgb;
+  if (group == WATER) wash = mix(wash, vec3(1.0), 0.6 * glint(ground));
   // Pigment settles into the hollows of the paper and pools where the wash was wettest.
   vec3 pigment = wash * (1.0 - 0.13 * tooth);
   pigment = mix(pigment, pigment * pigment * 1.06, 0.4 * grain.g);

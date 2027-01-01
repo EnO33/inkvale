@@ -195,7 +195,8 @@ test "whatever a quest asks to be made, an earlier quest has taught" {
 }
 
 test "a quest that asks for plots or a rose hands over a can or the recipe to begin with" {
-    assert Quest.SeedsRemember.hands_over().contains(.Can)
+    assert Quest.SeedsRemember.hands_over().contains(.Tool(.Can))
+    assert Quest.FirstCatch.hands_over().contains(.Tool(.Rod))
     assert Quest.BetterCan.hands_over().contains(.Teach(.CanRose))
 }
 
@@ -297,6 +298,12 @@ test "nobody's day puts them inside something that stands in their place" {
                 let dz = (stay.at.z - spot.z).to_i64()
                 assert dx * dx + dz * dz > 1000i64 * 1000i64
             }
+            if zone.pond is .Some(pond) {
+                let dx = (stay.at.x - pond.at.x).to_i64()
+                let dz = (stay.at.z - pond.at.z).to_i64()
+                let dry = (pond.radius_mm + 500i32).to_i64()
+                assert dx * dx + dz * dz > dry * dry
+            }
         }
     }
 }
@@ -329,4 +336,33 @@ test "what a place costs to restore can be made from what grows in places open b
         }
     }
     assert checked >= 8u32
+}
+
+test "a pond's shoals lie in its water, and each is fished from outside the deep" {
+    let ponds = 0u32
+    for place in PLACES {
+        let zone = place.zone()
+        let .Some(pond) = zone.pond else { continue }
+        ponds += 1u32
+        for swim in pond.shoals() {
+            let dx = (swim.at.x - pond.at.x).to_i64()
+            let dz = (swim.at.z - pond.at.z).to_i64()
+            assert dx * dx + dz * dz < pond.wade_mm.to_i64() * pond.wade_mm.to_i64()
+            assert swim.fish.kind() == .Fish && swim.fish.swims_in() == .Some(place)
+            let stand = pond.stand(swim, 0i32)
+            let sx = (stand.x - pond.at.x).to_i64()
+            let sz = (stand.z - pond.at.z).to_i64()
+            let from_middle = std.u64.isqrt((sx * sx + sz * sz).to_u64()).to_i64()
+            assert (from_middle - pond.wade_mm.to_i64()).abs() <= 2i64
+        }
+    }
+    assert ponds >= 1u32
+}
+
+test "a pond that could be waded across, or that leaves the clearing, is refused" {
+    let zone = Place.MillBrook.zone()
+    let .Some(pond) = zone.pond else { assert false; return }
+    assert !Zone { pond: .Some(Pond { wade_mm: pond.radius_mm, ..pond }), ..Place.MillBrook.zone() }.problems().is_empty()
+    assert !Zone { pond: .Some(Pond { at: Spot { x: zone.clearing_mm, z: 0i32 }, ..pond }), ..Place.MillBrook.zone() }.problems().is_empty()
+    assert !Zone { pond: .Some(Pond { depth_mm: FREEBOARD_MM, ..pond }), ..Place.MillBrook.zone() }.problems().is_empty()
 }

@@ -218,7 +218,30 @@ priv fn follow(mut w: World, goal: Goal) -> Vec<Event> {
             []
         }
         .Restore { .. } => w.apply(.Restore),
+        .Fish(_) => {
+            let shoal = shoal_at(w, goal.at)
+            if !w.shoals[shoal].ready(w.tick) {
+                w.step(Intent {})
+                return []
+            }
+            let events = w.apply(.Cast(shoal))
+            // A bite always comes within a few seconds.
+            for _ in 0..600u32 {
+                if w.biting() { break }
+                w.step(Intent {})
+            }
+            for event in w.apply(.Reel) { events.push(event) }
+            events
+        }
     }
+}
+
+/// The shoal that is fished from `bank`.
+priv fn shoal_at(w: World, bank: inkvale.content.Spot) -> u64 {
+    for i in 0..w.shoals.len() {
+        if w.bank(i) == bank { return i }
+    }
+    0
 }
 
 /// Plays by walking to wherever the goal points and doing what it says, and nothing
@@ -227,7 +250,9 @@ priv fn play(mut w: World, ticks: u64) -> bool {
     let until = w.tick + ticks
     while w.tick < until {
         let .Some(goal) = w.goal() else { return true }
-        if distance((w.player.x - goal.at.x).to_i64(), (w.player.z - goal.at.z).to_i64()) > (REACH_MM - 100i32).to_i64() {
+        // A shoal is fished from its own spot on the bank; anything else from within reach.
+        let near = if goal.doing is .Fish { .. } && goal.place == w.place { 450i64 } else { (REACH_MM - 100i32).to_i64() }
+        if distance((w.player.x - goal.at.x).to_i64(), (w.player.z - goal.at.z).to_i64()) > near {
             step_towards(mut w, goal.at)
             continue
         }

@@ -27,6 +27,8 @@ pub enum Fixture {
     House
     /// The dyer's drying racks.
     Racks
+    /// The old mill by the pond.
+    Mill
 }
 
 /// The radius of the circle a fixture keeps clear of feet.
@@ -34,6 +36,7 @@ pub fn Fixture.radius_mm(fixture: Fixture) -> i32 {
     match fixture {
         .House => 2700i32,
         .Racks => 1000i32,
+        .Mill => 2900i32,
     }
 }
 
@@ -42,6 +45,76 @@ pub fn Fixture.radius_mm(fixture: Fixture) -> i32 {
 pub struct Fixed {
     pub what: Fixture
     pub at: Spot
+}
+
+/// A pond: a round hollow in the clearing, filled to just below its banks.
+@derive(Copy, Eq, Show)
+pub struct Pond {
+    pub at: Spot
+    /// Where the hollow begins, measured from its middle.
+    pub radius_mm: i32
+    /// How far below the banks its middle lies.
+    pub depth_mm: i32
+    /// The traveller wades in as far as this from the middle, and no further.
+    pub wade_mm: i32
+}
+
+/// How far below the banks the water stands.
+pub const FREEBOARD_MM: i32 = 250i32
+/// Shoals near the bank swim this far inside the line the traveller can wade to; those
+/// of the deep water this far.
+priv const SHALLOW_SHOAL_MM: i32 = 1200i32
+priv const DEEP_SHOAL_MM: i32 = 3600i32
+
+/// A shoal of one kind of fish, which keeps to one part of a pond.
+@derive(Copy, Eq, Show)
+pub struct Swim {
+    pub at: Spot
+    pub fish: Item
+    /// Out in the deep water, where only a long rod reaches.
+    pub deep: bool
+}
+
+/// The sine of `step` twelfths of a turn, in thousandths.
+priv fn sine_of_twelfths(step: u32) -> i32 {
+    // Sines of 0, 30, 60 and 90 degrees; the rest of the circle by symmetry.
+    let quarter: [i32; 4] = [0i32, 500i32, 866i32, 1000i32]
+    let turn = step % 12u32
+    let folded = if turn % 6u32 <= 3u32 { turn % 6u32 } else { 6u32 - turn % 6u32 }
+    if turn < 6u32 { quarter[folded.to_u64()] } else { -quarter[folded.to_u64()] }
+}
+
+/// A point `from_middle` millimetres from the pond's middle, `step` twelfths of a turn round it.
+priv fn Pond.round(pond: Pond, from_middle: i32, step: u32) -> Spot {
+    Spot {
+        x: pond.at.x + from_middle * sine_of_twelfths(step + 3u32) / 1000i32,
+        z: pond.at.z + from_middle * sine_of_twelfths(step) / 1000i32,
+    }
+}
+
+/// The shoals of a pond: six near the bank, minnows and a couple of trout, and three out
+/// in the deep water, carp and a trout.
+pub fn Pond.shoals(pond: Pond) -> Vec<Swim> {
+    let shoals: Vec<Swim> = []
+    for k in 0..6u32 {
+        let fish: Item = if k % 3u32 == 2u32 { .Trout } else { .Minnow }
+        shoals.push(Swim { at: pond.round(pond.wade_mm - SHALLOW_SHOAL_MM, k * 2u32), fish, deep: false })
+    }
+    for k in 0..3u32 {
+        let fish: Item = if k == 1u32 { .Trout } else { .Carp }
+        shoals.push(Swim { at: pond.round(pond.wade_mm - DEEP_SHOAL_MM, k * 4u32 + 1u32), fish, deep: true })
+    }
+    shoals
+}
+
+/// Where the traveller stands to fish a shoal: on the line they can wade to, straight
+/// out from the pond's middle through the shoal, `clear_mm` outside that line.
+pub fn Pond.stand(pond: Pond, swim: Swim, clear_mm: i32) -> Spot {
+    let dx = (swim.at.x - pond.at.x).to_i64()
+    let dz = (swim.at.z - pond.at.z).to_i64()
+    let from_middle = std.num.max(std.u64.isqrt((dx * dx + dz * dz).to_u64()).to_i64(), 1i64)
+    let out = (pond.wade_mm + clear_mm).to_i64()
+    Spot { x: pond.at.x + (dx * out / from_middle).to_i32(), z: pond.at.z + (dz * out / from_middle).to_i32() }
 }
 
 /// A signpost where one place leads to another.
@@ -88,6 +161,13 @@ pub struct Zone {
     pub exits: Vec<Exit>
     /// What else stands here for good.
     pub fixtures: Vec<Fixed>
+    /// The pond of the place, if it has one.
+    pub pond: Option<Pond>
+}
+
+/// The height of the flat clearing in the middle of a zone.
+pub fn Zone.level_mm(z: Zone) -> i32 {
+    z.relief_mm * 2i32 / 5i32
 }
 
 pub const PLOT_ROWS: u32 = 2u32
@@ -142,6 +222,12 @@ pub fn Zone.problems(z: Zone) -> Vec<str> {
     if z.plant_gap_mm <= 0i32 { found.push("plants need a positive gap") }
     if z.trees > 0u32 && z.tree_kinds.is_empty() { found.push("a zone with trees names their species") }
     if z.plants > 0u32 && z.plant_kinds.is_empty() { found.push("a zone with plants names their kinds") }
+    if z.pond is .Some(pond) {
+        let from_centre = std.u64.isqrt((pond.at.x.to_i64() * pond.at.x.to_i64() + pond.at.z.to_i64() * pond.at.z.to_i64()).to_u64()).to_i32()
+        if from_centre + pond.radius_mm >= z.clearing_mm { found.push("a pond lies wholly in the clearing") }
+        if pond.wade_mm >= pond.radius_mm || pond.wade_mm <= DEEP_SHOAL_MM { found.push("a pond can be waded into, but not across") }
+        if pond.depth_mm <= FREEBOARD_MM { found.push("a pond is deeper than the water stands below its banks") }
+    }
     let placed = z.props()
     for spot in z.plot_spots() { placed.push(spot) }
     for spot in placed {

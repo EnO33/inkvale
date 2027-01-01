@@ -47,6 +47,7 @@ priv fn doing_text(doing: inkvale.sim.Doing) -> inkvale.i18n.Text {
         .Harvest(crop) => .Harvest(crop),
         .Wait(crop) => .GoalWait(crop),
         .Restore { place, stage } => .GoalRestore { place, stage },
+        .Fish(fish) => .GoalFish(fish),
     }
 }
 

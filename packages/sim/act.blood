@@ -19,6 +19,8 @@ pub enum Target {
     Easel
     /// The signpost to a neighbouring place.
     Exit { to: inkvale.content.Place }
+    /// A shoal of the pond, by its place in `World.shoals`.
+    Shoal { index: u64 }
 }
 
 /// Something the player asks the traveller to do.
@@ -35,6 +37,10 @@ pub enum Command {
     Restore
     /// Follow the signpost to a neighbouring place.
     Travel { to: inkvale.content.Place }
+    /// Cast the line at a shoal.
+    Cast { shoal: u64 }
+    /// Bring the line in.
+    Reel
     /// Count the introductory quests as done.
     SkipIntroduction
 }
@@ -57,6 +63,9 @@ pub enum Refusal {
     AlreadyFitted
     /// The way is still only sketched: this place must be inked first.
     WayClosed { needs: inkvale.content.Place }
+    NoRod
+    /// The shoal is in the deep water, beyond what this rod casts.
+    OutOfCast
 }
 
 /// What a command changed, for whoever shows it to the player.
@@ -77,6 +86,12 @@ pub enum Event {
     Learned { recipe: inkvale.content.Recipe }
     /// The traveller was handed a watering can.
     CanGiven
+    /// The traveller was handed a fishing rod.
+    RodGiven
+    /// The line is in the water.
+    LineCast
+    /// The line came in with nothing on it.
+    ReeledEmpty
     QuestBegun { quest: inkvale.content.Quest }
     QuestDone { quest: inkvale.content.Quest }
     /// The drawing of a place reached a stage.
@@ -118,6 +133,14 @@ pub fn World.target(w: World) -> Option<Target> {
         near.push(Near { target: .Villager(w.villagers[i].who), x: w.villagers[i].body.x, z: w.villagers[i].body.z })
     }
     for exit in w.zone.exits { near.push(Near { target: .Exit(exit.to), x: exit.at.x, z: exit.at.z }) }
+    // While the line is out there is nothing to do but mind it.
+    if w.line is .Some(line) { return .Some(.Shoal(line.shoal)) }
+    for i in 0..w.shoals.len() {
+        if !in_sight(w, i) { continue }
+        // A shoal counts from where one stands to fish it, so that it can be walked up to.
+        let bank = w.bank(i)
+        near.push(Near { target: .Shoal(i), x: bank.x, z: bank.z })
+    }
     if w.can_restore().is_some() { near.push(Near { target: .Easel, x: w.zone.easel.x, z: w.zone.easel.z }) }
     let best: Option<Target> = .None
     let nearest = REACH_MM.to_i64() + 1i64
@@ -148,6 +171,7 @@ pub fn World.spot(w: World, target: Target) -> inkvale.content.Spot {
             .Some(exit) => exit.at,
             .None => w.zone.easel,
         },
+        .Shoal(index) => inkvale.content.Spot { x: w.shoals[index].x, z: w.shoals[index].z },
     }
 }
 
@@ -163,6 +187,12 @@ pub enum Offer {
     Talk { who: inkvale.content.Who }
     Restore { place: inkvale.content.Place, stage: inkvale.content.Stage }
     Travel { to: inkvale.content.Place }
+    /// Cast the line at a shoal of this fish.
+    Cast { fish: inkvale.content.Item }
+    /// The line is out and nothing is biting: bringing it in now brings nothing.
+    Mind
+    /// A fish is on the line.
+    Pull
 }
 
 /// What can be done with a target right now, if anything still can.
@@ -182,6 +212,13 @@ pub fn World.offer(w: World, target: Target) -> Option<Offer> {
             .None => .None,
         },
         .Exit(to) => .Some(.Travel(to)),
+        .Shoal(index) => if w.line.is_none() {
+            .Some(.Cast(w.shoals[index].fish))
+        } else if w.biting() {
+            .Some(.Pull)
+        } else {
+            .Some(.Mind)
+        },
     }
 }
 
@@ -203,6 +240,7 @@ pub fn World.command(w: World, target: Target) -> Option<Command> {
         .Villager(who) => .Some(.Talk(who)),
         .Easel => .Some(.Restore),
         .Exit(to) => .Some(.Travel(to)),
+        .Shoal(index) => .Some(if w.line.is_none() { .Cast(index) } else { .Reel }),
     }
 }
 
@@ -219,6 +257,8 @@ pub fn World.apply(mut w: World, command: Command) -> Vec<Event> {
         .Give { who, item } => give(mut w, who, item),
         .Restore => restore(mut w),
         .Travel(to) => travel(mut w, to),
+        .Cast(shoal) => cast(mut w, shoal),
+        .Reel => reel(mut w),
         .SkipIntroduction => skip_introduction(mut w),
     }
 }

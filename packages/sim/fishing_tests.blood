@@ -1,0 +1,210 @@
+namespace inkvale.sim
+
+/// A game in which the traveller stands on the bank of Mill Brook's pond, where the
+/// first shoal is fished from, with a reed rod.
+priv fn on_the_bank() -> World {
+    let world = World.new()
+    for place in inkvale.content.PLACES { world.set_page(place, Away { stage: .Ink }) }
+    world.settle_in(.MillBrook, Player {})
+    world.rod = .Reed
+    let bank = world.bank(0)
+    world.put_player(Player { x: bank.x, z: bank.z })
+    world
+}
+
+/// Waits for the next bite; false if none came in ten seconds.
+priv fn wait_for_bite(mut w: World) -> bool {
+    for _ in 0..300u32 {
+        if w.biting() { return true }
+        w.step(Intent {})
+    }
+    false
+}
+
+test "a pond has shoals near the bank and in the deep water, each of one kind of fish" {
+    let world = on_the_bank()
+    let shallow = 0u32
+    let deep = 0u32
+    for i in 0..world.shoals.len() {
+        if world.shoals[i].deep { deep += 1u32 } else { shallow += 1u32 }
+        assert world.shoals[i].fish.kind() == .Fish
+    }
+    assert shallow == 6u32 && deep == 3u32
+    assert World.new().shoals.is_empty()
+}
+
+test "the traveller wades to the edge of the deep water and no further" {
+    let world = on_the_bank()
+    let .Some(pond) = world.zone.pond else { assert false; return }
+    // Pushing towards the middle of the pond for ten seconds.
+    for _ in 0..300u32 {
+        world.step(Intent { dx: pond.at.x - world.player.x, dz: pond.at.z - world.player.z })
+    }
+    let from_middle = distance((world.player.x - pond.at.x).to_i64(), (world.player.z - pond.at.z).to_i64())
+    assert from_middle >= pond.wade_mm.to_i64() - 1i64 && from_middle < pond.wade_mm.to_i64() + 400i64
+    // The water there is shallow enough to stand in, and the middle is not.
+    let water = world.zone.level_mm() - inkvale.content.FREEBOARD_MM
+    let here = water - world.terrain.height_at(world.player.x, world.player.z)
+    assert here > 0i32 && here < 700i32
+    assert water - world.terrain.height_at(pond.at.x, pond.at.z) > 1500i32
+}
+
+test "the bank of a shoal is where the traveller can stand, within a reed rod's cast of a shoal near the bank" {
+    let world = on_the_bank()
+    for i in 0..world.shoals.len() {
+        let bank = world.bank(i)
+        world.put_player(Player { x: bank.x, z: bank.z })
+        assert world.player.x == bank.x && world.player.z == bank.z
+        let cast = distance((bank.x - world.shoals[i].x).to_i64(), (bank.z - world.shoals[i].z).to_i64())
+        if world.shoals[i].deep {
+            assert cast > Rod.Reed.reach_mm().to_i64() && cast <= Rod.Long.reach_mm().to_i64()
+        } else {
+            assert cast <= Rod.Reed.reach_mm().to_i64()
+        }
+        assert world.target() == .Some(.Shoal(i))
+    }
+}
+
+test "without a rod the shoal is offered and the cast says what is missing" {
+    let world = on_the_bank()
+    world.rod = .Missing
+    assert world.target() == .Some(.Shoal(0))
+    assert world.offer(.Shoal(0)) == .Some(.Cast(world.shoals[0].fish))
+    assert world.apply(.Cast(0)) == [Event.Refused(.NoRod)]
+    assert world.line == .None
+}
+
+test "a cast puts the line in the water, and a bite comes within a few seconds and passes" {
+    let world = on_the_bank()
+    assert world.apply(.Cast(0)) == [Event.LineCast]
+    assert world.line.is_some() && !world.biting()
+    assert world.offer(.Shoal(0)) == .Some(.Mind)
+    assert wait_for_bite(mut world)
+    assert world.offer(.Shoal(0)) == .Some(.Pull)
+    // Left alone, the bite passes and another comes.
+    let passed = false
+    for _ in 0..120u32 {
+        world.step(Intent {})
+        if !world.biting() { passed = true }
+    }
+    assert passed && world.line.is_some()
+    assert wait_for_bite(mut world)
+}
+
+test "pulling during a bite lands the shoal's fish, which then keeps away for a while" {
+    let world = on_the_bank()
+    let fish = world.shoals[0].fish
+    let _ = world.apply(.Cast(0))
+    assert wait_for_bite(mut world)
+    let events = world.apply(.Reel)
+    assert events.contains(.Gained { item: fish, count: 1u32 })
+    assert world.bag.count(fish) == 1u32 && world.line == .None
+    assert world.skills.xp(.Fishing) == 2u32
+    assert !world.shoals[0].ready(world.tick)
+    assert world.target() != .Some(.Shoal(0))
+    assert world.apply(.Cast(0)) == [Event.Refused(.NothingThere)]
+    world.tick += 2 * TICKS_PER_HOUR
+    assert world.shoals[0].ready(world.tick)
+}
+
+test "bringing the line in before the bite brings nothing, and costs nothing" {
+    let world = on_the_bank()
+    let _ = world.apply(.Cast(0))
+    assert world.apply(.Reel) == [Event.ReeledEmpty]
+    assert world.bag.is_empty() && world.line == .None && world.shoals[0].ready(world.tick)
+    assert world.apply(.Reel) == [Event.Refused(.NothingThere)]
+}
+
+test "walking off brings the line in" {
+    let world = on_the_bank()
+    let _ = world.apply(.Cast(0))
+    world.step(Intent { dx: -FULL })
+    assert world.line == .None
+}
+
+test "the deep water is out of a reed rod's cast, and a long rod reaches it" {
+    let world = on_the_bank()
+    let deep = 6
+    assert world.shoals[deep].deep
+    let bank = world.bank(deep)
+    world.put_player(Player { x: bank.x, z: bank.z })
+    assert world.apply(.Cast(deep)) == [Event.Refused(.OutOfCast)]
+    world.rod = .Long
+    assert world.apply(.Cast(deep)) == [Event.LineCast]
+}
+
+test "a practised fisher has longer to answer a bite" {
+    let world = on_the_bank()
+    let beginner = bite_ticks(world)
+    world.skills.set(.Fishing, 18u32)
+    assert bite_ticks(world) == beginner + 30
+}
+
+test "the goal for a fish leads to Tomas without a rod, then to the bank of a shoal of that fish" {
+    let world = on_the_bank()
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    world.quests[inkvale.content.Quest.TroutSupper.index()] = .Begun
+    world.rod = .Missing
+    let .Some(first) = world.goal() else { assert false; return }
+    assert first.doing == .TalkTo(.Tomas)
+    world.rod = .Reed
+    let .Some(goal) = world.goal() else { assert false; return }
+    assert goal.doing == .Fish(.Trout) && goal.place == .MillBrook
+    let shoal = shoal_at(world, goal.at)
+    assert world.shoals[shoal].fish == .Trout && !world.shoals[shoal].deep
+    // From another place, the goal is the way there.
+    let .Some(back) = world.place.exit_to(.Hollow) else { assert false; return }
+    world.put_player(Player { x: back.at.x + 600i32, z: back.at.z + 600i32 })
+    let _ = world.apply(.Travel(.Hollow))
+    let .Some(away) = world.goal() else { assert false; return }
+    let .Some(exit) = world.place.exit_to(.MillBrook) else { assert false; return }
+    assert away.doing == .Fish(.Trout) && away.place == .MillBrook && away.at == exit.at
+}
+
+test "shoals that gave a fish are still wary when the traveller comes back from elsewhere" {
+    let world = on_the_bank()
+    let _ = world.apply(.Cast(0))
+    assert wait_for_bite(mut world)
+    let _ = world.apply(.Reel)
+    let wary_until = world.shoals[0].ready_at
+    let .Some(back) = world.place.exit_to(.Hollow) else { assert false; return }
+    world.put_player(Player { x: back.at.x + 600i32, z: back.at.z + 600i32 })
+    let _ = world.apply(.Travel(.Hollow))
+    assert world.shoals.is_empty() && world.page(.MillBrook).shoals_at[0] == wary_until
+    let .Some(exit) = world.place.exit_to(.MillBrook) else { assert false; return }
+    world.put_player(Player { x: exit.at.x - 600i32, z: exit.at.z - 600i32 })
+    let _ = world.apply(.Travel(.MillBrook))
+    assert world.shoals[0].ready_at == wary_until && world.line == .None
+}
+
+test "fishing at random never loses a fish that was landed, and a line is only ever at a shoal that bites" (seed: u64, mut random: std.Tape) {
+    let world = on_the_bank()
+    let landed = 0u32
+    for _ in 0..60u32 {
+        let shoal = random.pick(world.shoals.len())
+        let bank = world.bank(shoal)
+        world.put_player(Player { x: bank.x, z: bank.z })
+        world.rod = if random.bool() { .Reed } else { .Long }
+        let cast = world.apply(.Cast(shoal))
+        if cast == [Event.LineCast] {
+            assert world.shoals[shoal].ready(world.tick)
+            for _ in 0..random.pick(200) { world.step(Intent {}) }
+            for event in world.apply(.Reel) {
+                if event is .Gained { count, .. } { landed += count }
+            }
+        } else {
+            assert world.line == .None
+        }
+        let held = world.bag.count(.Minnow) + world.bag.count(.Trout) + world.bag.count(.Carp)
+        assert held == landed
+    }
+}
+
+test "nothing to gather grows in the pond" {
+    let world = on_the_bank()
+    let .Some(pond) = world.zone.pond else { assert false; return }
+    assert world.nodes.len() > 20
+    for i in 0..world.nodes.len() {
+        assert distance((world.nodes[i].x - pond.at.x).to_i64(), (world.nodes[i].z - pond.at.z).to_i64()) > pond.radius_mm.to_i64()
+    }
+}

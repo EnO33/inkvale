@@ -17,6 +17,11 @@ priv fn english_title(quest: inkvale.content.Quest) -> str {
         .TrueBlue => "A true blue",
         .HollowInk => "Lines for Hollow",
         .HollowPaint => "Washing day",
+        .StillWater => "The still water",
+        .FirstCatch => "A line in the water",
+        .TroutSupper => "Supper for two",
+        .BrookInk => "An edge for the pond",
+        .BrookPaint => "The colour of water",
     }
 }
 
@@ -111,6 +116,30 @@ priv fn english_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.B
             .Ask => "Colour, at last. Two pans of woad blue, one of sunbell yellow, one of berry red, and the easel will do the rest.",
             .Remind => "Two blues, a yellow, a red. My racks have waited long enough.",
             .Thanks => "Oh, my cloths! Blue as they ever were. You have given Hollow its washing day back. Thank you, truly.",
+        },
+        .StillWater => match beat {
+            .Ask | .Remind => "Come down to the bank. Slowly.",
+            .Thanks => "So there is still someone who walks all the way out here. Sit a while. The pond could use the company, and so could I.",
+        },
+        .FirstCatch => match beat {
+            .Ask => "I won't put a line in that water. Not yet. But you might. Take my reed rod. The small shadows by the bank are minnows: cast, wait for the float to dip, then pull. Bring me 2.",
+            .Remind => "Two minnows. Small shadows, near the bank. Wait for the dip, then pull, not before.",
+            .Thanks => "Would you look at that. They're still in there. I'd half stopped believing it.",
+        },
+        .TroutSupper => match beat {
+            .Ask => "The broader shadows are brook trout. They bite the same, they only think longer about it. Bring me 2 and I'll call it supper.",
+            .Remind => "Two brook trout. The broad shadows, still near the bank.",
+            .Thanks => "Two trout. I used to bring home six and think nothing of it. Here, twine: a line always needs mending.",
+        },
+        .BrookInk => match beat {
+            .Ask => "Look at the far bank. You can hardly tell where the water stops. Maren's easel is up by the path: three bottles of ink would give the pond its edge back.",
+            .Remind => "Three bottles of bramble ink, at the easel by the path. There are brambles here too, past the reeds.",
+            .Thanks => "There's the bank. There's the mill. I knew where they were, mind. It's good to be shown.",
+        },
+        .BrookPaint => match beat {
+            .Ask => "Water has no colour of its own, they say. They never looked. Two pans of woad blue, two of mint green, and the easel.",
+            .Remind => "Two blues, two greens. Sidonie in Hollow knows the blue.",
+            .Thanks => "That's it. That's the green under the blue. I think I'll sit here a while longer. Thank you.",
         },
     }
 }

@@ -14,6 +14,8 @@ pub enum Doing {
     Harvest { crop: inkvale.content.Crop }
     /// Nothing to do but let a watered crop grow.
     Wait { crop: inkvale.content.Crop }
+    /// Catch a kind of fish.
+    Fish { fish: inkvale.content.Item }
     /// Bring the drawing of a place to a stage at its easel.
     Restore { place: inkvale.content.Place, stage: inkvale.content.Stage }
 }
@@ -109,6 +111,30 @@ priv fn towards_crop(w: World, crop: inkvale.content.Crop) -> Lead {
     to_villager(w, .Bram)
 }
 
+/// How to catch a fish: with a rod, at the nearest shoal of its kind that bites now, or
+/// the nearest of all, which will bite again. Tomas hands a rod to a traveller with none.
+priv fn towards_fish(w: World, fish: inkvale.content.Item, place: inkvale.content.Place) -> Lead {
+    if w.rod == .Missing { return to_villager(w, .Tomas) }
+    let best = inkvale.content.Spot { x: w.player.x, z: w.player.z }
+    if place != w.place { return in_place(place, .Fish(fish), best) }
+    let nearest = std.i64.MAX
+    for ready_only in [true, false] {
+        for i in 0..w.shoals.len() {
+            let shoal = w.shoals[i]
+            if shoal.fish != fish || (ready_only && !shoal.ready(w.tick)) { continue }
+            if shoal.deep && w.rod != .Long { continue }
+            let bank = w.bank(i)
+            let apart = distance((w.player.x - bank.x).to_i64(), (w.player.z - bank.z).to_i64())
+            if apart < nearest {
+                nearest = apart
+                best = bank
+            }
+        }
+        if nearest < std.i64.MAX { break }
+    }
+    in_place(place, .Fish(fish), best)
+}
+
 /// How to get more of an item: gather it, grow it, or make it, which may first need
 /// something else gathered.
 priv fn towards_item(w: World, item: inkvale.content.Item) -> Lead {
@@ -117,6 +143,7 @@ priv fn towards_item(w: World, item: inkvale.content.Item) -> Lead {
         return in_place(place, .Gather(plant), nearest_plant(w, plant))
     }
     if item.harvested_from() is .Some(crop) { return towards_crop(w, crop) }
+    if item.swims_in() is .Some(place) { return towards_fish(w, item, place) }
     if item.made_by() is .Some(recipe) { return towards_recipe(w, recipe) }
     // Seeds come from Bram.
     to_villager(w, .Bram)
