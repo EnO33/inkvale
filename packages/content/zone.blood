@@ -18,6 +18,8 @@ pub enum Ground {
     Grass
     /// Trodden earth and cobbles, with grass at the edges.
     Village
+    /// Bare rock and scree, grass only in the hollows.
+    Rock
 }
 
 /// Something large that stands in a place for good.
@@ -29,6 +31,8 @@ pub enum Fixture {
     Racks
     /// The old mill by the pond.
     Mill
+    /// The toolmaker's forge.
+    Forge
 }
 
 /// The radius of the circle a fixture keeps clear of feet.
@@ -37,6 +41,7 @@ pub fn Fixture.radius_mm(fixture: Fixture) -> i32 {
         .House => 2700i32,
         .Racks => 1000i32,
         .Mill => 2900i32,
+        .Forge => 1900i32,
     }
 }
 
@@ -163,6 +168,9 @@ pub struct Zone {
     pub fixtures: Vec<Fixed>
     /// The pond of the place, if it has one.
     pub pond: Option<Pond>
+    /// Rocks to mine, and the smallest distance between two of them.
+    pub rocks: u32
+    pub rock_gap_mm: i32
 }
 
 /// The height of the flat clearing in the middle of a zone.

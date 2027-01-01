@@ -8,9 +8,10 @@ pub enum Who {
     Bram
     Sidonie
     Tomas
+    Ilse
 }
 
-pub const VILLAGERS: [Who; 4] = [.Maren, .Bram, .Sidonie, .Tomas]
+pub const VILLAGERS: [Who; 5] = [.Maren, .Bram, .Sidonie, .Tomas, .Ilse]
 
 pub fn Who.index(who: Who) -> u64 {
     match who {
@@ -18,6 +19,7 @@ pub fn Who.index(who: Who) -> u64 {
         .Bram => 1,
         .Sidonie => 2,
         .Tomas => 3,
+        .Ilse => 4,
     }
 }
 
@@ -28,6 +30,7 @@ pub fn Who.key(who: Who) -> str {
         .Bram => "bram",
         .Sidonie => "sidonie",
         .Tomas => "tomas",
+        .Ilse => "ilse",
     }
 }
 
@@ -68,6 +71,13 @@ pub fn Who.taste(who: Who, item: Item) -> Taste {
             .Trout | .Carp => .Loves,
             .Minnow | .Mint | .Radish | .Peas | .Twine => .Likes,
             .Ink | .BluePigment => .Dislikes,
+            _ => .Neutral,
+        },
+        // Ilse makes tools: she loves good material and likes whatever is well made.
+        .Ilse => match item {
+            .Copper | .Quartz => .Loves,
+            .Stone | .Plank | .Twine | .Trout => .Likes,
+            .Posy | .Sunbell => .Dislikes,
             _ => .Neutral,
         },
     }
@@ -136,6 +146,13 @@ pub fn Who.keepsake(who: Who, level: u32) -> Keepsake {
             4u32 => .Items { item: .Trout, count: 3u32 },
             _ => .Items { item: .Carp, count: 1u32 },
         },
+        .Ilse => match level {
+            1u32 => .Items { item: .Plank, count: 2u32 },
+            2u32 => .Items { item: .Stone, count: 4u32 },
+            3u32 => .Items { item: .Copper, count: 2u32 },
+            4u32 => .Items { item: .Plank, count: 4u32 },
+            _ => .Items { item: .Quartz, count: 1u32 },
+        },
     }
 }
 
@@ -145,6 +162,7 @@ pub fn Who.home(who: Who) -> Place {
         .Maren | .Bram => .Meadow,
         .Sidonie => .Hollow,
         .Tomas => .MillBrook,
+        .Ilse => .QuarryRidge,
     }
 }
 
@@ -187,6 +205,13 @@ pub fn Who.day(who: Who) -> Vec<Stay> {
             Stay { from_hour: 6u32, at: Spot { x: -3600i32, z: -1900i32 } },
             Stay { from_hour: 13u32, at: Spot { x: 7600i32, z: -1200i32 } },
             Stay { from_hour: 19u32, at: Spot { x: -10400i32, z: 6600i32 } },
+        ],
+        // At her forge morning and afternoon, on either side of it; on the edge of the
+        // quarry in the evening, looking down.
+        .Ilse => [
+            Stay { from_hour: 6u32, at: Spot { x: 2800i32, z: 3600i32 } },
+            Stay { from_hour: 13u32, at: Spot { x: 4400i32, z: 1800i32 } },
+            Stay { from_hour: 19u32, at: Spot { x: -2400i32, z: 5200i32 } },
         ],
     }
 }

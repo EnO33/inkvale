@@ -93,6 +93,34 @@ priv fn add_tomas(mut m: Mesh) {
     m.lathe([Ring { y: 0.0, radius: 0.022 }, Ring { y: 1.9, radius: 0.008 }], 5u32, across, rod)
 }
 
+/// Ilse: square-shouldered, a leather apron over a rolled-sleeved shirt, cropped hair
+/// under a red band, and a hammer hanging at her hip.
+priv fn add_ilse(mut m: Mesh) {
+    let shirt = Paint { color: rgb(0.88, 0.84, 0.74), ink: INK_COAT }
+    let flatten = math.Mat4.from_scale(rgb(1.0, 1.0, 0.8))
+    m.lathe(
+        [
+            Ring { y: 0.78, radius: 0.24 }, Ring { y: 0.95, radius: 0.22 }, Ring { y: 1.28, radius: 0.25 },
+            Ring { y: 1.40, radius: 0.2 }, Ring { y: 1.47, radius: 0.08 },
+        ],
+        10u32, flatten, shirt,
+    )
+    let leather = Paint { color: rgb(0.56, 0.39, 0.27), ink: INK_BAG }
+    m.slab(rgb(0.19, 0.36, 0.014), math.Mat4.from_translation(rgb(0.0, 0.92, 0.2)), leather)
+    m.slab(rgb(0.1, 0.06, 0.012), math.Mat4.from_translation(rgb(0.0, 1.32, 0.19)), leather)
+    let skin = Paint { color: rgb(0.80, 0.60, 0.46), ink: INK_SKIN }
+    m.blob(Blob { centre: rgb(0.0, 1.61, 0.01), radii: rgb(0.12, 0.125, 0.12), bands: 5u32, sides: 8u32 }, skin)
+    let hair = Paint { color: rgb(0.24, 0.20, 0.20), ink: INK_HAT }
+    m.blob(Blob { centre: rgb(0.0, 1.66, -0.02), radii: rgb(0.125, 0.1, 0.125), bands: 5u32, sides: 8u32 }, hair)
+    let band = Paint { color: rgb(0.80, 0.30, 0.26), ink: INK_HAT }
+    m.lathe([Ring { y: 1.655, radius: 0.13 }, Ring { y: 1.695, radius: 0.13 }], 10u32, math.Mat4.IDENTITY, band)
+    // The hammer: a handle down the thigh and a head at the belt.
+    let iron = Paint { color: rgb(0.34, 0.35, 0.39), ink: INK_BAG }
+    let handle = Paint { color: rgb(0.66, 0.50, 0.36), ink: INK_BAG }
+    m.slab(rgb(0.016, 0.16, 0.016), math.Mat4.from_translation(rgb(0.27, 0.72, 0.02)), handle)
+    m.slab(rgb(0.035, 0.035, 0.075), math.Mat4.from_translation(rgb(0.27, 0.9, 0.02)), iron)
+}
+
 /// The colours of a villager's legs and arms.
 @derive(Copy)
 priv struct Limbs {
@@ -109,6 +137,8 @@ priv fn limbs_of(who: inkvale.content.Who) -> Limbs {
         .Sidonie => Limbs { trousers: rgb(0.62, 0.38, 0.36), boots: rgb(0.34, 0.26, 0.24), sleeves: rgb(0.90, 0.86, 0.78), hands: rgb(0.38, 0.48, 0.74) },
         // Waders: the boots go all the way up.
         .Tomas => Limbs { trousers: rgb(0.34, 0.36, 0.32), boots: rgb(0.34, 0.36, 0.32), sleeves: rgb(0.50, 0.56, 0.44), hands: rgb(0.88, 0.70, 0.56) },
+        // Sleeves rolled to the elbow: the arm is the colour of her skin.
+        .Ilse => Limbs { trousers: rgb(0.36, 0.34, 0.36), boots: rgb(0.28, 0.22, 0.20), sleeves: rgb(0.80, 0.60, 0.46), hands: rgb(0.80, 0.60, 0.46) },
     }
 }
 
@@ -120,6 +150,7 @@ pub fn villager_mesh(who: inkvale.content.Who) -> (Mesh, FigureParts) {
         .Bram => add_bram(mut m),
         .Sidonie => add_sidonie(mut m),
         .Tomas => add_tomas(mut m),
+        .Ilse => add_ilse(mut m),
     }
     let body = span_after(m, 0u32)
     let limbs = limbs_of(who)
@@ -137,5 +168,6 @@ pub fn villager_build(who: inkvale.content.Who) -> Build {
         .Bram => Build { wide: 1.2, tall: 0.96 },
         .Sidonie => Build { wide: 1.04, tall: 1.0 },
         .Tomas => Build { wide: 0.88, tall: 1.13 },
+        .Ilse => Build { wide: 1.14, tall: 0.98 },
     }
 }

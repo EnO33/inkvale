@@ -20,10 +20,11 @@
 /// nobody has been to.
 /// Version 7: adds the fishing rod, and per place when each shoal bites again. A line
 /// in the water is not stored: loading brings it in.
+/// Version 8: adds the pick, and per place when each rock can be mined again.
 namespace inkvale.persistence
 
 /// The version `encode_world` writes.
-pub const SAVE_VERSION: u64 = 7
+pub const SAVE_VERSION: u64 = 8
 
 /// Where the game lives in the browser's local storage, and where a save that could
 /// not be read is set aside before a new game overwrites it.
@@ -49,7 +50,7 @@ pub fn encode_world(w: inkvale.sim.World) -> str {
         if place.index() > 0 { out.push(",") }
         out.push("\"${place.key()}\":${page_text(place, w.page(place))}")
     }
-    out.push("},\"can\":\"${can_key(w.can)}\",\"rod\":\"${rod_key(w.rod)}\",\"plots\":[")
+    out.push("},\"can\":\"${can_key(w.can)}\",\"rod\":\"${rod_key(w.rod)}\",\"pick\":\"${pick_key(w.pick)}\",\"plots\":[")
     for i in 0..w.plots.len() {
         if i > 0 { out.push(",") }
         out.push(plot_text(w.plots[i]))
@@ -98,13 +99,36 @@ priv fn page_text(place: inkvale.content.Place, page: inkvale.sim.Away) -> str {
         if i > 0 { out.push(",") }
         out.push("${page.ripe_at[i]}")
     }
-    out.push("],\"shoals\":[")
-    for i in 0..page.shoals_at.len() {
-        if i > 0 { out.push(",") }
-        out.push("${page.shoals_at[i]}")
-    }
-    out.push("]}")
+    out.push("],\"shoals\":${times_text(page.shoals_at)},\"rocks\":${times_text(page.rocks_at)}}")
     out
+}
+
+/// A list of ticks as JSON.
+priv fn times_text(times: Vec<u64>) -> str {
+    let out = "["
+    for i in 0..times.len() {
+        if i > 0 { out.push(",") }
+        out.push("${times[i]}")
+    }
+    out.push("]")
+    out
+}
+
+priv fn pick_key(pick: inkvale.sim.Pick) -> str {
+    match pick {
+        .Missing => "none",
+        .Plain => "plain",
+        .Tempered => "tempered",
+    }
+}
+
+priv fn read_pick(key: str) -> inkvale.sim.Pick fails { LoadError } {
+    match key {
+        "none" => .Missing,
+        "plain" => .Plain,
+        "tempered" => .Tempered,
+        _ => fail .Unreadable,
+    }
 }
 
 priv fn rod_key(rod: inkvale.sim.Rod) -> str {
@@ -173,10 +197,12 @@ priv fn read_world(root: std.json.Cursor) -> inkvale.sim.World fails { LoadError
             restored_at: if version >= 5 { std.num.min(root.field("restored_at")?.as_u64()?, w.tick) } else { 0 },
             ripe_at: read_plants(root.field("plants")?, root.field("seed")?.as_u64()?, meadow)?,
             shoals_at: [],
+            rocks_at: [],
         }
         w.set_page(meadow, page)
     }
     if version >= 7 { w.rod = read_rod(root.field("rod")?.as_str()?)? }
+    if version >= 8 { w.pick = read_pick(root.field("pick")?.as_str()?)? }
     if version >= 2 {
         w.can = read_can(root.field("can")?.as_str()?)?
         read_plots(mut w, root.field("plots")?)?
@@ -229,6 +255,7 @@ priv fn read_page(entry: std.json.Cursor, place: inkvale.content.Place, tick: u6
         restored_at: std.num.min(entry.field("restored_at")?.as_u64()?, tick),
         ripe_at: read_plants(entry.field("plants")?, entry.field("seed")?.as_u64()?, place)?,
         shoals_at: if version >= 7 { read_times(entry.field("shoals")?)? } else { [] },
+        rocks_at: if version >= 8 { read_times(entry.field("rocks")?)? } else { [] },
     }
 }
 

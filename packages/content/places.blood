@@ -7,9 +7,10 @@ pub enum Place {
     Meadow
     Hollow
     MillBrook
+    QuarryRidge
 }
 
-pub const PLACES: [Place; 3] = [.Meadow, .Hollow, .MillBrook]
+pub const PLACES: [Place; 4] = [.Meadow, .Hollow, .MillBrook, .QuarryRidge]
 
 /// The place's position in `PLACES`.
 pub fn Place.index(place: Place) -> u64 {
@@ -17,6 +18,7 @@ pub fn Place.index(place: Place) -> u64 {
         .Meadow => 0,
         .Hollow => 1,
         .MillBrook => 2,
+        .QuarryRidge => 3,
     }
 }
 
@@ -26,6 +28,7 @@ pub fn Place.key(place: Place) -> str {
         .Meadow => "meadow",
         .Hollow => "hollow",
         .MillBrook => "mill-brook",
+        .QuarryRidge => "quarry-ridge",
     }
 }
 
@@ -65,6 +68,8 @@ pub fn Place.zone(place: Place) -> Zone {
             exits: [Exit { to: .Hollow, at: Spot { x: 5700i32, z: 2900i32 }, needs: .Meadow }],
             fixtures: [],
             pond: .None,
+            rocks: 0u32,
+            rock_gap_mm: 3000i32,
         },
         // The village: a wide trodden green among a few old trees.
         .Hollow => Zone {
@@ -87,12 +92,15 @@ pub fn Place.zone(place: Place) -> Zone {
             exits: [
                 Exit { to: .Meadow, at: Spot { x: -7600i32, z: -4200i32 }, needs: .Meadow },
                 Exit { to: .MillBrook, at: Spot { x: 7400i32, z: 6400i32 }, needs: .Hollow },
+                Exit { to: .QuarryRidge, at: Spot { x: 2800i32, z: -9200i32 }, needs: .Hollow },
             ],
             fixtures: [
                 Fixed { what: .House, at: Spot { x: -5000i32, z: 5600i32 } },
                 Fixed { what: .Racks, at: Spot { x: 7200i32, z: -600i32 } },
             ],
             pond: .None,
+            rocks: 0u32,
+            rock_gap_mm: 3000i32,
         },
         // A mill pond in a wide water meadow, reeds all round it.
         .MillBrook => Zone {
@@ -115,6 +123,32 @@ pub fn Place.zone(place: Place) -> Zone {
             exits: [Exit { to: .Hollow, at: Spot { x: -2600i32, z: -7200i32 }, needs: .Hollow }],
             fixtures: [Fixed { what: .Mill, at: Spot { x: 11200i32, z: 1200i32 } }],
             pond: .Some(Pond { at: Spot { x: 0i32, z: 7200i32 }, radius_mm: 8600i32, depth_mm: 2200i32, wade_mm: 6400i32 }),
+            rocks: 0u32,
+            rock_gap_mm: 3000i32,
+        },
+        // An old quarry on a bare ridge: rock everywhere, a few stubborn pines.
+        .QuarryRidge => Zone {
+            seed: 20270404u64,
+            cells: 48u32,
+            cell_mm: 1500i32,
+            relief_mm: 5200i32,
+            clearing_mm: 10000i32,
+            walk_mm: 30000i32,
+            ground: .Rock,
+            trees: 16u32,
+            tree_gap_mm: 5200i32,
+            tree_kinds: [.Pine, .Birch],
+            plants: 24u32,
+            plant_gap_mm: 2600i32,
+            plant_kinds: [.Stones, .TwigPile, .Bramble],
+            easel: Spot { x: -5600i32, z: 2400i32 },
+            bench: .None,
+            garden: .None,
+            exits: [Exit { to: .Hollow, at: Spot { x: -2200i32, z: -7400i32 }, needs: .Hollow }],
+            fixtures: [Fixed { what: .Forge, at: Spot { x: 5200i32, z: 4600i32 } }],
+            pond: .None,
+            rocks: 30u32,
+            rock_gap_mm: 3400i32,
         },
     }
 }
@@ -163,7 +197,7 @@ pub fn Place.cost(place: Place, stage: Stage) -> Vec<Need> {
         .Pencil => [],
         .Ink => match place {
             .Meadow => [Need { item: .Ink, count: 2u32 }],
-            .Hollow | .MillBrook => [Need { item: .Ink, count: 3u32 }],
+            .Hollow | .MillBrook | .QuarryRidge => [Need { item: .Ink, count: 3u32 }],
         },
         .Paint => match place {
             .Meadow => [
@@ -179,6 +213,11 @@ pub fn Place.cost(place: Place, stage: Stage) -> Vec<Need> {
             .MillBrook => [
                 Need { item: .BluePigment, count: 2u32 },
                 Need { item: .GreenPigment, count: 2u32 },
+            ],
+            .QuarryRidge => [
+                Need { item: .OchrePigment, count: 2u32 },
+                Need { item: .RedPigment, count: 1u32 },
+                Need { item: .GreenPigment, count: 1u32 },
             ],
         },
     }
@@ -211,4 +250,13 @@ pub fn bench_place(near: Place) -> Place {
         if place.zone().bench.is_some() { return place }
     }
     near
+}
+
+/// A place where rocks are mined: `near` when it has some.
+pub fn rock_place(near: Place) -> Option<Place> {
+    if near.zone().rocks > 0u32 { return .Some(near) }
+    for place in PLACES {
+        if place.zone().rocks > 0u32 { return .Some(place) }
+    }
+    .None
 }

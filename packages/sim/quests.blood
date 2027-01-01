@@ -59,16 +59,37 @@ priv fn grant(mut w: World, who: inkvale.content.Who, given: inkvale.content.Gra
             events.push(Event.Gained { item, count })
         }
         .Teach(recipe) => if w.learn(recipe) { events.push(Event.Learned(recipe)) },
-        .Tool(.Can) => if w.can == .Missing {
-            w.can = .Plain
-            events.push(Event.CanGiven)
-        },
-        .Tool(.Rod) => if w.rod == .Missing {
-            w.rod = .Reed
-            events.push(Event.RodGiven)
-        },
+        .Tool(tool) => if equip(mut w, tool) { events.push(Event.ToolGiven(tool)) },
         .Friendship(points) => befriend(mut w, who.index(), points, mut events),
     }
+}
+
+/// Hands the traveller a tool or betters the one they have. Returns whether that
+/// changed anything: nobody is handed a tool they already have, or a lesser one.
+priv fn equip(mut w: World, tool: inkvale.content.Tool) -> bool {
+    match tool {
+        .Can => {
+            if w.can != .Missing { return false }
+            w.can = .Plain
+        }
+        .Rod => {
+            if w.rod != .Missing { return false }
+            w.rod = .Reed
+        }
+        .LongRod => {
+            if w.rod == .Long { return false }
+            w.rod = .Long
+        }
+        .Pick => {
+            if w.pick != .Missing { return false }
+            w.pick = .Plain
+        }
+        .TemperedPick => {
+            if w.pick == .Tempered { return false }
+            w.pick = .Tempered
+        }
+    }
+    true
 }
 
 priv fn begin(mut w: World, quest: inkvale.content.Quest, mut events: Vec<Event>) {

@@ -29,6 +29,13 @@ priv const BUFFER_STANDS: u32 = 40u32
 /// A wild plant's standing mesh is at `BUFFER_PLANT_STAND + index` and what there is to
 /// pick at `BUFFER_PLANT_PICK + index`; the instances of every plant of the kind are at
 /// `BUFFER_PLANT_SPOTS + index`, and of those that can be picked at `BUFFER_PLANT_RIPE + index`.
+/// Rocks are kept like plants: the rubble at `BUFFER_ROCK_STAND + index`, the body that
+/// is broken away at `BUFFER_ROCK_PICK + index`, every rock of the kind at
+/// `BUFFER_ROCK_SPOTS + index` and those still whole at `BUFFER_ROCK_WHOLE + index`.
+priv const BUFFER_ROCK_STAND: u32 = 500u32
+priv const BUFFER_ROCK_PICK: u32 = 520u32
+priv const BUFFER_ROCK_SPOTS: u32 = 540u32
+priv const BUFFER_ROCK_WHOLE: u32 = 560u32
 priv const BUFFER_PLANT_STAND: u32 = 100u32
 priv const BUFFER_PLANT_PICK: u32 = 150u32
 priv const BUFFER_PLANT_SPOTS: u32 = 200u32
@@ -156,6 +163,10 @@ pub struct Renderer {
     priv plant_pick: Vec<u32> = []
     priv plant_spots: Vec<u32> = []
     priv plant_ripe: Vec<u32> = []
+    priv rock_stand: Vec<u32> = []
+    priv rock_pick: Vec<u32> = []
+    priv rock_spots: Vec<u32> = []
+    priv rock_whole: Vec<u32> = []
     /// Which plants could be picked when their instances were last uploaded.
     priv ripe_signature: u64 = std.u64.MAX
 }

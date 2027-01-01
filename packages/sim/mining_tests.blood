@@ -1,0 +1,172 @@
+namespace inkvale.sim
+
+/// A game in which the traveller stands on Quarry Ridge with a pick.
+priv fn on_the_ridge() -> World {
+    let world = World.new()
+    for place in inkvale.content.PLACES { world.set_page(place, Away { stage: .Ink }) }
+    world.settle_in(.QuarryRidge, Player {})
+    world.pick = .Plain
+    world
+}
+
+/// The first rock of a kind, with the traveller put beside it.
+priv fn beside(mut w: World, rock: inkvale.content.Rock) -> u64 {
+    for i in 0..w.rocks.len() {
+        if w.rocks[i].rock != rock { continue }
+        w.put_player(Player { x: w.rocks[i].x + 900i32, z: w.rocks[i].z })
+        return i
+    }
+    0
+}
+
+test "the ridge is strewn with rocks of every kind, and the Meadow has none" {
+    let world = on_the_ridge()
+    assert world.rocks.len() == world.zone.rocks.to_u64()
+    for rock in inkvale.content.ROCKS {
+        let count = 0u32
+        for i in 0..world.rocks.len() {
+            if world.rocks[i].rock == rock { count += 1u32 }
+        }
+        assert count >= 3u32
+    }
+    assert World.new().rocks.is_empty()
+}
+
+test "rocks are walked around, and no two solids can be touched at once" {
+    let world = on_the_ridge()
+    for i in 0..world.solids.len() {
+        for j in (i + 1)..world.solids.len() {
+            let a = world.solids[i]
+            let b = world.solids[j]
+            let apart = distance((a.x - b.x).to_i64(), (a.z - b.z).to_i64())
+            assert apart > (a.radius + b.radius + 2i32 * 320i32).to_i64()
+        }
+    }
+    let rock = world.rocks[0]
+    world.put_player(Player { x: rock.x, z: rock.z })
+    assert world.player_is_placed()
+    assert distance((world.player.x - rock.x).to_i64(), (world.player.z - rock.z).to_i64()) >= 800i64
+}
+
+test "a rock takes its strikes and then breaks open, and stays broken for a while" {
+    let world = on_the_ridge()
+    let index = beside(mut world, .Copper)
+    assert world.target() == .Some(.Rock(index))
+    assert world.offer(.Rock(index)) == .Some(.Mine(.Copper))
+    assert world.apply(.Mine(index)) == [Event.Struck { left: 2u32 }]
+    assert world.apply(.Mine(index)) == [Event.Struck { left: 1u32 }]
+    let events = world.apply(.Mine(index))
+    assert events.contains(.Gained { item: .Copper, count: 1u32 })
+    assert world.bag.count(.Copper) == 1u32 && world.skills.xp(.Mining) == 2u32
+    assert !world.rocks[index].ready(world.tick) && world.rocks[index].hits == 0u32
+    assert world.target() != .Some(.Rock(index)) && world.offer(.Rock(index)) == .None
+    assert world.apply(.Mine(index)) == [Event.Refused(.NothingThere)]
+    world.tick += inkvale.content.ROCK_HOURS.to_u64() * TICKS_PER_HOUR
+    assert world.rocks[index].ready(world.tick)
+}
+
+test "without a pick the rock is offered and the strike says what is missing" {
+    let world = on_the_ridge()
+    world.pick = .Missing
+    let index = beside(mut world, .Stone)
+    assert world.target() == .Some(.Rock(index))
+    assert world.apply(.Mine(index)) == [Event.Refused(.NoPick)]
+    world.put_player(Player {})
+    world.pick = .Plain
+    assert world.apply(.Mine(index)) == [Event.Refused(.TooFar)]
+}
+
+test "a practised miner needs one strike fewer, and a seasoned one gets more stone" {
+    let world = on_the_ridge()
+    world.skills.set(.Mining, 6u32)
+    let stone = beside(mut world, .Stone)
+    let events = world.apply(.Mine(stone))
+    assert events.contains(.Gained { item: .Stone, count: 1u32 })
+    world.skills.set(.Mining, 18u32)
+    world.rocks[stone].ready_at = 0
+    let more = world.apply(.Mine(stone))
+    assert more.contains(.Gained { item: .Stone, count: 2u32 })
+    // Quartz still takes three strikes, and gives one.
+    let quartz = beside(mut world, .Quartz)
+    assert world.apply(.Mine(quartz)) == [Event.Struck { left: 2u32 }]
+}
+
+test "a tempered pick carries each strike into the nearest rock close by" {
+    let world = on_the_ridge()
+    world.pick = .Tempered
+    // Two rocks a vein's length apart: the first rock and the one put next to it.
+    world.rocks[1] = Boulder { x: world.rocks[0].x + 3000i32, z: world.rocks[0].z, rock: .Clay, hits: 0u32, ready_at: 0 }
+    world.put_player(Player { x: world.rocks[0].x - 900i32, z: world.rocks[0].z })
+    let first = world.rocks[0].rock
+    assert world.apply(.Mine(0)).len() == 2
+    assert world.rocks[1].hits == 1u32
+    // The last strike on the first rock still carries.
+    for _ in 0..first.strikes() { let _ = world.apply(.Mine(0)) }
+    assert world.bag.count(first.gives()) >= 1u32 && world.bag.count(.Clay) == 1u32
+    // The vein does not lead into a rock that is already broken open.
+    world.rocks[0].ready_at = 0
+    assert world.rocks[1].ready_at > world.tick && along_the_vein(world, 0) != .Some(1)
+}
+
+test "the goal for what is mined leads to Ilse without a pick, then to a rock of the kind" {
+    let world = on_the_ridge()
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    world.quests[inkvale.content.Quest.FollowVein.index()] = .Begun
+    world.pick = .Missing
+    let .Some(first) = world.goal() else { assert false; return }
+    assert first.doing == .TalkTo(.Ilse)
+    world.pick = .Plain
+    let .Some(goal) = world.goal() else { assert false; return }
+    assert goal.doing == .Mine(.Copper) && goal.place == .QuarryRidge
+    assert world.rocks[rock_at(world, goal.at)].rock == .Copper
+    world.bag.add(.Copper, 3u32)
+    let .Some(then) = world.goal() else { assert false; return }
+    assert then.doing == .Mine(.Quartz)
+}
+
+test "tools are handed over once, and bettered once" {
+    let world = on_the_ridge()
+    world.pick = .Missing
+    assert equip(mut world, .Pick) && world.pick == .Plain
+    assert !equip(mut world, .Pick)
+    assert equip(mut world, .TemperedPick) && world.pick == .Tempered
+    assert !equip(mut world, .TemperedPick) && !equip(mut world, .Pick)
+    assert equip(mut world, .Rod) && world.rod == .Reed
+    assert equip(mut world, .LongRod) && world.rod == .Long
+    // A long rod is not traded back for a reed one.
+    assert !equip(mut world, .Rod) && world.rod == .Long
+}
+
+test "rocks that were broken open are still broken when the traveller comes back" {
+    let world = on_the_ridge()
+    let index = beside(mut world, .Clay)
+    let _ = world.apply(.Mine(index))
+    let _ = world.apply(.Mine(index))
+    let refills = world.rocks[index].ready_at
+    assert refills > world.tick
+    let .Some(back) = world.place.exit_to(.Hollow) else { assert false; return }
+    world.put_player(Player { x: back.at.x + 600i32, z: back.at.z + 600i32 })
+    let _ = world.apply(.Travel(.Hollow))
+    assert world.rocks.is_empty() && world.page(.QuarryRidge).rocks_at[index] == refills
+    let .Some(exit) = world.place.exit_to(.QuarryRidge) else { assert false; return }
+    world.put_player(Player { x: exit.at.x - 600i32, z: exit.at.z + 600i32 })
+    let _ = world.apply(.Travel(.QuarryRidge))
+    assert world.place == .QuarryRidge && world.rocks[index].ready_at == refills
+}
+
+test "mining at random gives what each broken rock announced, and never more than its strikes allow" (seed: u64, mut random: std.Tape) {
+    let world = on_the_ridge()
+    world.pick = if random.bool() { .Plain } else { .Tempered }
+    let announced = 0u32
+    for _ in 0..80u32 {
+        let index = random.pick(world.rocks.len())
+        world.put_player(Player { x: world.rocks[index].x + 900i32, z: world.rocks[index].z })
+        for event in world.apply(.Mine(index)) {
+            if event is .Gained { count, .. } { announced += count }
+        }
+        for _ in 0..random.pick(40) { world.step(Intent {}) }
+        assert world.player_is_placed()
+    }
+    let held = world.bag.count(.Stone) + world.bag.count(.Clay) + world.bag.count(.Copper) + world.bag.count(.Quartz)
+    assert held == announced
+}

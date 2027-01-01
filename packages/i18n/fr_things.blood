@@ -7,6 +7,7 @@ priv fn french_place(place: inkvale.content.Place) -> str {
         .Meadow => "La Prairie",
         .Hollow => "Le Creux",
         .MillBrook => "Le Ru du Moulin",
+        .QuarryRidge => "La Crête des Carriers",
     }
 }
 
@@ -16,6 +17,7 @@ priv fn french_place_in_sentence(place: inkvale.content.Place) -> str {
         .Meadow => "la Prairie",
         .Hollow => "le Creux",
         .MillBrook => "le Ru du Moulin",
+        .QuarryRidge => "la Crête des Carriers",
     }
 }
 
@@ -25,13 +27,14 @@ priv fn french_to_place(place: inkvale.content.Place) -> str {
         .Meadow => "à la Prairie",
         .Hollow => "au Creux",
         .MillBrook => "au Ru du Moulin",
+        .QuarryRidge => "à la Crête des Carriers",
     }
 }
 
 /// A past participle agreed with a place's name.
 priv fn french_agreed(place: inkvale.content.Place, participle: str) -> str {
     match place {
-        .Meadow => "${participle}e",
+        .Meadow | .QuarryRidge => "${participle}e",
         .Hollow | .MillBrook => participle,
     }
 }
@@ -42,6 +45,7 @@ priv fn french_skill(skill: inkvale.content.Skill) -> str {
         .Farming => "Jardinage",
         .Crafting => "Artisanat",
         .Fishing => "Pêche",
+        .Mining => "Extraction",
     }
 }
 
@@ -57,6 +61,8 @@ priv fn french_bonus(skill: inkvale.content.Skill, level: u32) -> str {
         (.Crafting, 3u32) => "\u{00a0}: l'encre se fait par deux",
         (.Fishing, 2u32) => "\u{00a0}: une touche dure plus longtemps",
         (.Fishing, 3u32) => "\u{00a0}: les bancs reviennent plus vite",
+        (.Mining, 2u32) => "\u{00a0}: les rochers cèdent un coup plus tôt",
+        (.Mining, 3u32) => "\u{00a0}: la pierre et l'argile donnent un de plus",
         _ => "",
     }
 }
@@ -85,14 +91,20 @@ priv fn french_item(item: inkvale.content.Item, plural: bool) -> str {
         .Minnow => if plural { "vairons" } else { "vairon" },
         .Trout => if plural { "truites de ruisseau" } else { "truite de ruisseau" },
         .Carp => if plural { "carpes miroir" } else { "carpe miroir" },
+        .Stone => if plural { "pierres" } else { "pierre" },
+        .Clay => if plural { "mottes d'argile" } else { "motte d'argile" },
+        .Copper => if plural { "pépites de cuivre" } else { "pépite de cuivre" },
+        .Quartz => if plural { "cristaux de quartz" } else { "cristal de quartz" },
+        .Plank => if plural { "planches" } else { "planche" },
+        .OchrePigment => if plural { "godets d'ocre de carrière" } else { "godet d'ocre de carrière" },
     }
 }
 
 /// Whether an item's name is feminine, which decides "un" or "une".
 priv fn french_feminine(item: inkvale.content.Item) -> bool {
     match item {
-        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad | .Trout | .Carp => true,
-        .Pebble | .Reed | .Mint | .Radish | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .Posy | .Minnow => false,
+        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad | .Trout | .Carp | .Stone | .Clay | .Copper | .Plank => true,
+        .Pebble | .Reed | .Mint | .Radish | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Minnow | .Quartz => false,
     }
 }
 
@@ -123,6 +135,8 @@ priv fn french_made(recipe: inkvale.content.Recipe) -> str {
         .BluePigment => "du bleu guède",
         .Posy => "un petit bouquet",
         .CanRose => "une pomme d'arrosoir",
+        .Plank => "une planche",
+        .OchrePigment => "de l'ocre de carrière",
     }
 }
 
@@ -137,5 +151,17 @@ priv fn french_made_the(recipe: inkvale.content.Recipe) -> str {
         .BluePigment => "le bleu guède",
         .Posy => "le petit bouquet",
         .CanRose => "la pomme d'arrosoir",
+        .Plank => "la planche",
+        .OchrePigment => "l'ocre de carrière",
+    }
+}
+
+/// What a rock gives, as it reads after "extraire".
+priv fn french_rock(rock: inkvale.content.Rock) -> str {
+    match rock {
+        .Stone => "de la pierre",
+        .Clay => "de l'argile",
+        .Copper => "du cuivre",
+        .Quartz => "du quartz",
     }
 }

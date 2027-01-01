@@ -22,6 +22,13 @@ priv fn english_title(quest: inkvale.content.Quest) -> str {
         .TroutSupper => "Supper for two",
         .BrookInk => "An edge for the pond",
         .BrookPaint => "The colour of water",
+        .RidgeWelcome => "Sparks on the ridge",
+        .GoodStone => "Good stone",
+        .LongerReach => "A longer reach",
+        .GotAway => "The one that got away",
+        .FollowVein => "Follow the vein",
+        .RidgeInk => "An edge for the quarry",
+        .RidgePaint => "The colours of rock",
     }
 }
 
@@ -140,6 +147,40 @@ priv fn english_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.B
             .Ask => "Water has no colour of its own, they say. They never looked. Two pans of woad blue, two of mint green, and the easel.",
             .Remind => "Two blues, two greens. Sidonie in Hollow knows the blue.",
             .Thanks => "That's it. That's the green under the blue. I think I'll sit here a while longer. Thank you.",
+        },
+        .RidgeWelcome => match beat {
+            .Ask | .Remind => "Over here, by the forge. Mind the sparks.",
+            .Thanks => "So you're the one going round putting places right. Good. This ridge has been pencil so long I've forgotten what the rock looks like.",
+        },
+        .GoodStone => match beat {
+            .Ask => "You'll want a pick up here. Take this one: it's plain, but it's true. Strike a rock until it opens. Bring me 4 stones and 2 lumps of clay, and I'll know you can use it.",
+            .Remind => "Four stones, two lumps of clay. The grey rocks are stone, the reddish ones clay. Keep striking until they open.",
+            .Thanks => "Good, clean breaks. You let the pick do the work. Most people don't.",
+        },
+        .LongerReach => match beat {
+            .Ask => "Tomas's reed rod is a toy, bless him. I can make you one that reaches the deep water. Bring me 2 nuggets of copper, a plank and a length of twine. A plank is four twigs, bound: there, now you know how.",
+            .Remind => "Two nuggets of copper, a plank, a length of twine. Copper is in the rocks with green in them.",
+            .Thanks => "There. Ferrules of copper, and a butt that won't slip. Cast it at the big shadows, out in the middle.",
+        },
+        .GotAway => match beat {
+            .Ask => "Is that one of Ilse's? There's a mirror carp in the deep water. I had him on the line once, years ago. I'd like to see him. Just see him.",
+            .Remind => "A mirror carp. The big shadows, out in the middle. Only a long rod reaches.",
+            .Thanks => "That's him. Or his grandson. Look at those scales, like coins. Thank you. I think I might fish tomorrow.",
+        },
+        .FollowVein => match beat {
+            .Ask => "That pick of yours could do more. Bring me 3 nuggets of copper and a quartz crystal and I'll temper it: a strike will carry along the vein into the next rock.",
+            .Remind => "Three nuggets of copper and a quartz crystal. Quartz is the pale rock that catches the light. It takes some opening.",
+            .Thanks => "Hear that ring? That's a tempered pick. Strike one rock and its neighbour feels it.",
+        },
+        .RidgeInk => match beat {
+            .Ask => "Maren lugged an easel all the way up here, and then couldn't find the edge of the quarry to draw it. Three bottles of ink should show her where it is.",
+            .Remind => "Three bottles of bramble ink, at the easel across from the forge. There are brambles among the scree.",
+            .Thanks => "There's my quarry. Every ledge of it. Now colour: clay makes ochre, two lumps to a pan. There, now you know how.",
+        },
+        .RidgePaint => match beat {
+            .Ask => "Rock isn't grey. People who say so haven't looked. Two pans of quarry ochre, one of berry red, one of mint green, and the easel.",
+            .Remind => "Two ochres, a red, a green. Ochre is two lumps of clay, at a workbench.",
+            .Thanks => "Look at that. Rust and honey and a bit of moss. I knew it was under there. Right. Back to work, both of us.",
         },
     }
 }

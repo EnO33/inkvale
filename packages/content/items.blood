@@ -24,13 +24,19 @@ pub enum Item {
     Minnow
     Trout
     Carp
+    Stone
+    Clay
+    Copper
+    Quartz
+    Plank
+    OchrePigment
 }
 
 /// Every item, in the order inventories and saves count them.
-pub const ITEMS: [Item; 21] = [
+pub const ITEMS: [Item; 27] = [
     .Twig, .Pebble, .Reed, .Berry, .Mint, .Sunbell, .RadishSeed, .PeaSeed, .Radish, .Peas,
     .Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .Woad, .BluePigment,
-    .Minnow, .Trout, .Carp,
+    .Minnow, .Trout, .Carp, .Stone, .Clay, .Copper, .Quartz, .Plank, .OchrePigment,
 ]
 
 /// Where an item comes from, which is how an inventory groups it.
@@ -41,6 +47,7 @@ pub enum ItemKind {
     Crop
     Made
     Fish
+    Mined
 }
 
 /// How hard an item is to come by.
@@ -75,6 +82,12 @@ pub fn Item.index(item: Item) -> u64 {
         .Minnow => 18,
         .Trout => 19,
         .Carp => 20,
+        .Stone => 21,
+        .Clay => 22,
+        .Copper => 23,
+        .Quartz => 24,
+        .Plank => 25,
+        .OchrePigment => 26,
     }
 }
 
@@ -83,16 +96,17 @@ pub fn Item.kind(item: Item) -> ItemKind {
         .Twig | .Pebble | .Reed | .Berry | .Mint | .Sunbell | .Woad => .Foraged,
         .RadishSeed | .PeaSeed => .Seed,
         .Radish | .Peas => .Crop,
-        .Twine | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .Posy => .Made,
+        .Twine | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .Posy | .Plank | .OchrePigment => .Made,
         .Minnow | .Trout | .Carp => .Fish,
+        .Stone | .Clay | .Copper | .Quartz => .Mined,
     }
 }
 
 pub fn Item.rarity(item: Item) -> Rarity {
     match item {
-        .Twig | .Pebble | .Reed | .Berry | .RadishSeed | .Radish | .Twine | .Minnow => .Common,
-        .Mint | .Sunbell | .PeaSeed | .Peas | .Ink | .Woad | .Trout => .Uncommon,
-        .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .Posy | .Carp => .Rare,
+        .Twig | .Pebble | .Reed | .Berry | .RadishSeed | .Radish | .Twine | .Minnow | .Stone | .Clay | .Plank => .Common,
+        .Mint | .Sunbell | .PeaSeed | .Peas | .Ink | .Woad | .Trout | .Copper => .Uncommon,
+        .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Carp | .Quartz => .Rare,
     }
 }
 
@@ -120,6 +134,12 @@ pub fn Item.key(item: Item) -> str {
         .Minnow => "minnow",
         .Trout => "trout",
         .Carp => "carp",
+        .Stone => "stone",
+        .Clay => "clay",
+        .Copper => "copper",
+        .Quartz => "quartz",
+        .Plank => "plank",
+        .OchrePigment => "ochre-pigment",
     }
 }
 

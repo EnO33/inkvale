@@ -16,6 +16,8 @@ pub enum Doing {
     Wait { crop: inkvale.content.Crop }
     /// Catch a kind of fish.
     Fish { fish: inkvale.content.Item }
+    /// Mine a kind of rock.
+    Mine { rock: inkvale.content.Rock }
     /// Bring the drawing of a place to a stage at its easel.
     Restore { place: inkvale.content.Place, stage: inkvale.content.Stage }
 }
@@ -135,6 +137,29 @@ priv fn towards_fish(w: World, fish: inkvale.content.Item, place: inkvale.conten
     in_place(place, .Fish(fish), best)
 }
 
+/// How to mine a rock: with a pick, at the nearest rock of its kind that is whole, or
+/// the nearest of all, which will fill in again. Ilse hands a pick to a traveller with none.
+priv fn towards_rock(w: World, rock: inkvale.content.Rock) -> Lead {
+    if w.pick == .Missing { return to_villager(w, .Ilse) }
+    let best = inkvale.content.Spot { x: w.player.x, z: w.player.z }
+    let place = inkvale.content.rock_place(w.place) ?? w.place
+    if place != w.place { return in_place(place, .Mine(rock), best) }
+    let nearest = std.i64.MAX
+    for ready_only in [true, false] {
+        for i in 0..w.rocks.len() {
+            let boulder = w.rocks[i]
+            if boulder.rock != rock || (ready_only && !boulder.ready(w.tick)) { continue }
+            let apart = distance((w.player.x - boulder.x).to_i64(), (w.player.z - boulder.z).to_i64())
+            if apart < nearest {
+                nearest = apart
+                best = inkvale.content.Spot { x: boulder.x, z: boulder.z }
+            }
+        }
+        if nearest < std.i64.MAX { break }
+    }
+    in_place(place, .Mine(rock), best)
+}
+
 /// How to get more of an item: gather it, grow it, or make it, which may first need
 /// something else gathered.
 priv fn towards_item(w: World, item: inkvale.content.Item) -> Lead {
@@ -144,6 +169,7 @@ priv fn towards_item(w: World, item: inkvale.content.Item) -> Lead {
     }
     if item.harvested_from() is .Some(crop) { return towards_crop(w, crop) }
     if item.swims_in() is .Some(place) { return towards_fish(w, item, place) }
+    if item.mined_from() is .Some(rock) { return towards_rock(w, rock) }
     if item.made_by() is .Some(recipe) { return towards_recipe(w, recipe) }
     // Seeds come from Bram.
     to_villager(w, .Bram)

@@ -46,6 +46,17 @@ priv fn brook_at_stage(stage: inkvale.content.Stage) -> str {
     inkvale.persistence.encode_world(world)
 }
 
+/// A saved game that shows Quarry Ridge at a stage of its drawing, looking at the forge.
+priv fn ridge_at_stage(stage: inkvale.content.Stage) -> str {
+    let world = inkvale.sim.World.new()
+    world.tick = RESTORED_LONG_AGO
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    world.set_page(.QuarryRidge, inkvale.sim.Away { stage })
+    world.settle_in(.QuarryRidge, inkvale.sim.Player { x: -1200i32, z: -3800i32, face_x: 600i32, face_z: 800i32 })
+    inkvale.persistence.encode_world(world)
+}
+
 /// Takes the reference pictures of the site at `site`: `DIR/PREFIX-pencil.jpg` and so on.
 /// Nothing is checked here: the pictures are for a person.
 pub fn take_shots(mut b: Browser, site: str, dir: str, prefix: str)
@@ -72,6 +83,13 @@ pub fn take_shots(mut b: Browser, site: str, dir: str, prefix: str)
         open_game(mut b, site)?
         std.time.sleep(std.time.millis(3000))
         b.screenshot("${dir}/${prefix}-brook-${stage.key()}.jpg")?
+    }
+    for stage in [inkvale.content.Stage.Pencil, inkvale.content.Stage.Paint] {
+        b.goto("${site}/no-such-page")?
+        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(ridge_at_stage(stage))})")?
+        open_game(mut b, site)?
+        std.time.sleep(std.time.millis(3000))
+        b.screenshot("${dir}/${prefix}-ridge-${stage.key()}.jpg")?
     }
     // The paint on its way out from the easel, a moment after the meadow was restored.
     b.goto("${site}/no-such-page")?

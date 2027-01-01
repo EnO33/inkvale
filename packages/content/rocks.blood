@@ -1,0 +1,59 @@
+/// What can be mined: the kinds of rock, what each gives and how hard it is.
+namespace inkvale.content
+
+/// A kind of rock that a pick breaks into.
+@derive(Copy, Eq, Show)
+pub enum Rock {
+    Stone
+    Clay
+    Copper
+    Quartz
+}
+
+pub const ROCKS: [Rock; 4] = [.Stone, .Clay, .Copper, .Quartz]
+
+pub fn Rock.index(rock: Rock) -> u64 {
+    match rock {
+        .Stone => 0,
+        .Clay => 1,
+        .Copper => 2,
+        .Quartz => 3,
+    }
+}
+
+/// What breaking the rock open gives.
+pub fn Rock.gives(rock: Rock) -> Item {
+    match rock {
+        .Stone => .Stone,
+        .Clay => .Clay,
+        .Copper => .Copper,
+        .Quartz => .Quartz,
+    }
+}
+
+/// Strikes of the pick it takes to break the rock open.
+pub fn Rock.strikes(rock: Rock) -> u32 {
+    match rock {
+        .Stone | .Clay => 2u32,
+        .Copper => 3u32,
+        .Quartz => 4u32,
+    }
+}
+
+/// The kind of the `n`th rock of a place: of every ten, four stone, three clay, two
+/// copper and one quartz, mixed.
+pub fn rock_of(n: u64) -> Rock {
+    let turn: [Rock; 10] = [.Stone, .Clay, .Copper, .Stone, .Clay, .Stone, .Quartz, .Copper, .Clay, .Stone]
+    turn[n % turn.len()]
+}
+
+/// Hours of the valley before a rock that was broken open can be mined again.
+pub const ROCK_HOURS: u32 = 36u32
+
+/// The rock that gives an item, if one does.
+pub fn Item.mined_from(item: Item) -> Option<Rock> {
+    for rock in ROCKS {
+        if rock.gives() == item { return .Some(rock) }
+    }
+    .None
+}

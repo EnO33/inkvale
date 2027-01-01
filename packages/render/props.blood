@@ -7,6 +7,7 @@ priv const INK_SHEET: u32 = 37u32
 priv const INK_MARK: u32 = 38u32
 priv const INK_STONE: u32 = 42u32
 priv const INK_CLOTH: u32 = 43u32
+priv const INK_IRON: u32 = 48u32
 
 priv const WOOD: math.Vec3 = math.Vec3 { x: 0.66, y: 0.50, z: 0.36 }
 priv const DARK_WOOD: math.Vec3 = math.Vec3 { x: 0.50, y: 0.37, z: 0.28 }
@@ -125,6 +126,29 @@ priv fn add_mill(mut m: Mesh, place: math.Mat4) {
     m.lathe([Ring { y: 0.0, radius: 0.09 }, Ring { y: 0.75, radius: 0.09 }], 6u32, axle, dark)
 }
 
+/// The forge: a stone hearth with a chimney under a lean-to roof, and an anvil on a
+/// stump in front of it.
+priv fn add_forge(mut m: Mesh, place: math.Mat4) {
+    let stone = Paint { color: rgb(0.76, 0.73, 0.68), ink: INK_STONE }
+    let wood = Paint { color: DARK_WOOD, ink: INK_WOOD }
+    let roof = Paint { color: rgb(0.58, 0.44, 0.34), ink: INK_CLOTH }
+    let iron = Paint { color: rgb(0.34, 0.35, 0.39), ink: INK_IRON }
+    let embers = Paint { color: rgb(0.93, 0.50, 0.26), ink: INK_IRON }
+    m.slab(rgb(0.8, 0.42, 0.55), moved(place, 0.0, 0.42, -0.7), stone)
+    m.slab(rgb(0.5, 0.03, 0.3), moved(place, 0.0, 0.86, -0.62), embers)
+    m.slab(rgb(0.3, 1.25, 0.3), moved(place, 0.0, 1.25, -1.15), stone)
+    for x in [-1.1f32, 1.1f32] {
+        m.slab(rgb(0.05, 1.0, 0.05), moved(place, x, 1.0, 0.7), wood)
+        m.slab(rgb(0.05, 1.2, 0.05), moved(place, x, 1.2, -1.2), wood)
+    }
+    m.slab(rgb(1.3, 0.04, 1.1), moved(place, 0.0, 2.22, -0.22).mul(math.Mat4.from_rotation_x(-0.2)), roof)
+    // The anvil: a stump, a waist, a face and a horn.
+    m.lathe([Ring { y: 0.0, radius: 0.26 }, Ring { y: 0.42, radius: 0.24 }], 8u32, moved(place, 0.25, 0.0, 0.55), wood)
+    m.slab(rgb(0.1, 0.08, 0.08), moved(place, 0.25, 0.5, 0.55), iron)
+    m.slab(rgb(0.22, 0.06, 0.1), moved(place, 0.25, 0.64, 0.55), iron)
+    m.lathe([Ring { y: 0.0, radius: 0.06 }, Ring { y: 0.22, radius: 0.0 }], 6u32, moved(place, 0.47, 0.64, 0.55).mul(math.Mat4.from_rotation_z(-1.5708)), iron)
+}
+
 /// How high the mill's axle is above its foot, and how far out its wheel hangs.
 priv const MILL_AXLE_M: f32 = 1.25
 priv const MILL_WHEEL_OUT_M: f32 = 2.25
@@ -168,6 +192,8 @@ priv fn fixture_turn(fixed: inkvale.content.Fixed) -> f32 {
         .Racks => outward(fixed.at) + 1.5708,
         // The mill's wheel side looks at the middle, where the pond is.
         .Mill => outward(fixed.at) + 1.5708,
+        // The forge opens onto the middle of the place.
+        .Forge => outward(fixed.at) + 3.1416,
     }
 }
 
@@ -177,6 +203,7 @@ priv fn add_fixture(mut m: Mesh, world: inkvale.sim.World, fixed: inkvale.conten
         .House => add_house_ruin(mut m, place),
         .Racks => add_racks(mut m, place),
         .Mill => add_mill(mut m, place),
+        .Forge => add_forge(mut m, place),
     }
 }
 

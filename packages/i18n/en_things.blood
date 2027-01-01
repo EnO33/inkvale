@@ -7,6 +7,7 @@ priv fn english_place(place: inkvale.content.Place) -> str {
         .Meadow => "The Meadow",
         .Hollow => "Hollow",
         .MillBrook => "Mill Brook",
+        .QuarryRidge => "Quarry Ridge",
     }
 }
 
@@ -15,6 +16,7 @@ priv fn english_place_in_sentence(place: inkvale.content.Place) -> str {
         .Meadow => "the Meadow",
         .Hollow => "Hollow",
         .MillBrook => "Mill Brook",
+        .QuarryRidge => "Quarry Ridge",
     }
 }
 
@@ -24,6 +26,7 @@ priv fn english_skill(skill: inkvale.content.Skill) -> str {
         .Farming => "Farming",
         .Crafting => "Crafting",
         .Fishing => "Fishing",
+        .Mining => "Mining",
     }
 }
 
@@ -39,6 +42,8 @@ priv fn english_bonus(skill: inkvale.content.Skill, level: u32) -> str {
         (.Crafting, 3u32) => ": ink comes by the pair",
         (.Fishing, 2u32) => ": a bite lasts longer",
         (.Fishing, 3u32) => ": shoals come back sooner",
+        (.Mining, 2u32) => ": rocks take one strike fewer",
+        (.Mining, 3u32) => ": stone and clay give one more",
         _ => "",
     }
 }
@@ -67,6 +72,12 @@ priv fn english_item(item: inkvale.content.Item, plural: bool) -> str {
         .Minnow => if plural { "minnows" } else { "minnow" },
         .Trout => "brook trout",
         .Carp => "mirror carp",
+        .Stone => if plural { "stones" } else { "stone" },
+        .Clay => if plural { "lumps of clay" } else { "lump of clay" },
+        .Copper => if plural { "nuggets of copper" } else { "nugget of copper" },
+        .Quartz => if plural { "quartz crystals" } else { "quartz crystal" },
+        .Plank => if plural { "planks" } else { "plank" },
+        .OchrePigment => if plural { "pans of quarry ochre" } else { "pan of quarry ochre" },
     }
 }
 
@@ -100,5 +111,7 @@ priv fn english_made(recipe: inkvale.content.Recipe) -> str {
         .BluePigment => "woad blue",
         .Posy => "a posy",
         .CanRose => "a rose for the can",
+        .Plank => "a plank",
+        .OchrePigment => "quarry ochre",
     }
 }

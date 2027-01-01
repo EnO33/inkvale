@@ -333,3 +333,38 @@ pub fn test_fishing(mut b: Browser, mut r: Report, site: str)
     r.check(!b.holds(hud_says("Pull!"))?, "the button no longer says to pull")
     r.phase("fishing")
 }
+
+/// A saved game in which the traveller stands beside a rock of stone on Quarry Ridge
+/// with a pick, every quest finished and every place painted.
+priv fn game_on_the_ridge() -> str {
+    let world = inkvale.sim.World.new()
+    world.tick = RESTORED_LONG_AGO
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    world.settle_in(.QuarryRidge, inkvale.sim.Player {})
+    world.pick = .Plain
+    for i in 0..world.rocks.len() {
+        if world.rocks[i].rock != .Stone { continue }
+        world.put_player(inkvale.sim.Player { x: world.rocks[i].x + 900i32, z: world.rocks[i].z })
+        break
+    }
+    inkvale.persistence.encode_world(world)
+}
+
+/// Mining by touch: two strikes open a rock of stone, and the stone is in the bag.
+pub fn test_mining(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_on_the_ridge())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Mine the stone"), 10000, "the rock beside the traveller is offered")?
+    press(mut b, "act")?
+    r.check(b.holds(hud_says("Mine the stone"))?, "one strike does not open a rock of stone")
+    press(mut b, "act")?
+    b.wait_for("(${STORED_GAME}).includes('\"stone\":1')", 8000, "the stone is in the bag and saved")?
+    r.check(b.holds(hud_says("+1 stone"))?, "the stone is announced")
+    r.check(!b.holds(hud_says("Mine the stone"))?, "a rock broken open is no longer offered")
+    b.screenshot("target/ridge.png")?
+    r.phase("mining")
+}

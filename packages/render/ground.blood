@@ -9,6 +9,9 @@ priv const DEEP_GRASS: math.Vec3 = math.Vec3 { x: 0.44, y: 0.63, z: 0.41 }
 priv const EARTH: math.Vec3 = math.Vec3 { x: 0.80, y: 0.69, z: 0.52 }
 priv const COBBLE: math.Vec3 = math.Vec3 { x: 0.74, y: 0.71, z: 0.66 }
 priv const PALE_COBBLE: math.Vec3 = math.Vec3 { x: 0.84, y: 0.80, z: 0.72 }
+priv const BARE_ROCK: math.Vec3 = math.Vec3 { x: 0.80, y: 0.77, z: 0.70 }
+priv const SCREE: math.Vec3 = math.Vec3 { x: 0.67, y: 0.65, z: 0.62 }
+priv const RUST: math.Vec3 = math.Vec3 { x: 0.82, y: 0.66, z: 0.48 }
 
 /// Millimetres of the simulation as metres of the scene.
 pub fn metres(mm: i32) -> f32 {
@@ -37,6 +40,13 @@ priv fn ground_color(zone: inkvale.content.Zone, x: f32, z: f32, steepness: f32)
             let stones = std.f32.smoothstep(-0.1, 0.35, field.perlin2(x * 0.55 + 11.0, z * 0.55 - 4.0).value)
             let paved = EARTH.lerp(COBBLE.lerp(PALE_COBBLE, dry), stones * 0.8)
             grass.lerp(paved, trodden * 0.9)
+        }
+        .Rock => {
+            // Pale rock stained with rust, scree on the slopes, grass only in flat hollows.
+            let stained = std.f32.smoothstep(0.05, 0.5, field.perlin2(x * 0.09 + 21.0, z * 0.09 - 8.0).value)
+            let rock = BARE_ROCK.lerp(RUST, stained * 0.7).lerp(SCREE, std.f32.smoothstep(0.18, 0.45, steepness))
+            let mossy = deep * (1.0 - std.f32.smoothstep(0.06, 0.2, steepness)) * std.f32.smoothstep(clearing, clearing * 1.6, from_centre)
+            rock.lerp(grass, mossy * 0.7)
         }
     }
 }
