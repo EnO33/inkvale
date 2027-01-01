@@ -24,6 +24,17 @@ were seen again here.
   read a clock is checked by the compiler, not by a convention.
 - **Tests show values.** A slope test failed with `963 >= 900`, which was enough to see
   that the zone's relief was too strong for its cell size.
+- **Property tests found a real bug.** With 200 seeds, "a walk never ends in a trunk"
+  failed on a gentle diagonal push: the facing vector was normalised with too coarse a
+  length and came out as (1000, 1000). Eight seeds had not found it.
+- **Enums as content.** Ten quests, seven recipes, sixteen items are enums with
+  exhaustive `match`es for what they ask, give and say. Adding a quest without its
+  French thanks, or an item without a rarity, does not compile. The test that plays
+  the game to the end is short because the simulation's goal is data too: walk to where
+  it points, do what it says.
+- **Versioned saves were cheap.** `std.json.Cursor` with `field`, `opt_str` and
+  `opt_bool` reads five versions of a save in one function, each version's fields
+  behind an `if version >= n`.
 - **`blood lint` found real things**: a property test that asserted nothing, a helper
   that no production code reached, `Copy` structs of 72 and 96 bytes, a function taking
   four strings in a row, and one taking two booleans.
@@ -109,6 +120,43 @@ duplicate_definition: `inkvale.sim.meadow` is declared in terrain_tests.blood an
 ```
 
 Test helpers need distinct names per package.
+
+### `match move` on a `Result` cannot hand its payload on
+
+```blood
+match move restored {
+    .Ok(world) => adopt(mut s, move world),   // view_escapes
+    .Err(_) => {}
+}
+```
+
+The arm binds a view into the matched value even under `match move`, so a non-`Copy`
+payload cannot be moved out. Catching at the call was the way:
+
+```blood
+let world = inkvale.persistence.restore(text, zone) catch {
+    LoadError.Newer => { ...; return }
+    LoadError.Unreadable => { ...; return }
+}
+adopt(mut s, move world)
+```
+
+### Methods are private to their file, free functions and fields to their package
+
+`priv fn Type.method` cannot be called from another file of the same package, while a
+free `priv fn`, a `priv const` and a `priv` field can. Splitting a long file therefore
+means turning its private methods into free functions (`load(mut r, ...)` for
+`r.load(...)`). It reads as an accident more than a rule.
+
+### A test's `let` cannot shadow a function of the package
+
+```blood
+let .Some(pointer) = pointer(s) else { ... }
+assert (pointer(s) ?? pointer).way == HERE   // found `Pointer`; expected a callable
+```
+
+Once a local is named like a function, the function is out of reach for the rest of
+the block. The error says what was found, which makes it quick to see.
 
 ### Small missing conveniences
 

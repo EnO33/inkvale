@@ -12,11 +12,15 @@ asset files.
 
 | Pencil | Ink | Paint |
 | --- | --- | --- |
-| ![Pencil](shots/m0-pencil.jpg) | ![Ink](shots/m0-ink.jpg) | ![Paint](shots/m0-paint.jpg) |
+| ![Pencil](shots/m1-pencil.jpg) | ![Ink](shots/m1-ink.jpg) | ![Paint](shots/m1-paint.jpg) |
 | Graphite lines and hatching on bare paper. The place exists only as an intention. | Black ink over the sketch and a first trace of colour. The place is defined. | Full washes. The place is alive. |
 
-A place never jumps between stages: the drawing is one continuous number, so a
-restoration is seen happening.
+A place never jumps between stages. Every pixel has its own stage, a continuous
+number, and a restoration spreads over the ground from the easel as a wave with a
+ragged front, like a wash creeping through wet paper. The sky follows the wave as a
+whole.
+
+![Paint spreading from the easel](shots/m1-wave.jpg)
 
 ## Principles
 
@@ -91,8 +95,12 @@ ink pass that turns washes and depth into the drawing. The look lives in
   A camera that avoids trunks, or a softer opening, may read better.
 - **Low detail** draws lines on a coarser grid. To judge on a phone whether they stay
   fine enough.
-- **Faces.** The traveller has none yet. Expression is a milestone 1 subject, with the
-  first two villagers.
+- **Faces.** Nobody has one yet. Maren and Bram are told apart by build, hair or hat
+  and colour; expression is still to do.
+- **The wave's front** is broken up with the paper's own noise, which leaves islands of
+  the old stage behind it for a moment. To judge in motion on a real screen.
+- **The goal's beacon** is the one object in the world that is interface, not place.
+  It is inked like everything else; whether it reads as belonging is to be judged.
 
 ## Comparing changes
 
@@ -103,3 +111,4 @@ says here what changed and why.
 | Date | Change | Pictures |
 | --- | --- | --- |
 | 2027-01-01 | Milestone 0 baseline: the three stages | `m0-pencil.jpg`, `m0-ink.jpg`, `m0-paint.jpg` |
+| 2027-01-01 | Milestone 1: plants, props, the garden and two villagers in the scene; the stage is per pixel and spreads as a wave | `m1-pencil.jpg`, `m1-ink.jpg`, `m1-paint.jpg`, `m1-wave.jpg` |
