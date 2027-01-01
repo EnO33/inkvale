@@ -13,6 +13,10 @@ pub enum Press {
     Graphics
     Language
     OpenJournal
+    TextSize
+    Motion
+    Contrast
+    SkipIntro
     Export
     /// A file was chosen to import a game from.
     ImportChosen
@@ -47,6 +51,11 @@ pub struct Hud {
     pub lang: inkvale.i18n.Lang
     pub fps: u32
     pub high: bool
+    pub text: inkvale.i18n.TextSize
+    pub calm: bool
+    pub contrast: bool
+    /// The introductory quests are not all finished, so they can be skipped.
+    pub can_skip_intro: bool
     /// The player has not moved yet.
     pub hint: bool
     pub context_lost: bool
@@ -130,6 +139,24 @@ pub struct Makeable {
 /// The id of the file input a game is imported through.
 pub const IMPORT_INPUT: str = "import-file"
 
+/// The text size after `size`, for the button that walks through them.
+pub fn next_text_size(size: inkvale.i18n.TextSize) -> inkvale.i18n.TextSize {
+    match size {
+        .Normal => .Large,
+        .Large => .Larger,
+        .Larger => .Normal,
+    }
+}
+
+/// How much larger than usual the HUD's text is at a size, as CSS takes it.
+pub fn text_scale(size: inkvale.i18n.TextSize) -> str {
+    match size {
+        .Normal => "1",
+        .Large => "1.18",
+        .Larger => "1.38",
+    }
+}
+
 /// The language the language button switches to.
 pub fn other_lang(lang: inkvale.i18n.Lang) -> inkvale.i18n.Lang {
     match lang {
@@ -141,6 +168,9 @@ pub fn other_lang(lang: inkvale.i18n.Lang) -> inkvale.i18n.Lang {
 priv fn draw_settings(hud: Hud, mut v: web.View<Press>) {
     let lang = hud.lang
     v.button("graphics", lang.say(.Graphics(hud.high)), .Graphics, class: "panel__button set-graphics")
+    v.button("text", lang.say(.TextSized(hud.text)), .TextSize, class: "panel__button set-text")
+    v.button("motion", lang.say(.Motion(hud.calm)), .Motion, class: "panel__button set-motion")
+    v.button("contrast", lang.say(.Contrast(hud.contrast)), .Contrast, class: "panel__button set-contrast")
     let other = other_lang(lang)
     // The name is in the language it offers, so it is marked as that language.
     v.el("button", key: "language", class: "panel__button set-language", lang: other.code()) { v =>
@@ -212,6 +242,9 @@ priv fn draw_gifts(hud: Hud, mut v: web.View<Press>) {
 /// titles of those finished.
 priv fn draw_journal(hud: Hud, mut v: web.View<Press>) {
     let lang = hud.lang
+    if hud.can_skip_intro {
+        v.button("skip-intro", lang.say(.SkipIntro), .SkipIntro, class: "panel__button skip-intro")
+    }
     if hud.journal.is_empty() {
         v.cls_text("p", "panel__note", lang.say(.NoQuests))
         return
@@ -279,29 +312,33 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
 
 pub fn draw_hud(hud: Hud, mut v: web.View<Press>) {
     let lang = hud.lang
-    v.cls("div", "hud") { v =>
-        v.cls_text("span", "hud__fps", lang.say(.FrameRate(hud.fps)))
-        v.cls("div", "hud__buttons") { v =>
-            v.button("journal", lang.say(.Journal), .OpenJournal, class: "hud__button open-journal")
-            v.button("bag", lang.say(.Bag), .OpenBag, class: "hud__button open-bag")
-            v.button("settings", lang.say(.Settings), .OpenSettings, class: "hud__button open-settings")
+    // Everything at the top flows in one column, so that larger text pushes what is
+    // below it down instead of covering it.
+    v.cls("div", "top") { v =>
+        v.cls("div", "hud") { v =>
+            v.cls_text("span", "hud__fps", lang.say(.FrameRate(hud.fps)))
+            v.cls("div", "hud__buttons") { v =>
+                v.button("journal", lang.say(.Journal), .OpenJournal, class: "hud__button open-journal")
+                v.button("bag", lang.say(.Bag), .OpenBag, class: "hud__button open-bag")
+                v.button("settings", lang.say(.Settings), .OpenSettings, class: "hud__button open-settings")
+            }
         }
-    }
-    if hud.goal is .Some(goal) {
-        v.cls("p", "goal") { v =>
-            v.cls_text("span", "goal__way", arrow(goal.way))
-            if goal.way != HERE { v.cls_text("span", "goal__far", lang.say(.Away(goal.metres))) }
-            v.cls_text("span", "goal__doing", lang.say(goal.doing))
+        if hud.goal is .Some(goal) {
+            v.cls("p", "goal") { v =>
+                v.cls_text("span", "goal__way", arrow(goal.way))
+                if goal.way != HERE { v.cls_text("span", "goal__far", lang.say(.Away(goal.metres))) }
+                v.cls_text("span", "goal__doing", lang.say(goal.doing))
+            }
         }
-    }
-    v.cls("div", "notices") { v =>
-        for i in 0..hud.notices.len() {
-            v.cls_text("p", "notice", lang.say(hud.notices[i]))
-        }
-        if hud.context_lost {
-            v.cls_text("p", "notice", lang.say(.ContextLost))
-        } else if hud.hint {
-            v.cls_text("p", "notice notice--hint", lang.say(.WalkHint))
+        v.cls("div", "notices") { v =>
+            for i in 0..hud.notices.len() {
+                v.cls_text("p", "notice", lang.say(hud.notices[i]))
+            }
+            if hud.context_lost {
+                v.cls_text("p", "notice", lang.say(.ContextLost))
+            } else if hud.hint {
+                v.cls_text("p", "notice notice--hint", lang.say(.WalkHint))
+            }
         }
     }
     if hud.action is .Some(offer) {

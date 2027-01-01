@@ -8,12 +8,13 @@ pub struct Budget {
     pub limit: u64
 }
 
-/// The budgets. The game module is 88 KB and blood-web's runtime with the WebGL2
-/// adapter 34 KB on the day they were set; the limits leave room to grow on purpose,
-/// not by accident.
+/// The budgets. At the end of milestone 1 the game module is about 150 KB and
+/// blood-web's runtime with the WebGL2 adapter 34 KB; the limits leave room to grow on
+/// purpose, not by accident. The module's limit was 160 KB for milestone 0, when it
+/// held a meadow and a walk and nothing to do in it.
 pub fn budgets() -> Vec<Budget> {
     [
-        Budget { name: "game module", suffix: ".wasm", limit: 160000 },
+        Budget { name: "game module", suffix: ".wasm", limit: 220000 },
         Budget { name: "scripts", suffix: ".js", limit: 45000 },
         Budget { name: "styles", suffix: ".css", limit: 4000 },
     ]

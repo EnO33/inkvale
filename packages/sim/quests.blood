@@ -169,3 +169,28 @@ priv fn restore(mut w: World) -> Vec<Event> {
     w.restored_at = w.tick
     [Event.Restored(stage)]
 }
+
+/// The quests that teach the first steps: meeting Maren, gathering, and the workbench.
+pub const INTRODUCTION: [inkvale.content.Quest; 3] = [.FirstLines, .MeadowGives, .SteadyHand]
+
+/// Whether any quest of the introduction is still to be finished.
+pub fn World.in_introduction(w: World) -> bool {
+    for quest in INTRODUCTION {
+        if w.progress(quest) != .Done { return true }
+    }
+    false
+}
+
+/// Finishes the introduction for a player who does not need it: each of its quests is
+/// counted as done and gives its rewards, without anything being asked or taken.
+priv fn skip_introduction(mut w: World) -> Vec<Event> {
+    let events: Vec<Event> = []
+    for quest in INTRODUCTION {
+        if w.progress(quest) == .Done { continue }
+        w.quests[quest.index()] = .Done
+        events.push(Event.QuestDone(quest))
+        for given in quest.rewards() { grant(mut w, quest.giver(), given, mut events) }
+    }
+    w.villagers[inkvale.content.Who.Maren.index()].met = true
+    events
+}

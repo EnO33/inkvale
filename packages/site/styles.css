@@ -41,16 +41,25 @@ body {
   touch-action: none;
 }
 
-.hud {
+.top {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 8px);
   left: calc(env(safe-area-inset-left) + 10px);
   right: calc(env(safe-area-inset-right) + 10px);
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hud {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
-  pointer-events: none;
+  gap: 6px;
 }
 
 .hud__fps {
@@ -63,6 +72,8 @@ body {
 
 .hud__buttons {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
   pointer-events: auto;
 }
@@ -109,17 +120,12 @@ body {
 
 /* Notices sit under the goal, where no panel covers them. */
 .notices {
-  position: absolute;
-  left: 50%;
-  top: calc(env(safe-area-inset-top) + 104px);
-  transform: translateX(-50%);
+  align-self: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  width: max-content;
-  max-width: calc(100% - 32px);
-  pointer-events: none;
+  max-width: 100%;
 }
 
 .notice {
@@ -244,10 +250,7 @@ body {
 
 /* The goal: always on screen, under the top bar. */
 .goal {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 60px);
-  left: calc(env(safe-area-inset-left) + 10px);
-  max-width: calc(100% - 20px);
+  max-width: 100%;
   margin: 0;
   padding: 5px 11px;
   display: flex;
@@ -256,7 +259,6 @@ body {
   border: 1.5px solid var(--ink);
   border-radius: 11px 13px 10px 12px;
   background: #fbe2a4;
-  pointer-events: none;
 }
 
 .goal__way {
@@ -286,4 +288,21 @@ body {
 
 .quest__have {
   font-variant-numeric: tabular-nums;
+}
+
+/* High contrast: solid backgrounds and heavier outlines, chosen in the settings. */
+:root[data-contrast="high"] {
+  --wash: #ffffff;
+  --paper: #ffffff;
+  --ink: #000000;
+}
+
+:root[data-contrast="high"] .hud__button,
+:root[data-contrast="high"] .panel__button,
+:root[data-contrast="high"] .hud__fps,
+:root[data-contrast="high"] .goal,
+:root[data-contrast="high"] .notice,
+:root[data-contrast="high"] .act {
+  border-width: 2.5px;
+  font-weight: 600;
 }

@@ -2,6 +2,16 @@
 /// variant, so a sentence is always written whole, in each language's own word order.
 namespace inkvale.i18n
 
+/// The sizes the HUD's text can be shown at.
+@derive(Copy, Eq, Show)
+pub enum TextSize {
+    Normal
+    Large
+    Larger
+}
+
+pub const TEXT_SIZES: [TextSize; 3] = [.Normal, .Large, .Larger]
+
 /// The orders the bag can be listed in.
 @derive(Copy, Eq, Show)
 pub enum BagOrder {
@@ -100,6 +110,13 @@ pub enum Text {
     GoalRestore { stage: inkvale.content.Stage }
     /// How far away the goal is.
     Away { metres: u32 }
+    /// The settings buttons for the text size, reduced motion and high contrast, each
+    /// showing the choice in use.
+    TextSized { size: TextSize }
+    Motion { calm: bool }
+    Contrast { high: bool }
+    /// The journal's button that finishes the introductory quests at once.
+    SkipIntro
     /// A notice that a plant has nothing to pick yet.
     NotRipe
     /// A notice that something is out of reach.

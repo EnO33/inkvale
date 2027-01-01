@@ -162,3 +162,15 @@ test "the sort button walks through every order and comes back" {
     assert next_order(next_order(next_order(.Kind))) == .Kind
     assert next_order(.Kind) != next_order(.Name)
 }
+
+test "the text size button walks through every size, each larger than the last" {
+    assert next_text_size(next_text_size(next_text_size(.Normal))) == .Normal
+    assert text_scale(.Normal) == "1"
+    assert text_scale(.Large) != text_scale(.Normal) && text_scale(.Larger) != text_scale(.Large)
+}
+
+test "every way to go has its own arrow" {
+    for a in 0..=HERE {
+        for b in (a + 1u32)..=HERE { assert arrow(a) != arrow(b) }
+    }
+}

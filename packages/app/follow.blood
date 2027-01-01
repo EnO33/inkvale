@@ -56,12 +56,21 @@ priv fn focus_over(at: math.Vec3) -> math.Vec3 {
     math.Vec3 { x: at.x, y: at.y + FOCUS_HEIGHT_M, z: at.z }
 }
 
-/// Moves the camera for one frame: it glides after the character, and swings slowly
-/// behind it while it walks anywhere but towards the camera.
-pub fn follow(mut camera: inkvale.render.Camera, pose: inkvale.render.Pose, dt_s: f32) {
+/// How the camera moves on its own.
+@derive(Copy, Eq)
+pub enum Swing {
+    /// It swings behind the character as it walks.
+    Free
+    /// Reduced motion: it only follows, and turns when the player turns it.
+    Held
+}
+
+/// Moves the camera for one frame: it glides after the character, and unless it is
+/// held swings slowly behind it while it walks anywhere but towards the camera.
+pub fn follow(mut camera: inkvale.render.Camera, pose: inkvale.render.Pose, swing: Swing, dt_s: f32) {
     camera.focus = camera.focus.lerp(focus_over(pose.at), ease(FOLLOW_RATE, dt_s))
     let off = wrap_angle(pose.yaw - camera.yaw)
-    if pose.gait > 0.05 && std.f32.abs(off) < SWING_LIMIT {
+    if swing == .Free && pose.gait > 0.05 && std.f32.abs(off) < SWING_LIMIT {
         camera.yaw = wrap_angle(camera.yaw + off * pose.gait * std.f32.min(SWING_RATE * dt_s, 1.0))
     }
 }

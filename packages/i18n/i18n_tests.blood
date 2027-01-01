@@ -8,7 +8,8 @@ priv fn every_text() -> Vec<Text> {
         .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
         .Sow, .Water, .Watered(1u32), .Watered(3u32), .NoCan, .NothingToWater, .SeedChoice,
         .UseBench, .Workbench, .NoRecipes, .CanFitted, .Lacking, .Skills,
-        .GiveGift, .GiftChoice, .Friendship(2u32),
+        .GiveGift, .GiftChoice, .Friendship(2u32), .SkipIntro,
+        .TextSized(.Normal), .TextSized(.Large), .TextSized(.Larger), .Motion(true), .Motion(false), .Contrast(true), .Contrast(false),
         .SaveNewer, .SaveUnreadable, .ExportSave, .ImportSave, .Imported, .UndoImport, .ImportFailed, .ImportNewer,
     ]
     for item in inkvale.content.ITEMS {

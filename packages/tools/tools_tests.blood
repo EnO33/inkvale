@@ -87,13 +87,13 @@ test "each budget weighs only its own files" {
     ]
     let lines = budget_lines(files)
     assert lines.len() == budgets().len()
-    assert lines[0] == "PASS game module: 90.0 of 160.0 KB gzip"
+    assert lines[0] == "PASS game module: 90.0 of 220.0 KB gzip"
     assert lines[1] == "PASS scripts: 17.0 of 45.0 KB gzip"
     assert lines[2] == "PASS styles: 0.9 of 4.0 KB gzip"
 }
 
 test "a file over its budget fails that budget alone" {
-    let lines = budget_lines([Weighed { name: "game.wasm", gzip: 160001 }, Weighed { name: "boot.js", gzip: 1 }])
+    let lines = budget_lines([Weighed { name: "game.wasm", gzip: 220001 }, Weighed { name: "boot.js", gzip: 1 }])
     assert lines[0].starts_with("FAIL game module")
     assert lines[1].starts_with("PASS scripts")
 }
