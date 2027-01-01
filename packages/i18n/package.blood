@@ -1,0 +1,9 @@
+/// Every text the game shows, in every language it speaks. A text missing in one
+/// language does not compile.
+Package {
+    name: "inkvale.i18n"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: []
+}

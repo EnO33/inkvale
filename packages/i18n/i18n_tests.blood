@@ -1,0 +1,49 @@
+namespace inkvale.i18n
+
+/// One of each text, with the fields that change its wording.
+priv fn every_text() -> Vec<Text> {
+    [
+        .Title, .Tagline, .SceneLabel, .FrameRate(60u32), .Graphics(true), .Graphics(false),
+        .Drawing(.Sketch), .Drawing(.Ink), .Drawing(.Paint), .WalkHint, .ContextLost,
+    ]
+}
+
+test "no text is empty in any language" {
+    for lang in LANGS {
+        for text in every_text() {
+            assert !lang.say(text).is_empty()
+        }
+    }
+}
+
+test "french and english word their sentences differently" {
+    let texts: Vec<Text> = [.Tagline, .SceneLabel, .FrameRate(30u32), .Graphics(true), .Drawing(.Ink), .WalkHint, .ContextLost]
+    for text in texts {
+        assert Lang.En.say(text) != Lang.Fr.say(text)
+    }
+}
+
+test "numbers land inside the sentence" {
+    assert Lang.En.say(.FrameRate(58u32)) == "58 FPS"
+    assert Lang.Fr.say(.FrameRate(58u32)) == "58 images/s"
+}
+
+test "french puts a non-breaking space before a colon" {
+    assert Lang.Fr.say(.Graphics(true)).contains("\u{00a0}:")
+}
+
+test "a language is found again from its tag" {
+    for lang in LANGS {
+        assert Lang.from_code(lang.code()) == .Some(lang)
+    }
+    assert Lang.from_code("de") == .None
+}
+
+test "a visitor is greeted in their language when the game speaks it" {
+    assert Lang.for_locale("fr") == .Fr
+    assert Lang.for_locale("fr-CA") == .Fr
+    assert Lang.for_locale("FR-fr") == .Fr
+    assert Lang.for_locale("en-GB") == .En
+    assert Lang.for_locale("de-DE") == .En
+    assert Lang.for_locale("") == .En
+}
