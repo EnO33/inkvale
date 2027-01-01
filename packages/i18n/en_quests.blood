@@ -13,6 +13,31 @@ priv fn english_title(quest: inkvale.content.Quest) -> str {
         .WaterMorning => "Water, every morning",
         .BetterCan => "A better can",
         .PeasPot => "Peas for the pot",
+        .HollowWelcome => "A stranger on the green",
+        .TrueBlue => "A true blue",
+        .HollowInk => "Lines for Hollow",
+        .HollowPaint => "Washing day",
+    }
+}
+
+/// What a quest asks, as the journal lists it.
+priv fn english_ask(quest: inkvale.content.Quest) -> str {
+    let asks = quest.asks()
+    let who = name(quest.giver())
+    if asks.is_empty() { return "Meet ${who}" }
+    let brought: Vec<inkvale.content.Need> = []
+    for ask in asks {
+        if ask is .Bring { item, count } { brought.push(inkvale.content.Need { item, count }) }
+    }
+    match asks[0] {
+        .Bring { .. } => "Bring ${who} ${english_needs(brought)}",
+        .Planted(plots) => "Sow ${plots} plots of the garden",
+        .Drawn { place, stage } => match stage {
+            .Pencil => "Sketch ${english_place_in_sentence(place)} at its easel",
+            .Ink => "Ink ${english_place_in_sentence(place)} at its easel, with ${english_needs(place.cost(stage))}",
+            .Paint => "Paint ${english_place_in_sentence(place)} at its easel, with ${english_needs(place.cost(stage))}",
+        },
+        .RoseOnCan => "Fit your watering can with a rose, at the workbench",
     }
 }
 
@@ -67,6 +92,25 @@ priv fn english_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.B
             .Ask => "There's a pot at home that has been empty too long. Three servings of peas would fill it nicely.",
             .Remind => "Three servings of peas. They take their time, peas do.",
             .Thanks => "That's supper, and a good one. The garden is in better hands than mine, I think.",
+        },
+        .HollowWelcome => match beat {
+            .Ask | .Remind => "Come over here and let me look at you.",
+            .Thanks => "So you are the one who put the Meadow right. Hollow could use the same, and I have just the blue in mind.",
+        },
+        .TrueBlue => match beat {
+            .Ask => "Every colour in Hollow went the same grey. Let's begin with the hardest to find. Bring me 3 woad leaves: it grows round the green, a rosette of long leaves.",
+            .Remind => "Three woad leaves. Long, bluish green, low to the ground. You'll know them.",
+            .Thanks => "There we are. Crush them, steep them, and watch: green, then yellow, then blue as the air gets at it. Now you know woad blue. My table is yours.",
+        },
+        .HollowInk => match beat {
+            .Ask => "Maren left an easel by the lane. Hollow is all pencil, and pencil smudges. Three bottles of ink ought to fix its lines.",
+            .Remind => "Three bottles of bramble ink, then the easel. The brambles are back in the Meadow.",
+            .Thanks => "Look at those old walls. Crooked, every one, and every one where it should be. Now for what I'm here for.",
+        },
+        .HollowPaint => match beat {
+            .Ask => "Colour, at last. Two pans of woad blue, one of sunbell yellow, one of berry red, and the easel will do the rest.",
+            .Remind => "Two blues, a yellow, a red. My racks have waited long enough.",
+            .Thanks => "Oh, my cloths! Blue as they ever were. You have given Hollow its washing day back. Thank you, truly.",
         },
     }
 }

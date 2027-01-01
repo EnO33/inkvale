@@ -245,7 +245,8 @@ test "a traveller who only follows the goal finishes every quest and paints the 
     // Eight days of the valley: eighty minutes of play.
     assert play(mut world, 8 * 24 * TICKS_PER_HOUR)
     for quest in inkvale.content.QUESTS { assert world.progress(quest) == .Done }
-    assert world.stage == .Paint && world.can == .Rose
+    for place in inkvale.content.PLACES { assert world.stage_of(place) == .Paint }
+    assert world.can == .Rose
     assert world.goal() == .None
     assert world.player_is_placed()
 }
@@ -336,4 +337,54 @@ test "within reach of two things, the action is on the one the goal points at" {
     for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
     world.stage = .Paint
     assert world.goal() == .None && world.target() == .Some(.Villager(.Maren))
+}
+
+test "Hollow's dyer has nothing to ask before the Meadow is painted" {
+    let world = World.new()
+    world.stage = .Ink
+    world.settle_in(.Hollow, Player {})
+    let sidonie = world.villagers[inkvale.content.Who.Sidonie.index()].body
+    world.put_player(Player { x: sidonie.x, z: sidonie.z + 1100i32 })
+    let first = world.apply(.Talk(.Sidonie))
+    assert first.contains(.Said { who: .Sidonie, line: .Hello }) && !first.contains(.QuestDone(.HollowWelcome))
+    assert world.progress(.HollowWelcome) == .Waiting
+    // Once the Meadow's story is told, a talk begins hers.
+    for quest in [inkvale.content.Quest.FirstLines, inkvale.content.Quest.MeadowGives, inkvale.content.Quest.SteadyHand, inkvale.content.Quest.InkSurvey, inkvale.content.Quest.ColourReturns] {
+        world.quests[quest.index()] = .Done
+    }
+    let events = world.apply(.Talk(.Sidonie))
+    assert events.contains(.QuestDone(.HollowWelcome))
+    let _ = world.apply(.Talk(.Sidonie))
+    assert world.progress(.TrueBlue) == .Begun
+}
+
+test "woad is sought in Hollow, and its blue is made at the nearest workbench" {
+    let world = World.new()
+    world.stage = .Paint
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    world.quests[inkvale.content.Quest.TrueBlue.index()] = .Begun
+    for quest in [inkvale.content.Quest.HollowInk, inkvale.content.Quest.HollowPaint] { world.quests[quest.index()] = .Waiting }
+    // From the Meadow, the goal is the signpost, and it says the woad is in Hollow.
+    let .Some(far) = world.goal() else { assert false; return }
+    let .Some(exit) = world.place.exit_to(.Hollow) else { assert false; return }
+    assert far.doing == .Gather(.Woad) && far.place == .Hollow && far.at == exit.at
+    world.settle_in(.Hollow, Player {})
+    let .Some(near) = world.goal() else { assert false; return }
+    assert near.doing == .Gather(.Woad) && near.place == .Hollow
+    assert world.nodes[node_at(world, near.at)].plant == .Woad
+    // Enough woad grows in Hollow for the quest and the paint without waiting a day.
+    let woad = 0u32
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].plant == .Woad { woad += 1u32 }
+    }
+    assert woad >= 9u32
+    // With the recipe and the leaves in the bag, the blue is made at Hollow's own table.
+    world.quests[inkvale.content.Quest.TrueBlue.index()] = .Done
+    world.quests[inkvale.content.Quest.HollowInk.index()] = .Done
+    world.quests[inkvale.content.Quest.HollowPaint.index()] = .Begun
+    world.stage = .Ink
+    let _ = world.learn(.BluePigment)
+    world.bag.add(.Woad, 6u32)
+    let .Some(make) = world.goal() else { assert false; return }
+    assert make.doing == .Make(.BluePigment) && make.place == .Hollow && make.at == bench_spot(world)
 }

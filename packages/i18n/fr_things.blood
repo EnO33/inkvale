@@ -74,5 +74,59 @@ priv fn french_item(item: inkvale.content.Item, plural: bool) -> str {
         .GreenPigment => if plural { "godets de vert menthe" } else { "godet de vert menthe" },
         .RedPigment => if plural { "godets de rouge mûre" } else { "godet de rouge mûre" },
         .Posy => if plural { "petits bouquets" } else { "petit bouquet" },
+        .Woad => if plural { "feuilles de guède" } else { "feuille de guède" },
+        .BluePigment => if plural { "godets de bleu guède" } else { "godet de bleu guède" },
+    }
+}
+
+/// Whether an item's name is feminine, which decides "un" or "une".
+priv fn french_feminine(item: inkvale.content.Item) -> bool {
+    match item {
+        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad => true,
+        .Pebble | .Reed | .Mint | .Radish | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .Posy => false,
+    }
+}
+
+/// A number of an item as it reads in a sentence: "une brindille", "3 roseaux".
+priv fn french_count(item: inkvale.content.Item, count: u32) -> str {
+    if count != 1u32 { return "${count} ${french_item(item, true)}" }
+    if french_feminine(item) { "une ${french_item(item, false)}" } else { "un ${french_item(item, false)}" }
+}
+
+/// What something uses up, as a list: "2 mûres et une brindille".
+priv fn french_needs(needs: Vec<inkvale.content.Need>) -> str {
+    let out = ""
+    for i in 0..needs.len() {
+        if i > 0 { out.push(if i + 1 == needs.len() { " et " } else { ", " }) }
+        out.push(french_count(needs[i].item, needs[i].count))
+    }
+    out
+}
+
+/// What a recipe makes, as it reads after "fabriquer": with "de la", "du" or "un".
+priv fn french_made(recipe: inkvale.content.Recipe) -> str {
+    match recipe {
+        .Twine => "de la ficelle",
+        .Ink => "de l'encre de mûre",
+        .YellowPigment => "du jaune clochette",
+        .GreenPigment => "du vert menthe",
+        .RedPigment => "du rouge mûre",
+        .BluePigment => "du bleu guède",
+        .Posy => "un petit bouquet",
+        .CanRose => "une pomme d'arrosoir",
+    }
+}
+
+/// What a recipe makes, named as a thing one knows: with "la", "le" or "l'".
+priv fn french_made_the(recipe: inkvale.content.Recipe) -> str {
+    match recipe {
+        .Twine => "la ficelle",
+        .Ink => "l'encre de mûre",
+        .YellowPigment => "le jaune clochette",
+        .GreenPigment => "le vert menthe",
+        .RedPigment => "le rouge mûre",
+        .BluePigment => "le bleu guède",
+        .Posy => "le petit bouquet",
+        .CanRose => "la pomme d'arrosoir",
     }
 }

@@ -60,6 +60,7 @@ pub fn Place.zone(place: Place) -> Zone {
             bench: .Some(Spot { x: -4200i32, z: -2600i32 }),
             garden: .Some(Spot { x: 4600i32, z: -2400i32 }),
             exits: [Exit { to: .Hollow, at: Spot { x: 5700i32, z: 2900i32 }, needs: .Meadow }],
+            fixtures: [],
         },
         // The village: a wide trodden green among a few old trees.
         .Hollow => Zone {
@@ -73,13 +74,17 @@ pub fn Place.zone(place: Place) -> Zone {
             trees: 30u32,
             tree_gap_mm: 4600i32,
             tree_kinds: [.Oak, .Birch],
-            plants: 30u32,
-            plant_gap_mm: 2600i32,
-            plant_kinds: [.MintPatch, .Sunbells, .TwigPile],
+            plants: 40u32,
+            plant_gap_mm: 2400i32,
+            plant_kinds: [.Woad, .MintPatch, .Sunbells, .TwigPile],
             easel: Spot { x: 1500i32, z: 6500i32 },
-            bench: .None,
+            bench: .Some(Spot { x: 5400i32, z: 3400i32 }),
             garden: .None,
             exits: [Exit { to: .Meadow, at: Spot { x: -7600i32, z: -4200i32 }, needs: .Meadow }],
+            fixtures: [
+                Fixed { what: .House, at: Spot { x: -5000i32, z: 5600i32 } },
+                Fixed { what: .Racks, at: Spot { x: 7200i32, z: -600i32 } },
+            ],
         },
     }
 }
@@ -137,9 +142,9 @@ pub fn Place.cost(place: Place, stage: Stage) -> Vec<Need> {
                 Need { item: .RedPigment, count: 1u32 },
             ],
             .Hollow => [
-                Need { item: .YellowPigment, count: 2u32 },
-                Need { item: .GreenPigment, count: 2u32 },
-                Need { item: .RedPigment, count: 2u32 },
+                Need { item: .BluePigment, count: 2u32 },
+                Need { item: .YellowPigment, count: 1u32 },
+                Need { item: .RedPigment, count: 1u32 },
             ],
         },
     }

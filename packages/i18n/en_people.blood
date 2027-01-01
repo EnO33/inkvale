@@ -34,5 +34,20 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
             },
             .Enough | .Quest { .. } => "Keep it for tomorrow. I'm spoiled enough as it is.",
         },
+        .Sidonie => match line {
+            .Hello => "A face with some colour in it! I'm Sidonie. I dye cloth, or I did, while there were colours to be had. Welcome to Hollow, such as it is.",
+            .Chat(turn) => match turn {
+                0u32 => "Grey isn't a colour. It's a colour that has given up.",
+                1u32 => "Woad stinks in the vat, I warn you. The blue is worth it.",
+                _ => "Maren draws the line. I'd sooner fill it in.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Now that is a colour. Look at it! I could weep.",
+                .Likes => "There's a dye in that somewhere. Thank you.",
+                .Neutral => "Kind of you. I'll put it by.",
+                .Dislikes => "Hm. It'll make a fine grey, I suppose.",
+            },
+            .Enough | .Quest { .. } => "Tomorrow, dear. My shelves are only so long.",
+        },
     }
 }

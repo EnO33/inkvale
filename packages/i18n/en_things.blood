@@ -57,5 +57,40 @@ priv fn english_item(item: inkvale.content.Item, plural: bool) -> str {
         .GreenPigment => if plural { "pans of mint green" } else { "pan of mint green" },
         .RedPigment => if plural { "pans of berry red" } else { "pan of berry red" },
         .Posy => if plural { "posies" } else { "posy" },
+        .Woad => if plural { "woad leaves" } else { "woad leaf" },
+        .BluePigment => if plural { "pans of woad blue" } else { "pan of woad blue" },
+    }
+}
+
+/// A number of an item as it reads in a sentence: "a twig", "an oak plank", "3 reeds".
+priv fn english_count(item: inkvale.content.Item, count: u32) -> str {
+    if count != 1u32 { return "${count} ${english_item(item, true)}" }
+    let name = english_item(item, false)
+    let first = std.text.byte(name, 0)
+    let vowel = first == 97u8 || first == 101u8 || first == 105u8 || first == 111u8 || first == 117u8
+    if vowel { "an ${name}" } else { "a ${name}" }
+}
+
+/// What something uses up, as a list: "2 bramble berries and a twig".
+priv fn english_needs(needs: Vec<inkvale.content.Need>) -> str {
+    let out = ""
+    for i in 0..needs.len() {
+        if i > 0 { out.push(if i + 1 == needs.len() { " and " } else { ", " }) }
+        out.push(english_count(needs[i].item, needs[i].count))
+    }
+    out
+}
+
+/// What a recipe makes, as it reads after "make".
+priv fn english_made(recipe: inkvale.content.Recipe) -> str {
+    match recipe {
+        .Twine => "twine",
+        .Ink => "bramble ink",
+        .YellowPigment => "sunbell yellow",
+        .GreenPigment => "mint green",
+        .RedPigment => "berry red",
+        .BluePigment => "woad blue",
+        .Posy => "a posy",
+        .CanRose => "a rose for the can",
     }
 }

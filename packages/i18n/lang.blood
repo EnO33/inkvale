@@ -45,6 +45,7 @@ priv fn name(who: inkvale.content.Who) -> str {
     match who {
         .Maren => "Maren",
         .Bram => "Bram",
+        .Sidonie => "Sidonie",
     }
 }
 
@@ -54,4 +55,20 @@ pub fn Lang.say(lang: Lang, text: Text) -> str {
         .En => english(text),
         .Fr => french(text),
     }
+}
+
+/// `text` with its first letter as a capital, when that letter is a plain Latin one.
+priv fn capitalised(move text: str) -> str {
+    if text.is_empty() { return text }
+    let first = std.text.byte(text, 0)
+    if first < 97u8 || first > 122u8 { return text }
+    let head = ""
+    std.text.push_byte(mut head, first)
+    let rest = std.text.strip_prefix(text, head) catch {
+        std.NotFound { .. } => return text,
+    }
+    let out = ""
+    std.text.push_byte(mut out, std.text.ascii_upper(first))
+    out.push(rest)
+    out
 }

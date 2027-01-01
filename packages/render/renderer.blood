@@ -15,9 +15,9 @@ priv const BUFFER_GARDEN: u32 = 6u32
 priv const BUFFER_WET: u32 = 7u32
 priv const BUFFER_BEACON: u32 = 8u32
 /// A villager's mesh is at `BUFFER_CAST + index`.
-priv const BUFFER_CAST: u32 = 90u32
+priv const BUFFER_CAST: u32 = 400u32
 /// A crop's mesh at a stage is at `BUFFER_CROPS + crop * CROP_STAGES + stage`.
-priv const BUFFER_CROPS: u32 = 70u32
+priv const BUFFER_CROPS: u32 = 300u32
 priv const CROP_STAGES: u32 = 8u32
 /// A species' mesh is at `BUFFER_TREES + index`, its instances at `BUFFER_STANDS + index`.
 priv const BUFFER_TREES: u32 = 10u32
@@ -25,10 +25,10 @@ priv const BUFFER_STANDS: u32 = 20u32
 /// A wild plant's standing mesh is at `BUFFER_PLANT_STAND + index` and what there is to
 /// pick at `BUFFER_PLANT_PICK + index`; the instances of every plant of the kind are at
 /// `BUFFER_PLANT_SPOTS + index`, and of those that can be picked at `BUFFER_PLANT_RIPE + index`.
-priv const BUFFER_PLANT_STAND: u32 = 30u32
-priv const BUFFER_PLANT_PICK: u32 = 40u32
-priv const BUFFER_PLANT_SPOTS: u32 = 50u32
-priv const BUFFER_PLANT_RIPE: u32 = 60u32
+priv const BUFFER_PLANT_STAND: u32 = 100u32
+priv const BUFFER_PLANT_PICK: u32 = 150u32
+priv const BUFFER_PLANT_SPOTS: u32 = 200u32
+priv const BUFFER_PLANT_RIPE: u32 = 250u32
 
 priv const TEXTURE_SHADOW: u32 = 1u32
 priv const TEXTURE_WASH: u32 = 2u32
@@ -144,10 +144,10 @@ pub struct Renderer {
     priv cast: Vec<FigureParts> = []
     /// Per kind of wild plant: the vertices of its two meshes, how many stand in the
     /// zone and how many of them can be picked.
-    priv plant_stand: [u32; 6] = [0u32; 6]
-    priv plant_pick: [u32; 6] = [0u32; 6]
-    priv plant_spots: [u32; 6] = [0u32; 6]
-    priv plant_ripe: [u32; 6] = [0u32; 6]
+    priv plant_stand: Vec<u32> = []
+    priv plant_pick: Vec<u32> = []
+    priv plant_spots: Vec<u32> = []
+    priv plant_ripe: Vec<u32> = []
     /// Which plants could be picked when their instances were last uploaded.
     priv ripe_signature: u64 = std.u64.MAX
 }

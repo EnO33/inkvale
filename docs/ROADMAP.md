@@ -150,7 +150,7 @@ pull request each:
 | Step | State |
 | --- | --- |
 | 1. Several places: travel between them, each with its own stage, plants and easel; the map; saves | done |
-| 2. Hollow, the village: its ground and props, the traveller's house as a ruin, Sidonie | to do |
+| 2. Hollow, the village: its ground and props, the traveller's house as a ruin, Sidonie | done |
 | 3. Water, Mill Brook, fishing, Tomas | to do |
 | 4. Quarry Ridge, mining, Ilse, tool ranks | to do |
 | 5. Cooking at the stove | to do |

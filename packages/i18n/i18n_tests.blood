@@ -243,3 +243,9 @@ test "every place has its own name, in both languages" {
         }
     }
 }
+
+test "a capital goes on the first letter only" {
+    assert capitalised("bramble ink") == "Bramble ink"
+    assert capitalised("une pomme d'arrosoir") == "Une pomme d'arrosoir"
+    assert capitalised("") == "" && capitalised("Ink") == "Ink" && capitalised("écorce") == "écorce"
+}

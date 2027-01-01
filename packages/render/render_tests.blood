@@ -372,14 +372,32 @@ test "people are drawn only in the place they live in" {
     assert renderer.draw(world, with_cast).len() < at_home
 }
 
-test "a place without a garden or a workbench has neither in its meshes" {
+test "a place has the props of its own zone, and garden beds only where there is a garden" {
     let world = meadow()
-    let props_here = props_mesh(world).vertices
+    let props_in_meadow = props_mesh(world).vertices
     assert garden_mesh(world).vertices > 0u32
     world.stage = .Ink
     let .Some(exit) = world.place.exit_to(.Hollow) else { assert false; return }
     world.put_player(inkvale.sim.Player { x: exit.at.x - 600i32, z: exit.at.z - 600i32 })
     let _ = world.apply(.Travel(.Hollow))
     assert garden_mesh(world).vertices == 0u32
-    assert props_mesh(world).vertices < props_here && props_mesh(world).vertices > 0u32
+    // Hollow also has a house and drying racks.
+    assert props_mesh(world).vertices > props_in_meadow
+}
+
+test "every villager and every wild plant has a mesh of its own" {
+    for i in 0..inkvale.content.VILLAGERS.len() {
+        let (mesh, parts) = villager_mesh(inkvale.content.VILLAGERS[i])
+        assert parts.body.count > 0u32 && parts.leg.count > 0u32 && parts.arm.count > 0u32
+        assert mesh.vertices == parts.body.count + parts.leg.count + parts.arm.count
+        for j in (i + 1)..inkvale.content.VILLAGERS.len() {
+            let (other, _) = villager_mesh(inkvale.content.VILLAGERS[j])
+            assert other.data() != mesh.data()
+        }
+    }
+    for plant in inkvale.content.PLANTS {
+        let mesh = plant_mesh(plant)
+        // Something to pick always; what stays behind only for plants that leave something.
+        assert mesh.pick.vertices > 0u32
+    }
 }

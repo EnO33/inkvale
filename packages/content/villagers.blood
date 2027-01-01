@@ -6,14 +6,16 @@ namespace inkvale.content
 pub enum Who {
     Maren
     Bram
+    Sidonie
 }
 
-pub const VILLAGERS: [Who; 2] = [.Maren, .Bram]
+pub const VILLAGERS: [Who; 3] = [.Maren, .Bram, .Sidonie]
 
 pub fn Who.index(who: Who) -> u64 {
     match who {
         .Maren => 0,
         .Bram => 1,
+        .Sidonie => 2,
     }
 }
 
@@ -22,6 +24,7 @@ pub fn Who.key(who: Who) -> str {
     match who {
         .Maren => "maren",
         .Bram => "bram",
+        .Sidonie => "sidonie",
     }
 }
 
@@ -48,6 +51,13 @@ pub fn Who.taste(who: Who, item: Item) -> Taste {
             .Radish | .Peas => .Loves,
             .Berry | .Mint | .RadishSeed | .PeaSeed => .Likes,
             .Ink | .Pebble => .Dislikes,
+            _ => .Neutral,
+        },
+        // Sidonie dyes: she loves a finished colour and likes whatever a colour can be got from.
+        .Sidonie => match item {
+            .BluePigment | .YellowPigment | .RedPigment | .GreenPigment => .Loves,
+            .Woad | .Sunbell | .Berry | .Mint | .Posy => .Likes,
+            .Pebble | .Radish => .Dislikes,
             _ => .Neutral,
         },
     }
@@ -102,6 +112,13 @@ pub fn Who.keepsake(who: Who, level: u32) -> Keepsake {
             4u32 => .Items { item: .PeaSeed, count: 4u32 },
             _ => .Items { item: .Peas, count: 3u32 },
         },
+        .Sidonie => match level {
+            1u32 => .Items { item: .Woad, count: 3u32 },
+            2u32 => .Items { item: .BluePigment, count: 1u32 },
+            3u32 => .Items { item: .YellowPigment, count: 1u32 },
+            4u32 => .Items { item: .BluePigment, count: 2u32 },
+            _ => .Items { item: .RedPigment, count: 2u32 },
+        },
     }
 }
 
@@ -109,6 +126,7 @@ pub fn Who.keepsake(who: Who, level: u32) -> Keepsake {
 pub fn Who.home(who: Who) -> Place {
     match who {
         .Maren | .Bram => .Meadow,
+        .Sidonie => .Hollow,
     }
 }
 
@@ -137,6 +155,13 @@ pub fn Who.day(who: Who) -> Vec<Stay> {
             Stay { from_hour: 6u32, at: Spot { x: 4600i32, z: -4500i32 } },
             Stay { from_hour: 14u32, at: Spot { x: -2600i32, z: -3700i32 } },
             Stay { from_hour: 20u32, at: Spot { x: 6000i32, z: 700i32 } },
+        ],
+        // At her racks in the morning, at her table in the afternoon, on the green in
+        // the evening.
+        .Sidonie => [
+            Stay { from_hour: 6u32, at: Spot { x: 5400i32, z: 200i32 } },
+            Stay { from_hour: 13u32, at: Spot { x: 4000i32, z: 3900i32 } },
+            Stay { from_hour: 19u32, at: Spot { x: -900i32, z: 2400i32 } },
         ],
     }
 }
