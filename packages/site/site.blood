@@ -1,0 +1,90 @@
+/// Builds the static site into `dist/` (or the first command-line argument).
+///
+/// Usage: `site [OUT_DIR] [BASE_PATH]`. `BASE_PATH` is the sub-path the site is served
+/// from, for example `/inkvale` on GitHub Pages; leave it empty to serve from the root.
+namespace inkvale.site
+
+/// blood-web's WebGL2 adapter with Inkvale's depth patch (docs/adr/0002-depth-testing.md).
+priv const GPU_ADAPTER: str = "vendor/blood-web/blood-gpu.js"
+priv const GAME_WASM: str = "target/game.wasm"
+priv const CSS: str = "packages/site/styles.css"
+priv const PAPER_COLOR: str = "#f6f1e4"
+
+/// Viewport for a full-screen touch game: no browser zoom, and the page extends under
+/// the iPhone notch so CSS `env(safe-area-inset-*)` can place the HUD.
+priv const GAME_VIEWPORT: str = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+
+priv fn require_file(path: str, hint: str) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if std.sys.Fs.exists(path)? { return true }
+    std.sys.Stdio.eprintln("site build failed: missing required file '${path}'")
+    std.sys.Stdio.eprintln("  hint: ${hint}")
+    false
+}
+
+/// The game's page. It is served in English; the island switches the page to the
+/// visitor's language as soon as it runs.
+priv fn add_game_page(mut site: web.build.Site, css_url: str, gpu_url: str, wasm_url: str) {
+    let lang = inkvale.i18n.Lang.En
+    let head = web.Head {
+        title: lang.say(.Title),
+        description: lang.say(.Tagline),
+        lang: lang.code(),
+        viewport: GAME_VIEWPORT,
+        color_scheme: "light",
+        theme_color: PAPER_COLOR,
+        styles: [css_url.clone()],
+        preload: wasm_url,
+        more: [
+            web.Head.Tag.script(gpu_url),
+            // Opened from the home screen of an iPhone, the page fills the screen like an app.
+            web.Head.Tag.meta("apple-mobile-web-app-capable", "yes"),
+            web.Head.Tag.meta("mobile-web-app-capable", "yes"),
+            web.Head.Tag.meta("apple-mobile-web-app-title", lang.say(.Title)),
+        ],
+    }
+    site.add_page("/", head) { v =>
+        v.mount(inkvale.app.app(), src: wasm_url, class: "island", client_only: true)
+    }
+}
+
+priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let out_dir = if args.len() > 0 { args[0].clone() } else { "dist" }
+    let base_path = if args.len() > 1 { args[1].clone() } else { "" }
+
+    let has_css = require_file(CSS, "run from the repository root")?
+    let has_gpu = require_file(GPU_ADAPTER, "run from the repository root")?
+    let has_game = require_file(GAME_WASM, "run: blood run inkvale.tools.main -- build")?
+    if !has_css || !has_gpu || !has_game { return false }
+
+    let site = web.build.Site.new(out_dir)
+    site.clean = true
+    site.base_path = move base_path
+    site.public_dir = "packages/site/public"
+    site.emit_sitemap = false
+    site.emit_robots = false
+    site.emit_cf_headers = false
+    site.emit_manifest = false
+
+    let css_url = site.add_asset("styles.css", CSS)?
+    let gpu_url = site.add_asset("blood-gpu.js", GPU_ADAPTER)?
+    let game_url = site.add_asset("game.wasm", GAME_WASM)?
+    add_game_page(mut site, css_url, gpu_url, game_url)
+
+    let report = site.build()?
+    std.sys.Stdio.write_out(report.format_table())?
+    true
+}
+
+/// `site OUT [BASE]`: writes the static site to `OUT`, for serving under `BASE`.
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let ok = try { run_build()? } catch {
+            e => {
+                std.sys.Stdio.eprintln("site build failed: ${e}")
+                false
+            }
+        }
+        if ok { 0u8 } else { 1u8 }
+    }
+}

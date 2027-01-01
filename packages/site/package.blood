@@ -1,0 +1,16 @@
+/// Static site builder: turns the WASM island into the GitHub Pages site (hashed assets,
+/// blood-web runtime, HTML shell). Runs natively; it is build tooling, not shipped code.
+Package {
+    name: "inkvale.site"
+    src: "."
+    entry: "inkvale.site.main"
+    // .Env reads the command-line arguments (output directory and base path).
+    caps: [.Fs, .Stdio, .Env]
+    test_caps: []
+    deps: [
+        Dep { name: "inkvale.app" }
+        Dep { name: "inkvale.i18n" }
+        Dep { name: "web", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "8c85c3e72a82c64792a0ede1a312526b9948f596", path: "pkg/web" } }
+        Dep { name: "web.build", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "8c85c3e72a82c64792a0ede1a312526b9948f596", path: "pkg/web/build" }, caps: [.Fs, .Stdio] }
+    ]
+}

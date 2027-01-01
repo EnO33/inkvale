@@ -1,0 +1,271 @@
+/// The game as blood-web sees it: one island that answers events with commands.
+namespace inkvale.app
+
+priv const STAGE: str = "#stage"
+priv const LOCALE_KEY: str = "locale"
+/// The drawing moves this many stages per second when the player changes it.
+priv const STAGE_RATE: f32 = 1.5
+
+/// Everything the island keeps between events.
+pub struct State {
+    pub world: inkvale.sim.World
+    /// The player as it was before the latest tick; the picture blends from it.
+    pub before: inkvale.sim.Player
+    pub pace: Pace
+    pub renderer: inkvale.render.Renderer
+    pub camera: inkvale.render.Camera
+    pub pose: inkvale.render.Pose
+    pub pad: inkvale.ui.Pad
+    pub keys: inkvale.ui.Keys
+    pub settings: inkvale.persistence.Settings
+    /// Whether settings may be written: not before the stored ones were read, and never
+    /// over settings a later version of the game wrote.
+    pub may_save: bool
+    /// The language the browser asks for, used until the player chooses one.
+    pub browser_lang: inkvale.i18n.Lang
+    /// The stage the drawing is heading for, and where it is on the way there.
+    pub stage: inkvale.i18n.Stage
+    pub drawn: f32
+    pub time_s: f32
+    pub meter: Meter
+    /// The player has walked at least once, so the hint can go.
+    pub walked: bool
+    pub context_lost: bool
+}
+
+/// What can happen to the island.
+pub enum Msg {
+    Frame(web.FrameEvent)
+    Down(web.PointerEvent)
+    Move(web.PointerEvent)
+    Up(web.PointerEvent)
+    Key { key: str, held: bool }
+    Press(inkvale.ui.Press)
+    Stored(Option<str>)
+    Locale(str)
+    Context(web.GpuContextEvent)
+}
+
+priv fn init(move _props: ()) -> State {
+    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    let at = feet(world, world.player, 0.0)
+    State {
+        before: world.player,
+        world: move world,
+        pace: Pace {},
+        renderer: inkvale.render.Renderer.new(),
+        camera: opening_camera(at),
+        pose: inkvale.render.Pose { at, yaw: 0.0, walked: 0.0, gait: 0.0 },
+        pad: inkvale.ui.Pad.new(),
+        keys: inkvale.ui.Keys.new(),
+        settings: inkvale.persistence.Settings {},
+        may_save: false,
+        browser_lang: .En,
+        stage: .Paint,
+        drawn: 2.0,
+        time_s: 0.0,
+        meter: Meter {},
+        walked: false,
+        context_lost: false,
+    }
+}
+
+/// Runs once when the island is mounted: asks for the stored settings and the
+/// browser's language. Both answers arrive later as messages.
+pub fn on_mount(mut _s: State, _env: web.Env, mut cmds: web.Cmds<Msg>) {
+    cmds.storage_get(inkvale.persistence.SETTINGS_KEY)
+    cmds.format_intl(LOCALE_KEY, [])
+}
+
+/// The events the island wants from the host.
+pub fn listen(_s: State, mut sub: web.Subs<Msg>) {
+    sub.animation_frame { e => .Frame(e) }
+    sub.gpu_context { move e => .Context(move e) }
+    sub.storage(inkvale.persistence.SETTINGS_KEY) { move text => .Stored(move text) }
+    sub.intl(LOCALE_KEY) { move answer => .Locale(answer.locale.clone()) }
+    sub.window_key("down") { move e => .Key { key: e.key.key.clone(), held: true } }
+    sub.window_key("up", keyup: true) { move e => .Key { key: e.key.key.clone(), held: false } }
+}
+
+/// The language every text is shown in.
+pub fn State.lang(s: State) -> inkvale.i18n.Lang {
+    s.settings.lang ?? s.browser_lang
+}
+
+/// Handles one message: updates the state and issues commands to the host.
+pub fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
+    match msg {
+        .Frame(e) => on_frame(mut s, e, mut cmds),
+        .Down(e) => {
+            s.pad.down(e.pointer_id, e.x, e.y)
+            cmds.set_pointer_capture(.Select(STAGE), e.pointer_id)
+            cmds.skip_draw()
+        }
+        .Move(e) => {
+            orbit(mut s.camera, s.pad.moved(e.pointer_id, e.x, e.y))
+            cmds.skip_draw()
+        }
+        .Up(e) => {
+            s.pad.up(e.pointer_id)
+            cmds.skip_draw()
+        }
+        .Key { key, held } => {
+            if s.keys.set(key, held) { cmds.prevent_default() }
+            cmds.skip_draw()
+        }
+        .Press(press) => on_press(mut s, press, mut cmds),
+        .Stored(text) => on_stored(mut s, text, mut cmds),
+        .Locale(locale) => {
+            s.browser_lang = inkvale.i18n.Lang.for_locale(locale)
+            announce_lang(s, mut cmds)
+        }
+        .Context(e) => {
+            s.context_lost = e.lost
+            s.renderer.reset()
+        }
+    }
+}
+
+/// Tells the page which language its content is now in.
+priv fn announce_lang(s: State, mut cmds: web.Cmds<Msg>) {
+    cmds.set_doc_attr("lang", s.lang().code())
+}
+
+priv fn on_stored(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>) {
+    s.may_save = true
+    let .Some(stored) = text else { return }
+    s.settings = inkvale.persistence.decode(stored) catch {
+        inkvale.persistence.LoadError.Newer => {
+            s.may_save = false
+            inkvale.persistence.Settings {}
+        }
+        inkvale.persistence.LoadError.Unreadable => inkvale.persistence.Settings {},
+    }
+    announce_lang(s, mut cmds)
+}
+
+priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>) {
+    match press {
+        .Drawing => {
+            s.stage = match s.stage {
+                .Sketch => .Ink,
+                .Ink => .Paint,
+                .Paint => .Sketch,
+            }
+            return
+        }
+        .Graphics => {
+            s.settings.graphics = match s.settings.graphics {
+                .Low => .High,
+                .High => .Low,
+            }
+        }
+        .Language => {
+            s.settings.lang = .Some(inkvale.ui.other_lang(s.lang()))
+            announce_lang(s, mut cmds)
+        }
+    }
+    if s.may_save { cmds.storage_set(inkvale.persistence.SETTINGS_KEY, s.settings.encode()) }
+}
+
+/// The drawing work asked of the device for a graphics setting.
+pub fn detail(graphics: inkvale.persistence.Graphics, dpr: f32) -> inkvale.render.Detail {
+    match graphics {
+        .High => inkvale.render.Detail { scale: std.f32.min(dpr, 2.0), shadow_px: 2048u32, directions: 8u32 },
+        .Low => inkvale.render.Detail { scale: std.f32.min(dpr, 1.25), shadow_px: 1024u32, directions: 4u32 },
+    }
+}
+
+priv fn stage_number(stage: inkvale.i18n.Stage) -> f32 {
+    match stage {
+        .Sketch => 0.0,
+        .Ink => 1.0,
+        .Paint => 2.0,
+    }
+}
+
+/// The intent for this frame's ticks: the stick if it is pushed, else the keys, turned
+/// from screen directions into ground directions by the camera.
+priv fn intent(s: State) -> inkvale.sim.Intent {
+    let (stick_right, stick_up): (f32, f32) = match s.pad.stick() {
+        .Some(stick) => stick.push(),
+        .None => (0.0, 0.0),
+    }
+    let (right, up) = if stick_right != 0.0 || stick_up != 0.0 { (stick_right, stick_up) } else { s.keys.push() }
+    let (x, z) = s.camera.ground_push(right, up)
+    let full = inkvale.sim.FULL.to_f32()
+    inkvale.sim.Intent { dx: (x * full).to_i32(), dz: (z * full).to_i32() }
+}
+
+priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
+    let dt_ms = std.f32.clamp(e.dt_ms, 0.0, 250.0)
+    let dt_s = dt_ms / 1000.0
+    s.time_s += dt_s
+
+    let wish = intent(s)
+    for _ in 0..s.pace.ticks(dt_ms) {
+        s.before = s.world.player
+        s.world.step(wish)
+    }
+    let started = !s.walked && s.world.player.moving
+    if started { s.walked = true }
+
+    s.pose = next_pose(s.pose, s.world, s.before, s.pace.blend(), dt_s)
+    key_turn(mut s.camera, s.keys.turn(), dt_s)
+    follow(mut s.camera, s.pose, dt_s)
+    s.drawn = s.drawn + std.f32.clamp(stage_number(s.stage) - s.drawn, -STAGE_RATE * dt_s, STAGE_RATE * dt_s)
+
+    if !s.context_lost && e.vw > 0.0 && e.vh > 0.0 {
+        let stick: Option<inkvale.render.Stick> = match s.pad.stick() {
+            .Some(k) => .Some(inkvale.render.Stick { x: k.x, y: k.y, knob_x: k.knob_x, knob_y: k.knob_y }),
+            .None => .None,
+        }
+        let view = inkvale.render.View {
+            css_w: e.vw,
+            css_h: e.vh,
+            detail: detail(s.settings.graphics, e.dpr),
+            time_s: s.time_s,
+            camera: s.camera,
+            pose: s.pose,
+            stage: s.drawn,
+            stick,
+        }
+        cmds.gpu(STAGE, s.renderer.draw(s.world, view))
+    }
+    // The HUD is redrawn only when something it shows changed.
+    if !s.meter.frame(e.dt_ms) && !started { cmds.skip_draw() }
+}
+
+priv fn hud(s: State) -> inkvale.ui.Hud {
+    inkvale.ui.Hud {
+        lang: s.lang(),
+        fps: s.meter.fps,
+        high: s.settings.graphics == .High,
+        stage: s.stage,
+        hint: !s.walked,
+        context_lost: s.context_lost,
+    }
+}
+
+/// The island's DOM: the canvas and the HUD over it.
+pub fn draw(s: State, mut v: web.View<Msg>) {
+    let label = s.lang().say(.SceneLabel)
+    v.el("canvas", id: "stage", class: "stage", label: label) { v =>
+        v.on(web.POINTER_DOWN, prevent: true) { e => .Some(.Down(e)) }
+        v.on(web.POINTER_MOVE) { e => .Some(.Move(e)) }
+        v.on(web.POINTER_UP) { e => .Some(.Up(e)) }
+        v.on(web.POINTER_CANCEL) { e => .Some(.Up(e)) }
+    }
+    v.scope<Msg, inkvale.ui.Press>("hud", { move p => .Press(p) }) { v => inkvale.ui.draw_hud(hud(s), mut v) }
+}
+
+/// The island as blood-web sees it.
+pub fn app() -> web.App<State, Msg, ()> {
+    web.App.from("game", init, draw, on).on_mount(on_mount).listen(listen)
+}
+
+/// The module's only entry point: blood-web's runtime calls it for everything.
+@export("bw_call")
+pub fn bw_call(op: u32, h: u64, arg: u32, input: [u8], mut out: [u8]) -> u64 {
+    web.host.dispatch_prod(app(), op, h, arg, input, mut out)
+}

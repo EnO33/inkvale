@@ -1,0 +1,21 @@
+/// The game island: assembles simulation, rendering, input and settings into one
+/// freestanding `wasm32-unknown-unknown` module. It has no capabilities: time, storage
+/// and the browser's language reach it only as values handed over by blood-web.
+Package {
+    name: "inkvale.app"
+    src: "."
+    entry: "inkvale.app.bw_call"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bw_call"] }
+    deps: [
+        Dep { name: "inkvale.content" }
+        Dep { name: "inkvale.i18n" }
+        Dep { name: "inkvale.persistence" }
+        Dep { name: "inkvale.render" }
+        Dep { name: "inkvale.sim" }
+        Dep { name: "inkvale.ui" }
+        Dep { name: "math", source: .Blood }
+        Dep { name: "web", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "8c85c3e72a82c64792a0ede1a312526b9948f596", path: "pkg/web" } }
+    ]
+}

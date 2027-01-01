@@ -1,0 +1,30 @@
+/// Turns the uneven time between frames into whole simulation ticks.
+namespace inkvale.app
+
+priv const TICK_MS: f32 = 1000.0 / 30.0
+/// A frame never runs more ticks than this: a tab that slept drops its backlog instead
+/// of freezing to catch up.
+priv const MOST_TICKS: u32 = 4u32
+
+/// Frame time not yet turned into a tick.
+@derive(Copy, Eq)
+pub struct Pace {
+    priv carry_ms: f32 = 0.0
+}
+
+/// The whole ticks a frame of `dt_ms` owes.
+pub fn Pace.ticks(mut p: Pace, dt_ms: f32) -> u32 {
+    p.carry_ms += std.f32.max(dt_ms, 0.0)
+    let owed = std.f32.floor(p.carry_ms / TICK_MS).to_u32()
+    if owed > MOST_TICKS {
+        p.carry_ms = 0.0
+        return MOST_TICKS
+    }
+    p.carry_ms -= owed.to_f32() * TICK_MS
+    owed
+}
+
+/// How far the next tick has advanced, in `0..1`: what the renderer draws between ticks.
+pub fn Pace.blend(p: Pace) -> f32 {
+    p.carry_ms / TICK_MS
+}
