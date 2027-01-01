@@ -73,7 +73,7 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         panel: s.panel,
         bag: held(s),
         order: s.order,
-        can_undo_import: s.before_import.is_some(),
+        can_bring_back: s.set_aside.is_some(),
         seeds: seeds(s),
         recipes: recipes(s),
         levels: levels(s),

@@ -11,7 +11,7 @@ priv fn every_text() -> Vec<Text> {
         .UseBench, .Workbench, .NoRecipes, .UseStove, .Stove, .NoDishes, .Furnish, .FurnitureChoice, .UndoYard, .HouseRepaired, .GoalFurnish, .CanFitted, .Lacking, .Skills,
         .GiveGift, .GiftChoice, .Friendship(2u32), .SkipIntro,
         .TextSized(.Normal), .TextSized(.Large), .TextSized(.Larger), .Motion(true), .Motion(false), .Contrast(true), .Contrast(false), .ColourHelp(true), .ColourHelp(false),
-        .SaveNewer, .SaveUnreadable, .ExportSave, .ImportSave, .Imported, .UndoImport, .ImportFailed, .ImportNewer,
+        .SaveNewer, .SaveUnreadable, .ExportSave, .ImportSave, .Imported, .BringBack, .NewGame, .NewGameStarted, .ImportFailed, .ImportNewer,
     ]
     for item in inkvale.content.ITEMS {
         texts.push(.ItemName { item, count: 1u32 })

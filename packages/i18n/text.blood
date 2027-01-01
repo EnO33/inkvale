@@ -274,7 +274,10 @@ pub enum Text {
     /// A game was read from a file and replaced the one in play.
     Imported
     /// The button that brings back the game that an import replaced.
-    UndoImport
+    BringBack
+    /// The button that starts the game over, and the notice that it did.
+    NewGame
+    NewGameStarted
     /// The chosen file does not hold a game.
     ImportFailed
     /// The chosen file holds a game from a later version of the game.

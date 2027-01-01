@@ -229,7 +229,9 @@ priv fn french(text: Text) -> str {
         .ExportSave => "Exporter la partie",
         .ImportSave => "Importer une partie",
         .Imported => "Partie importée. Celle que vous jouiez est conservée, au cas où vous voudriez la retrouver.",
-        .UndoImport => "Annuler l'import",
+        .BringBack => "Reprendre la partie précédente",
+        .NewGame => "Commencer une nouvelle partie",
+        .NewGameStarted => "Nouvelle partie. Celle que vous jouiez est conservée\u{00a0}: les réglages permettent de la reprendre.",
         .ImportFailed => "Ce fichier n'est pas une partie d'Inkvale.",
         .ImportNewer => "Cette partie vient d'une version plus récente d'Inkvale.",
     }

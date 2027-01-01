@@ -62,7 +62,7 @@ pub struct State {
     pub stale: bool
     pub saving: Saving
     /// The game an import replaced, as text, while it can still be brought back.
-    pub before_import: Option<str>
+    pub set_aside: Option<str>
 }
 
 /// What can happen to the island.
@@ -75,6 +75,7 @@ pub enum Msg {
     Press(inkvale.ui.Press)
     Stored(Option<str>)
     StoredGame(Option<str>)
+    StoredAside(Option<str>)
     /// The text of the file chosen for import, if it could be read as text.
     ImportRead(Option<str>)
     /// The page became visible or hidden.
@@ -121,7 +122,7 @@ priv fn init(move _props: ()) -> State {
         order: .Kind,
         stale: false,
         saving: Saving {},
-        before_import: .None,
+        set_aside: .None,
     }
 }
 
@@ -149,6 +150,7 @@ pub fn on_mount(mut s: State, env: web.Env, mut cmds: web.Cmds<Msg>) {
     s.browser_calm = env.motion != .Full
     cmds.storage_get(inkvale.persistence.SETTINGS_KEY)
     cmds.storage_get(inkvale.persistence.SAVE_KEY)
+    cmds.storage_get(SET_ASIDE_KEY)
     cmds.format_intl(LOCALE_KEY, [])
 }
 
@@ -158,6 +160,7 @@ pub fn listen(_s: State, mut sub: web.Subs<Msg>) {
     sub.gpu_context { move e => .Context(move e) }
     sub.storage(inkvale.persistence.SETTINGS_KEY) { move text => .Stored(move text) }
     sub.storage(inkvale.persistence.SAVE_KEY) { move text => .StoredGame(move text) }
+    sub.storage(SET_ASIDE_KEY) { move text => .StoredAside(move text) }
     sub.files(IMPORT_KEY) { move read => .ImportRead(first_text(read)) }
     sub.visible { shown => .Visible(shown) }
     sub.intl(LOCALE_KEY) { move answer => .Locale(answer.locale.clone()) }
@@ -221,6 +224,7 @@ priv fn handle(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
         }
         .Stored(text) => on_stored(mut s, text, mut cmds),
         .StoredGame(text) => on_stored_game(mut s, text, mut cmds),
+        .StoredAside(text) => on_stored_aside(mut s, move text),
         .ImportRead(text) => on_import(mut s, text, mut cmds),
         .Visible(shown) => {
             if !shown && s.saving.leaving() { write_game(s, mut cmds) }

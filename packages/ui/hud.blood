@@ -24,7 +24,9 @@ pub enum Press {
     Export
     /// A file was chosen to import a game from.
     ImportChosen
-    UndoImport
+    BringBack
+    /// Start the game over, keeping the one in play.
+    NewGame
     /// A seed was chosen to sow in the plot in reach.
     SowSeed { seed: inkvale.content.Item }
     /// Stand a piece of furniture in the cell of the yard in reach.
@@ -101,7 +103,7 @@ pub struct Hud {
     pub bag: Vec<Held>
     pub order: inkvale.i18n.BagOrder
     /// An import replaced a game that can still be brought back.
-    pub can_undo_import: bool
+    pub can_bring_back: bool
     /// The seeds the bag holds, for the choice of what to sow.
     pub seeds: Vec<Held>
     /// The recipes the traveller knows, and whether each can be made right now.

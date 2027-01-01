@@ -409,7 +409,9 @@ little under seven days of the valley. A person will take longer.
   stored, so a game saved in the middle comes back to the right one. It ends with
   the three quests of the introduction, on a last card that says what to remember.
 - **Feedback for every action**, seen and heard.
-- **Saves itself**; exports and imports; versioned migrations.
+- **Saves itself**; exports and imports; versioned migrations. A new game can be
+  started from the settings: the game in play is kept and can be brought back, and the
+  tutorial is on again.
 - **Accessibility**: text size, contrast, reduced motion, colour-blind modes, separate
   volumes.
 - **French and English**, switchable at any time, written natively in each.

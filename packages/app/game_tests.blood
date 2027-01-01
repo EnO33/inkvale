@@ -86,11 +86,11 @@ test "an import replaces the game and can be undone" {
     s.world.bag.add(.Pebble, 1u32)
     on_import(mut s, .Some(saved_game()), mut cmds)
     assert s.world.bag.count(.Twig) == 3u32 && s.world.bag.count(.Pebble) == 0u32
-    assert s.before_import.is_some()
+    assert s.set_aside.is_some()
     assert s.notices.texts() == [inkvale.i18n.Text.Imported]
-    undo_import(mut s, mut cmds)
+    bring_back(mut s, mut cmds)
     assert s.world.bag.count(.Pebble) == 1u32 && s.world.bag.count(.Twig) == 0u32
-    assert s.before_import.is_none()
+    assert s.set_aside.is_none()
 }
 
 test "a file that is not a game changes nothing" {
@@ -101,7 +101,7 @@ test "a file that is not a game changes nothing" {
     on_import(mut s, .None, mut cmds)
     on_import(mut s, .Some("{\"version\":99}"), mut cmds)
     assert s.world.bag.count(.Pebble) == 1u32
-    assert s.before_import.is_none()
+    assert s.set_aside.is_none()
     assert s.notices.texts() == [inkvale.i18n.Text.ImportFailed, inkvale.i18n.Text.ImportFailed, inkvale.i18n.Text.ImportNewer]
 }
 
@@ -113,4 +113,64 @@ test "a loaded game whose traveller has walked shows no walking hint" {
     for _ in 0..10u32 { world.step(inkvale.sim.Intent { dx: inkvale.sim.FULL }) }
     on_stored_game(mut s, .Some(inkvale.persistence.encode_world(world)), mut cmds)
     assert !hud(s).hint
+}
+
+/// A game in which a little has happened: some steps, and a twig in the sketchbook.
+priv fn played_a_little() -> inkvale.sim.World {
+    let world = meadow()
+    for _ in 0..10u32 { world.step(inkvale.sim.Intent { dx: inkvale.sim.FULL }) }
+    world.bag.add(.Twig, 2u32)
+    world.sketch_what_is_held()
+    world
+}
+
+test "a new game starts over, keeps the game that was played, and turns the tutorial back on" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    on_stored_game(mut s, .Some(inkvale.persistence.encode_world(played_a_little())), mut cmds)
+    s.settings.tutorial = false
+    s.panel = .Some(.Settings)
+    assert !hud(s).can_bring_back
+    on_press(mut s, .NewGame, mut cmds)
+    assert s.world.bag.count(.Twig) == 0u32 && s.world.player.walked_mm == 0u32 && s.world.tick == 0
+    assert s.notices.texts().contains(.NewGameStarted) && s.panel == .None
+    assert s.settings.tutorial && lesson(s) == .Some(.Welcome)
+    assert hud(s).can_bring_back
+    // Bringing it back is the game as it was left.
+    on_press(mut s, .BringBack, mut cmds)
+    assert s.world.bag.count(.Twig) == 2u32 && s.world.player.walked_mm > 0u32
+    assert !hud(s).can_bring_back
+}
+
+test "starting over twice does not lose the game that was played" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    on_stored_game(mut s, .Some(inkvale.persistence.encode_world(played_a_little())), mut cmds)
+    on_press(mut s, .NewGame, mut cmds)
+    on_press(mut s, .NewGame, mut cmds)
+    on_press(mut s, .BringBack, mut cmds)
+    assert s.world.bag.count(.Twig) == 2u32
+    // A new game that was played does take the place of the one kept.
+    on_press(mut s, .NewGame, mut cmds)
+    s.world.bag.add(.Reed, 1u32)
+    s.world.sketch_what_is_held()
+    on_press(mut s, .NewGame, mut cmds)
+    on_press(mut s, .BringBack, mut cmds)
+    assert s.world.bag.count(.Reed) == 1u32 && s.world.bag.count(.Twig) == 0u32
+}
+
+test "the game set aside is offered again after the page is reopened" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    let kept = inkvale.persistence.encode_world(played_a_little())
+    on_stored_game(mut s, .None, mut cmds)
+    assert !hud(s).can_bring_back
+    on_stored_aside(mut s, .Some(kept))
+    assert hud(s).can_bring_back
+    on_press(mut s, .BringBack, mut cmds)
+    assert s.world.bag.count(.Twig) == 2u32
+    // Nothing kept, nothing offered.
+    let other = init(())
+    on_stored_aside(mut other, .None)
+    assert !hud(other).can_bring_back
 }
