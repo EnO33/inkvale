@@ -53,7 +53,11 @@ looks:
 
 ## Milestone 1: playable slice
 
-**Status: built; waiting for the owner's feedback.**
+**Status: done.** On 2027-01-01 the owner played the deployed build and reported that
+everything works well, then asked for the remaining milestones to be done without a
+stop between them. The report did not go through the questions below one by one, and
+no frame rate, device or setting was recorded: each open point stays open until
+someone says otherwise.
 
 One zone, 2 villagers, foraging, farming and crafting, 10 quests, friendship, one tool
 upgrade, one restored zone, French and English, saves. **Stop for feedback.**
@@ -136,8 +140,24 @@ a phone.** In particular:
 
 ## Milestone 2
 
-Fishing, mining, cooking, the house and decorating, 4 zones, 5 villagers. Water needs
-a blended pass (ADR 3).
+**Status: in progress.**
+
+Fishing, mining, cooking, the house and decorating, 4 zones, 5 villagers.
+
+The slice is described in `GAME_DESIGN.md`, "The milestone 2 slice". Order of work, one
+pull request each:
+
+| Step | State |
+| --- | --- |
+| 1. Several places: travel between them, each with its own stage, plants and easel; the map; saves | to do |
+| 2. Hollow, the village: its ground and props, the traveller's house as a ruin, Sidonie | to do |
+| 3. Water, Mill Brook, fishing, Tomas | to do |
+| 4. Quarry Ridge, mining, Ilse, tool ranks | to do |
+| 5. Cooking at the stove | to do |
+| 6. The house repaired; furniture made and placed, with undo | to do |
+| 7. The story of milestone 2: quests across the four places, each place restored; the test player finishes it | to do |
+| 8. Sound: effects made by code, separate volumes | to do |
+| 9. Colour-blind help; pictures, documents, measurements | to do |
 
 ## Milestone 3
 
