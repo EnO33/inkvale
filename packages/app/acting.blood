@@ -33,6 +33,7 @@ priv fn carry_out(mut s: State, command: inkvale.sim.Command) {
             s.panel = .Some(.Talk(who))
         }
         if event is .Travelled { .. } { arrive(mut s) }
+        if sound_of(event) is .Some(sound) { s.mixer.play(sound) }
         if notice_of(event) is .Some(text) { s.notices.push(text) }
     }
     // What was acted on may no longer be there to act on: the button must not outlive it.
@@ -144,6 +145,14 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
         }
         .Contrast => {
             s.settings.contrast = !s.settings.contrast
+            change_settings(s, mut cmds)
+        }
+        .Effects => {
+            s.settings.effects = inkvale.ui.next_volume(s.settings.effects)
+            change_settings(s, mut cmds)
+        }
+        .Ambience => {
+            s.settings.ambience = inkvale.ui.next_volume(s.settings.ambience)
             change_settings(s, mut cmds)
         }
         .SkipIntro => carry_out(mut s, .SkipIntroduction),

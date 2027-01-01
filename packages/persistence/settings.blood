@@ -5,8 +5,9 @@
 namespace inkvale.persistence
 
 /// The version `encode` writes. Version 1 held the language and the graphics detail;
-/// version 2 adds the text size, reduced motion and high contrast.
-pub const VERSION: u64 = 2
+/// version 2 adds the text size, reduced motion and high contrast; version 3 adds the
+/// volumes of the effects and of the ambience.
+pub const VERSION: u64 = 3
 
 /// Where the settings live in the browser's local storage.
 pub const SETTINGS_KEY: str = "inkvale.settings"
@@ -35,6 +36,27 @@ pub struct Settings {
     pub calm: Option<bool> = .None
     /// Stronger outlines and solid backgrounds in the HUD.
     pub contrast: bool = false
+    pub effects: inkvale.i18n.Volume = .Medium
+    pub ambience: inkvale.i18n.Volume = .Low
+}
+
+priv fn volume_word(volume: inkvale.i18n.Volume) -> str {
+    match volume {
+        .Off => "off",
+        .Low => "low",
+        .Medium => "medium",
+        .High => "high",
+    }
+}
+
+priv fn read_volume(word: str) -> inkvale.i18n.Volume fails { LoadError } {
+    match word {
+        "off" => .Off,
+        "low" => .Low,
+        "medium" => .Medium,
+        "high" => .High,
+        _ => fail .Unreadable,
+    }
 }
 
 priv fn text_word(size: inkvale.i18n.TextSize) -> str {
@@ -59,7 +81,7 @@ pub fn Settings.encode(s: Settings) -> str {
     if s.lang is .Some(lang) { out.push(",\"lang\":\"${lang.code()}\"") }
     out.push(",\"text\":\"${text_word(s.text)}\"")
     if s.calm is .Some(calm) { out.push(",\"calm\":${calm}") }
-    out.push(",\"contrast\":${s.contrast}}")
+    out.push(",\"contrast\":${s.contrast},\"effects\":\"${volume_word(s.effects)}\",\"ambience\":\"${volume_word(s.ambience)}\"}")
     out
 }
 
@@ -85,7 +107,9 @@ priv fn read(root: std.json.Cursor) -> Settings fails { LoadError, std.json.Bad 
         "larger" => .Larger,
         _ => fail .Unreadable,
     }
-    Settings { text, calm: root.opt_bool("calm")?, contrast: root.field("contrast")?.as_bool()?, ..settings }
+    let comfort = Settings { text, calm: root.opt_bool("calm")?, contrast: root.field("contrast")?.as_bool()?, ..settings }
+    if version == 2 { return comfort }
+    Settings { effects: read_volume(root.field("effects")?.as_str()?)?, ambience: read_volume(root.field("ambience")?.as_str()?)?, ..comfort }
 }
 
 priv fn read_v1(root: std.json.Cursor) -> Settings fails { LoadError, std.json.Bad } {

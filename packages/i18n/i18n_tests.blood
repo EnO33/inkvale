@@ -71,6 +71,10 @@ priv fn every_text() -> Vec<Text> {
     for tool in [inkvale.content.Tool.Can, inkvale.content.Tool.Rod, inkvale.content.Tool.Pick, inkvale.content.Tool.LongRod, inkvale.content.Tool.TemperedPick] {
         texts.push(.ToolGiven(tool))
     }
+    for volume in VOLUMES {
+        texts.push(.Effects(volume))
+        texts.push(.Ambience(volume))
+    }
     for place in inkvale.content.PLACES {
         texts.push(.Place(place))
         texts.push(.Travel(place))
@@ -296,4 +300,16 @@ test "French gives a piece of furniture its article, eliding before a vowel" {
     assert Lang.Fr.say(.Placed(.Shelf)) == "Vous posez l'étagère"
     assert Lang.Fr.say(.QuestAsk(.HomeNotHouse)) == "Placer 4 meubles dans votre cour"
     assert Lang.En.say(.QuestAsk(.SomewhereToSit)) == "Place a piece of furniture in your yard"
+}
+
+test "a volume agrees in French with what it is the volume of" {
+    assert Lang.Fr.say(.Effects(.Off)) == "Effets\u{00a0}: coupés"
+    assert Lang.Fr.say(.Effects(.Low)) == "Effets\u{00a0}: bas"
+    assert Lang.Fr.say(.Effects(.Medium)) == "Effets\u{00a0}: moyens"
+    assert Lang.Fr.say(.Effects(.High)) == "Effets\u{00a0}: forts"
+    assert Lang.Fr.say(.Ambience(.Off)) == "Ambiance\u{00a0}: coupée"
+    assert Lang.Fr.say(.Ambience(.Low)) == "Ambiance\u{00a0}: basse"
+    assert Lang.Fr.say(.Ambience(.Medium)) == "Ambiance\u{00a0}: moyenne"
+    assert Lang.Fr.say(.Ambience(.High)) == "Ambiance\u{00a0}: forte"
+    assert Lang.En.say(.Ambience(.Medium)) == "Ambience: medium"
 }

@@ -213,3 +213,14 @@ priv fn french_the(item: inkvale.content.Item) -> str {
     let vowel = first == 97u8 || first == 101u8 || first == 105u8 || first == 111u8 || first == 117u8 || first == 195u8
     if vowel { "l'${name}" } else if french_feminine(item) { "la ${name}" } else { "le ${name}" }
 }
+
+/// A volume as an adjective, with the ending that makes it agree: "s" for "effets",
+/// "e" for "ambiance".
+priv fn french_volume(volume: Volume, ending: str) -> str {
+    match volume {
+        .Off => "coupé${ending}",
+        .Low => if ending == "e" { "basse" } else { "bas" },
+        .Medium => "moyen${if ending == "e" { "ne" } else { ending }}",
+        .High => "fort${ending}",
+    }
+}

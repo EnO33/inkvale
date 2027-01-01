@@ -1,0 +1,299 @@
+/// What the game sounds like: which effect answers what happened, and the mixer that
+/// sends effects and the ambience to the browser at the volumes the player chose.
+namespace inkvale.app
+
+/// An effect.
+@derive(Copy, Eq, Show)
+pub enum Sound {
+    Tap
+    Pick
+    Sow
+    Water
+    Harvest
+    Make
+    Cook
+    Talk
+    Friend
+    Learn
+    QuestBegun
+    QuestDone
+    SkillUp
+    Restore
+    Travel
+    Cast
+    Bite
+    Catch
+    Strike
+    Break
+    Place
+    Refuse
+    Chirp
+}
+
+pub const SOUNDS: [Sound; 23] = [
+    .Tap, .Pick, .Sow, .Water, .Harvest, .Make, .Cook, .Talk, .Friend, .Learn, .QuestBegun, .QuestDone,
+    .SkillUp, .Restore, .Travel, .Cast, .Bite, .Catch, .Strike, .Break, .Place, .Refuse, .Chirp,
+]
+
+/// The effect's place in `SOUNDS`, which is also the sample it is kept under.
+pub fn Sound.index(sound: Sound) -> u64 {
+    for i in 0..SOUNDS.len() {
+        if SOUNDS[i] == sound { return i }
+    }
+    0
+}
+
+/// The samples of an effect.
+pub fn Sound.samples(sound: Sound) -> Vec<f32> {
+    let t = Take {}
+    match sound {
+        .Tap => t.ping(0.0, 880.0, 0.05, 0.22),
+        .Pick => {
+            t.glide(0.0, 520.0, 780.0, 0.09, 0.3)
+            t.ping(0.05, 1040.0, 0.08, 0.14)
+        }
+        .Sow => {
+            t.ping(0.0, 220.0, 0.07, 0.4)
+            t.ping(0.09, 262.0, 0.07, 0.3)
+        }
+        .Water => t.hiss(0.0, 0.38, 0.55, 0.7),
+        .Harvest => {
+            t.glide(0.0, 400.0, 900.0, 0.12, 0.28)
+            t.ping(0.1, 1200.0, 0.1, 0.16)
+        }
+        .Make => {
+            t.ping(0.0, 300.0, 0.05, 0.4)
+            t.ping(0.12, 340.0, 0.05, 0.36)
+        }
+        .Cook => t.hiss(0.0, 0.5, 0.3, 0.15),
+        .Talk => {
+            t.ping(0.0, 520.0, 0.07, 0.2)
+            t.ping(0.08, 660.0, 0.09, 0.18)
+        }
+        .Friend => {
+            t.ping(0.0, 660.0, 0.14, 0.22)
+            t.ping(0.1, 831.0, 0.14, 0.2)
+            t.ping(0.2, 988.0, 0.22, 0.2)
+        }
+        .Learn => {
+            t.ping(0.0, 784.0, 0.12, 0.22)
+            t.ping(0.11, 988.0, 0.2, 0.2)
+        }
+        .QuestBegun => {
+            t.ping(0.0, 587.0, 0.14, 0.24)
+            t.ping(0.13, 784.0, 0.24, 0.22)
+        }
+        .QuestDone => {
+            t.ping(0.0, 523.0, 0.16, 0.22)
+            t.ping(0.09, 659.0, 0.16, 0.2)
+            t.ping(0.18, 784.0, 0.16, 0.2)
+            t.ping(0.27, 1047.0, 0.36, 0.22)
+        }
+        .SkillUp => {
+            t.ping(0.0, 523.0, 0.1, 0.2)
+            t.ping(0.07, 784.0, 0.1, 0.2)
+            t.ping(0.14, 1047.0, 0.1, 0.2)
+            t.ping(0.21, 1319.0, 0.3, 0.2)
+        }
+        .Restore => {
+            // A wash spreading: a rumble under notes that climb a pentatonic scale.
+            t.hiss(0.0, 1.4, 0.5, 0.96)
+            let scale: [f32; 7] = [392.0, 440.0, 523.0, 587.0, 659.0, 784.0, 880.0]
+            for i in 0..scale.len() { t.ping(0.12 + 0.16 * i.to_f32(), scale[i], 0.5, 0.13) }
+        }
+        .Travel => t.hiss(0.0, 0.32, 0.4, 0.55),
+        .Cast => {
+            t.glide(0.0, 900.0, 320.0, 0.16, 0.16)
+            t.ping(0.2, 180.0, 0.07, 0.4)
+        }
+        .Bite => {
+            t.ping(0.0, 1320.0, 0.06, 0.26)
+            t.ping(0.09, 1320.0, 0.08, 0.26)
+        }
+        .Catch => {
+            t.hiss(0.0, 0.2, 0.4, 0.5)
+            t.ping(0.08, 660.0, 0.12, 0.2)
+            t.ping(0.17, 880.0, 0.2, 0.2)
+        }
+        .Strike => {
+            t.hiss(0.0, 0.04, 0.35, 0.1)
+            t.ping(0.0, 160.0, 0.09, 0.45)
+            t.ping(0.0, 1900.0, 0.04, 0.1)
+        }
+        .Break => {
+            t.hiss(0.0, 0.28, 0.7, 0.9)
+            t.ping(0.0, 110.0, 0.22, 0.45)
+        }
+        .Place => {
+            t.ping(0.0, 200.0, 0.1, 0.4)
+            t.ping(0.03, 150.0, 0.1, 0.3)
+        }
+        .Refuse => t.glide(0.0, 300.0, 220.0, 0.13, 0.2),
+        .Chirp => {
+            t.glide(0.0, 2400.0, 3200.0, 0.07, 0.1)
+            t.glide(0.1, 3000.0, 2500.0, 0.06, 0.08)
+            t.glide(0.19, 2600.0, 3300.0, 0.07, 0.09)
+        }
+    }
+    t.samples
+}
+
+/// The effect that answers something the simulation did, if any does.
+pub fn sound_of(event: inkvale.sim.Event) -> Option<Sound> {
+    match event {
+        .Gained { item, .. } => .Some(match item.kind() {
+            .Foraged | .Seed => .Pick,
+            .Crop => .Harvest,
+            .Fish => .Catch,
+            .Mined => .Break,
+            .Dish => .Cook,
+            .Made | .Furniture => .Make,
+        }),
+        .Sown(_) => .Some(.Sow),
+        .Watered(_) => .Some(.Water),
+        .CanFitted => .Some(.Make),
+        .SkillUp { .. } => .Some(.SkillUp),
+        .Said { .. } => .Some(.Talk),
+        .Friendlier { .. } => .Some(.Friend),
+        .Learned(_) | .ToolGiven(_) => .Some(.Learn),
+        .Struck { .. } => .Some(.Strike),
+        .HouseRepaired | .Restored { .. } => .Some(.Restore),
+        .Placed(_) | .TookBack(_) => .Some(.Place),
+        .QuestBegun(_) => .Some(.QuestBegun),
+        .QuestDone(_) => .Some(.QuestDone),
+        .Travelled(_) => .Some(.Travel),
+        .LineCast | .ReeledEmpty => .Some(.Cast),
+        .Refused(_) => .Some(.Refuse),
+    }
+}
+
+/// How loud a volume setting is, from silence to full.
+pub fn gain_of(volume: inkvale.i18n.Volume) -> f32 {
+    match volume {
+        .Off => 0.0,
+        .Low => 0.35,
+        .Medium => 0.65,
+        .High => 1.0,
+    }
+}
+
+/// The sample the ambience loop is kept under, after those of the effects.
+priv const AMBIENCE_SAMPLE: u32 = 100u32
+/// The voice the ambience plays on; effects take voices from `FIRST_VOICE` up.
+priv const AMBIENCE_VOICE: u32 = 1u32
+priv const FIRST_VOICE: u32 = 10u32
+/// Effects of one moment follow each other this far apart, so they can be told apart.
+priv const STAGGER_S: f32 = 0.11
+/// The ambience is quieter than an effect at the same setting.
+priv const AMBIENCE_SCALE: f32 = 0.5
+priv const WIND_SECONDS: f32 = 4.0
+/// A bird sings between these many seconds after the last, in a painted place.
+priv const CHIRP_SOONEST_S: f32 = 5.0
+priv const CHIRP_SPREAD_S: f32 = 9.0
+
+/// What has been sent to the browser's audio, and what is waiting to be.
+pub struct Mixer {
+    /// Which effects the browser already holds, in the order of `SOUNDS`.
+    priv held: Vec<bool>
+    priv waiting: Vec<Sound>
+    priv next_voice: u32 = FIRST_VOICE
+    /// The browser only lets sound start after the player has touched the page.
+    priv touched: bool = false
+    /// The gain the ambience loop plays at; below zero while it is not playing.
+    priv ambience: f32 = -1.0
+    priv chirp_in_s: f32 = CHIRP_SOONEST_S
+    priv chirps: u64 = 0
+}
+
+pub fn Mixer.new() -> Mixer {
+    Mixer { held: Vec.filled(SOUNDS.len(), false), waiting: [] }
+}
+
+/// Asks for an effect to be played with the next batch.
+pub fn Mixer.play(mut m: Mixer, sound: Sound) {
+    m.waiting.push(sound)
+}
+
+/// The player touched the page: from now on sound may start.
+pub fn Mixer.touch(mut m: Mixer) {
+    m.touched = true
+}
+
+/// The effects waiting to be sent.
+pub fn Mixer.waiting(m: Mixer) -> Vec<Sound> {
+    m.waiting.clone()
+}
+
+/// What the ambience should be for a frame: the wind, at the ambience volume, and a
+/// bird now and then in a place that has its colours back.
+@derive(Copy)
+pub struct Air {
+    pub effects: inkvale.i18n.Volume
+    pub ambience: inkvale.i18n.Volume
+    pub painted: bool
+    pub dt_s: f32
+}
+
+/// The commands that play what is waiting and keep the ambience as `air` asks, or
+/// nothing when there is nothing to send. Nothing is sent before the first touch.
+pub fn Mixer.mix(mut m: Mixer, air: Air) -> Option<Vec<u8>> {
+    if !m.touched {
+        m.waiting = []
+        return .None
+    }
+    let out = web.AudioBuffer.new()
+    // The first thing the browser must do after a touch, before anything can be heard.
+    out.unlock()
+    let sent = false
+    // A bird, if the place is painted and its time has come.
+    m.chirp_in_s -= air.dt_s
+    if m.chirp_in_s <= 0.0 {
+        m.chirps += 1
+        m.chirp_in_s = CHIRP_SOONEST_S + CHIRP_SPREAD_S * (std.rand.splitmix_word(77, m.chirps) >> 40u64).to_f32() / 16777216.0
+        if air.painted && air.ambience != .Off {
+            m.sing(mut out, gain_of(air.ambience) * AMBIENCE_SCALE)
+            sent = true
+        }
+    }
+    let wanted = gain_of(air.ambience) * AMBIENCE_SCALE
+    if m.ambience < 0.0 && wanted > 0.0 {
+        // The wind is sent and started the first time it is wanted.
+        out.load_pcm_f32(AMBIENCE_SAMPLE, SOUND_RATE, 1u16, wind_loop(WIND_SECONDS))
+        out.play(AMBIENCE_SAMPLE, AMBIENCE_VOICE, wanted, 1.0, 0.0, true, 0.0)
+        m.ambience = wanted
+        sent = true
+    } else if m.ambience >= 0.0 && wanted != m.ambience {
+        out.set_voice_gain(AMBIENCE_VOICE, wanted, 0.4)
+        m.ambience = wanted
+        sent = true
+    }
+    let gain = gain_of(air.effects)
+    if gain > 0.0 {
+        for i in 0..m.waiting.len() {
+            let sound = m.waiting[i]
+            m.hold(mut out, sound)
+            out.play(sound.index().to_u32(), m.next_voice, gain, 1.0, 0.0, false, STAGGER_S * i.to_f32())
+            m.next_voice += 1u32
+            sent = true
+        }
+    }
+    m.waiting = []
+    if sent { .Some(out.to_vec()) } else { .None }
+}
+
+/// Sends an effect's samples to the browser the first time it is wanted.
+priv fn Mixer.hold(mut m: Mixer, mut out: web.AudioBuffer, sound: Sound) {
+    if m.held[sound.index()] { return }
+    out.load_pcm_f32(sound.index().to_u32(), SOUND_RATE, 1u16, sound.samples())
+    m.held[sound.index()] = true
+}
+
+/// Plays a bird's call, a little to one side or the other.
+priv fn Mixer.sing(mut m: Mixer, mut out: web.AudioBuffer, gain: f32) {
+    m.hold(mut out, .Chirp)
+    let side = if m.chirps % 2 == 0 { -0.5 } else { 0.5 }
+    // No two calls are at quite the same pitch.
+    let pitch = 0.9 + 0.25 * (m.chirps % 5).to_f32() / 4.0
+    out.play(Sound.Chirp.index().to_u32(), m.next_voice, gain, pitch, side, false, 0.0)
+    m.next_voice += 1u32
+}

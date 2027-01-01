@@ -23,6 +23,16 @@ pub fn text_scale(size: inkvale.i18n.TextSize) -> str {
     }
 }
 
+/// The volume after `volume`, for the buttons that walk through them.
+pub fn next_volume(volume: inkvale.i18n.Volume) -> inkvale.i18n.Volume {
+    match volume {
+        .Off => .Low,
+        .Low => .Medium,
+        .Medium => .High,
+        .High => .Off,
+    }
+}
+
 /// The language the language button switches to.
 pub fn other_lang(lang: inkvale.i18n.Lang) -> inkvale.i18n.Lang {
     match lang {
@@ -37,6 +47,8 @@ priv fn draw_settings(hud: Hud, mut v: web.View<Press>) {
     v.button("text", lang.say(.TextSized(hud.text)), .TextSize, class: "panel__button set-text")
     v.button("motion", lang.say(.Motion(hud.calm)), .Motion, class: "panel__button set-motion")
     v.button("contrast", lang.say(.Contrast(hud.contrast)), .Contrast, class: "panel__button set-contrast")
+    v.button("effects", lang.say(.Effects(hud.effects)), .Effects, class: "panel__button set-effects")
+    v.button("ambience", lang.say(.Ambience(hud.ambience)), .Ambience, class: "panel__button set-ambience")
     let other = other_lang(lang)
     // The name is in the language it offers, so it is marked as that language.
     v.el("button", key: "language", class: "panel__button set-language", lang: other.code()) { v =>

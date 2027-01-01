@@ -6,6 +6,7 @@ namespace inkvale.site
 
 /// blood-web's WebGL2 adapter with Inkvale's depth patch (docs/adr/0002-depth-testing.md).
 priv const GPU_ADAPTER: str = "vendor/blood-web/blood-gpu.js"
+priv const AUDIO_ADAPTER: str = "vendor/blood-web/blood-audio.js"
 priv const GAME_WASM: str = "target/game.wasm"
 priv const CSS: str = "packages/site/styles.css"
 priv const PAPER_COLOR: str = "#f6f1e4"
@@ -21,9 +22,18 @@ priv fn require_file(path: str, hint: str) -> bool needs { std.sys.Fs, std.sys.S
     false
 }
 
+/// Where the page finds what it loads.
+priv struct Urls {
+    css: str
+    gpu: str
+    audio: str
+    wasm: str
+}
+
 /// The game's page. It is served in English; the island switches the page to the
 /// visitor's language as soon as it runs.
-priv fn add_game_page(mut site: web.build.Site, css_url: str, gpu_url: str, wasm_url: str) {
+priv fn add_game_page(mut site: web.build.Site, urls: Urls) {
+    let wasm_url = urls.wasm
     let lang = inkvale.i18n.Lang.En
     let head = web.Head {
         title: lang.say(.Title),
@@ -32,10 +42,11 @@ priv fn add_game_page(mut site: web.build.Site, css_url: str, gpu_url: str, wasm
         viewport: GAME_VIEWPORT,
         color_scheme: "light",
         theme_color: PAPER_COLOR,
-        styles: [css_url.clone()],
+        styles: [urls.css.clone()],
         preload: wasm_url,
         more: [
-            web.Head.Tag.script(gpu_url),
+            web.Head.Tag.script(urls.gpu),
+            web.Head.Tag.script(urls.audio),
             // Opened from the home screen of an iPhone, the page fills the screen like an app.
             web.Head.Tag.meta("apple-mobile-web-app-capable", "yes"),
             web.Head.Tag.meta("mobile-web-app-capable", "yes"),
@@ -53,7 +64,7 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
     let base_path = if args.len() > 1 { args[1].clone() } else { "" }
 
     let has_css = require_file(CSS, "run from the repository root")?
-    let has_gpu = require_file(GPU_ADAPTER, "run from the repository root")?
+    let has_gpu = require_file(GPU_ADAPTER, "run from the repository root")? && require_file(AUDIO_ADAPTER, "run from the repository root")?
     let has_game = require_file(GAME_WASM, "run: blood run inkvale.tools.main -- build")?
     if !has_css || !has_gpu || !has_game { return false }
 
@@ -66,10 +77,13 @@ priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fai
     site.emit_cf_headers = false
     site.emit_manifest = false
 
-    let css_url = site.add_asset("styles.css", CSS)?
-    let gpu_url = site.add_asset("blood-gpu.js", GPU_ADAPTER)?
-    let game_url = site.add_asset("game.wasm", GAME_WASM)?
-    add_game_page(mut site, css_url, gpu_url, game_url)
+    let urls = Urls {
+        css: site.add_asset("styles.css", CSS)?,
+        gpu: site.add_asset("blood-gpu.js", GPU_ADAPTER)?,
+        audio: site.add_asset("blood-audio.js", AUDIO_ADAPTER)?,
+        wasm: site.add_asset("game.wasm", GAME_WASM)?,
+    }
+    add_game_page(mut site, urls)
 
     let report = site.build()?
     std.sys.Stdio.write_out(report.format_table())?

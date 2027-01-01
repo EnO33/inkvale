@@ -5,6 +5,9 @@ namespace inkvale.tools
 /// See vendor/blood-web/README.md before changing either.
 priv const GPU_ADAPTER: str = "vendor/blood-web/blood-gpu.js"
 priv const GPU_ADAPTER_SHA256: str = "4997ff8b0bb5c81652d9b7db56372384a3d254804d59bb3f5bfcf1e983082edf"
+/// blood-web's audio adapter, vendored as it is upstream.
+priv const AUDIO_ADAPTER: str = "vendor/blood-web/blood-audio.js"
+priv const AUDIO_ADAPTER_SHA256: str = "d934e02693c74986deb873fd9dab7132477082526e8111995061c92cb3aa8972"
 
 /// Seeds tried per property test in `verify`; a plain `blood test` tries eight.
 pub const PROPERTY_SEEDS: str = "200"
@@ -176,18 +179,30 @@ priv fn run_command(step: Step, port: str) -> Timing needs { std.sys.Process, st
     Timing { name: step.name.clone(), ms: timer.elapsed_ms() }
 }
 
-/// Whether the vendored adapter is the file the repository pins.
+/// A vendored file and the digest the repository pins it to.
+priv struct Pinned {
+    path: str
+    sha256: str
+}
+
+/// Whether the vendored adapters are the files the repository pins.
 priv fn check_vendored() -> bool needs { std.sys.Fs, std.sys.Stdio } {
-    let bytes = std.sys.Fs.read(GPU_ADAPTER) catch {
-        std.sys.IoError { .. } => {
-            std.sys.Stdio.eprintln("tools: cannot read ${GPU_ADAPTER}; run from the repository root")
+    let pins: Vec<Pinned> = [
+        Pinned { path: GPU_ADAPTER, sha256: GPU_ADAPTER_SHA256 },
+        Pinned { path: AUDIO_ADAPTER, sha256: AUDIO_ADAPTER_SHA256 },
+    ]
+    for pin in pins {
+        let bytes = std.sys.Fs.read(pin.path) catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("tools: cannot read ${pin.path}; run from the repository root")
+                return false
+            }
+        }
+        let digest = std.enc.hex_32(std.crypto.sha256(bytes))
+        if digest != pin.sha256 {
+            std.sys.Stdio.eprintln("tools: ${pin.path} is not the pinned file (sha256 ${digest}); see vendor/blood-web/README.md")
             return false
         }
-    }
-    let digest = std.enc.hex_32(std.crypto.sha256(bytes))
-    if digest != GPU_ADAPTER_SHA256 {
-        std.sys.Stdio.eprintln("tools: ${GPU_ADAPTER} is not the pinned file (sha256 ${digest}); see vendor/blood-web/README.md")
-        return false
     }
     true
 }

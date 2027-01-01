@@ -17,6 +17,8 @@ pub enum Press {
     TextSize
     Motion
     Contrast
+    Effects
+    Ambience
     SkipIntro
     Export
     /// A file was chosen to import a game from.
@@ -63,6 +65,8 @@ pub struct Hud {
     pub text: inkvale.i18n.TextSize
     pub calm: bool
     pub contrast: bool
+    pub effects: inkvale.i18n.Volume
+    pub ambience: inkvale.i18n.Volume
     /// The introductory quests are not all finished, so they can be skipped.
     pub can_skip_intro: bool
     /// The player has not moved yet.

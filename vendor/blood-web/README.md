@@ -1,7 +1,8 @@
 # Vendored from blood-web
 
-`blood-gpu.js` is blood-web's WebGL2 adapter (`js/blood-gpu.js`) with one patch.
-It is the only JavaScript in this repository. The reasons are in
+`blood-gpu.js` is blood-web's WebGL2 adapter (`js/blood-gpu.js`) with one patch, and
+`blood-audio.js` is blood-web's audio adapter (`js/blood-audio.js`) exactly as it is
+upstream. They are the only JavaScript in this repository. The reasons are in
 [ADR 2](../../docs/adr/0002-depth-testing.md).
 
 | | |
@@ -11,9 +12,10 @@ It is the only JavaScript in this repository. The reasons are in
 | Upstream file | `js/blood-gpu.js`, SHA-256 `d7401e90016dc64d86d1c12ed8f7c563a383d836bb96512f4fe84813c4b41094` |
 | Patch | `depth.patch`: 53 added lines, none changed or removed |
 | Patched file | `blood-gpu.js`, SHA-256 `4997ff8b0bb5c81652d9b7db56372384a3d254804d59bb3f5bfcf1e983082edf` |
+| Unpatched file | `blood-audio.js`, the same as upstream `js/blood-audio.js`, SHA-256 `d934e02693c74986deb873fd9dab7132477082526e8111995061c92cb3aa8972` |
 
-The file is vendored for two reasons: blood-web's site builder does not ship its
-optional adapters, and the upstream adapter has no depth testing
+The files are vendored because blood-web's site builder does not ship its optional
+adapters. The WebGL2 adapter is also patched, because upstream has no depth testing
 ([blood-web issue 118](https://github.com/anomalyco/blood-web/issues/118)).
 
 ## What the patch adds

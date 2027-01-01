@@ -1,0 +1,81 @@
+/// Sound made by code: every effect is a short run of samples built from sines and
+/// filtered noise. Nothing is recorded and nothing is loaded.
+namespace inkvale.app
+
+/// Samples per second of every effect. Half of what the browser plays at is plenty for
+/// sounds this simple, and halves what is sent.
+pub const SOUND_RATE: u32 = 24000u32
+
+/// A sound being built: mono samples, added to wherever a part is placed.
+pub struct Take {
+    pub samples: Vec<f32> = []
+}
+
+priv fn Take.reach(mut t: Take, until: u64) {
+    if t.samples.len() >= until { return }
+    t.samples.reserve(until - t.samples.len())
+    while t.samples.len() < until { t.samples.push(0.0) }
+}
+
+/// The envelope of a part `dur` seconds long at `t` seconds in: a 4 ms rise, a decay
+/// that has nearly died by the end, and a 6 ms fall to silence so nothing clicks.
+priv fn shape(t: f32, dur: f32) -> f32 {
+    let rise = std.f32.min(t / 0.004, 1.0)
+    let fall = std.f32.clamp((dur - t) / 0.006, 0.0, 1.0)
+    rise * fall * std.f32.exp(-4.5 * t / dur)
+}
+
+/// Adds a note that glides from `from_hz` to `to_hz` over `dur` seconds, `at` seconds in.
+pub fn Take.glide(mut t: Take, at: f32, from_hz: f32, to_hz: f32, dur: f32, gain: f32) {
+    let rate = SOUND_RATE.to_f32()
+    let first = (at * rate).to_u64()
+    let count = (dur * rate).to_u64()
+    t.reach(first + count)
+    let phase: f32 = 0.0
+    for i in 0..count {
+        let time = i.to_f32() / rate
+        let hz = from_hz + (to_hz - from_hz) * time / dur
+        phase += std.f32.TAU * hz / rate
+        t.samples[first + i] = t.samples[first + i] + std.f32.sin(phase) * gain * shape(time, dur)
+    }
+}
+
+/// Adds a steady note.
+pub fn Take.ping(mut t: Take, at: f32, hz: f32, dur: f32, gain: f32) {
+    t.glide(at, hz, hz, dur, gain)
+}
+
+/// Adds noise. `soft` between 0 and 1 says how much of it is smoothed away: near 0 it
+/// hisses, near 1 it rumbles.
+pub fn Take.hiss(mut t: Take, at: f32, dur: f32, gain: f32, soft: f32) {
+    let rate = SOUND_RATE.to_f32()
+    let first = (at * rate).to_u64()
+    let count = (dur * rate).to_u64()
+    t.reach(first + count)
+    let held: f32 = 0.0
+    for i in 0..count {
+        let white = (std.rand.splitmix_word(first + 17, i) >> 40u64).to_f32() / 8388608.0 - 1.0
+        held = held * soft + white * (1.0 - soft)
+        let time = i.to_f32() / rate
+        t.samples[first + i] = t.samples[first + i] + held * gain * shape(time, dur)
+    }
+}
+
+/// A bed of wind that can be played round and round without a seam: noise smoothed to
+/// a rumble, swelling and falling twice per loop. `seconds` is the length of one loop.
+pub fn wind_loop(seconds: f32) -> Vec<f32> {
+    let count = (seconds * SOUND_RATE.to_f32()).to_u64()
+    let samples = Vec.with_capacity<f32>(count)
+    let held: f32 = 0.0
+    // The same noise twice round: the second time, the filter starts where it ends.
+    for round in 0..2u32 {
+        for i in 0..count {
+            let white = (std.rand.splitmix_word(911, i) >> 40u64).to_f32() / 8388608.0 - 1.0
+            held = held * 0.985 + white * 0.015
+            if round == 0u32 { continue }
+            let swell = 0.6 + 0.4 * std.f32.sin(std.f32.TAU * 2.0 * i.to_f32() / count.to_f32())
+            samples.push(held * 6.0 * swell)
+        }
+    }
+    samples
+}
