@@ -1,0 +1,156 @@
+namespace inkvale.sim
+
+/// A world whose traveller stands in front of `who`.
+priv fn facing(who: inkvale.content.Who) -> World {
+    let world = World.new(inkvale.content.MEADOW)
+    let body = world.villagers[who.index()].body
+    world.put_player(Player { x: body.x, z: body.z + 1100i32 })
+    world
+}
+
+priv fn friendship(w: World, who: inkvale.content.Who) -> u32 {
+    w.villagers[who.index()].friendship
+}
+
+test "every villager is in the meadow from the start, where their morning has them" {
+    let world = World.new(inkvale.content.MEADOW)
+    assert world.villagers.len() == inkvale.content.VILLAGERS.len()
+    for who in inkvale.content.VILLAGERS {
+        let villager = world.villagers[who.index()]
+        assert villager.who == who && !villager.met && villager.level() == 0u32
+        assert villager.body.x == who.place(8u32).x && villager.body.z == who.place(8u32).z
+    }
+}
+
+test "a villager is offered for a talk to a traveller beside them" {
+    let world = facing(.Maren)
+    assert world.target() == .Some(.Villager(.Maren))
+    assert world.offer(.Villager(.Maren)) == .Some(.Talk(.Maren))
+    assert world.command(.Villager(.Maren)) == .Some(.Talk(.Maren))
+}
+
+test "the first talk is a greeting, the next ones small talk that comes round again" {
+    let world = facing(.Bram)
+    assert world.apply(.Talk(.Bram))[0] == Event.Said { who: .Bram, line: .Hello }
+    assert world.villagers[inkvale.content.Who.Bram.index()].met
+    for turn in 0..inkvale.content.CHAT_TURNS {
+        assert world.apply(.Talk(.Bram)) == [Event.Said { who: .Bram, line: .Chat(turn) }]
+    }
+    assert world.apply(.Talk(.Bram)) == [Event.Said { who: .Bram, line: .Chat(0u32) }]
+}
+
+test "the first talk of a day earns friendship, and only the first" {
+    let world = facing(.Maren)
+    let _ = world.apply(.Talk(.Maren))
+    assert friendship(world, .Maren) == inkvale.content.TALK_POINTS
+    let _ = world.apply(.Talk(.Maren))
+    assert friendship(world, .Maren) == inkvale.content.TALK_POINTS
+    world.tick += 24 * TICKS_PER_HOUR
+    world.put_player(Player { x: world.villagers[0].body.x, z: world.villagers[0].body.z + 1100i32 })
+    let _ = world.apply(.Talk(.Maren))
+    assert friendship(world, .Maren) == 2u32 * inkvale.content.TALK_POINTS
+}
+
+test "a gift is taken once a day and earns what the villager thinks of it" {
+    let world = facing(.Bram)
+    world.bag.add(.Radish, 2u32)
+    assert world.takes_gift(.Bram)
+    assert world.apply(.Give { who: .Bram, item: .Radish }) == [Event.Said { who: .Bram, line: .Thanks(.Loves) }]
+    assert world.bag.count(.Radish) == 1u32 && friendship(world, .Bram) == 8u32
+    assert !world.takes_gift(.Bram)
+    assert world.apply(.Give { who: .Bram, item: .Radish }) == [Event.Said { who: .Bram, line: .Enough }]
+    assert world.bag.count(.Radish) == 1u32 && friendship(world, .Bram) == 8u32
+}
+
+test "a disliked gift is taken politely and costs nothing" {
+    let world = facing(.Maren)
+    world.bag.add(.Pebble, 1u32)
+    assert world.apply(.Give { who: .Maren, item: .Pebble }) == [Event.Said { who: .Maren, line: .Thanks(.Dislikes) }]
+    assert friendship(world, .Maren) == 0u32 && world.bag.count(.Pebble) == 0u32
+}
+
+test "what the bag does not hold cannot be given, nor anything from afar" {
+    let world = facing(.Maren)
+    assert world.apply(.Give { who: .Maren, item: .Posy }) == [Event.Refused(.Lacking)]
+    world.put_player(Player {})
+    world.bag.add(.Posy, 1u32)
+    assert world.apply(.Give { who: .Maren, item: .Posy }) == [Event.Refused(.TooFar)]
+    assert world.apply(.Talk(.Maren)) == [Event.Refused(.TooFar)]
+    assert world.bag.count(.Posy) == 1u32
+}
+
+test "reaching a level of friendship is announced once and brings its keepsake" {
+    let world = facing(.Maren)
+    world.villagers[0].friendship = 9u32
+    assert world.apply(.Talk(.Maren)) == [
+        Event.Said { who: .Maren, line: .Hello },
+        Event.Friendlier { who: .Maren, level: 1u32 },
+        Event.Learned(.Posy),
+    ]
+    assert world.knows(.Posy)
+    let bram = facing(.Bram)
+    bram.villagers[1].friendship = 9u32
+    assert bram.apply(.Talk(.Bram)) == [
+        Event.Said { who: .Bram, line: .Hello },
+        Event.Friendlier { who: .Bram, level: 1u32 },
+        Event.Gained { item: .RadishSeed, count: 2u32 },
+    ]
+    assert bram.bag.count(.RadishSeed) == 2u32
+}
+
+test "a villager walks to where the hour has them and stops there" {
+    let world = World.new(inkvale.content.MEADOW)
+    // Far from everyone, so nobody waits for the traveller.
+    world.player = Player { x: -20000i32, z: -20000i32 }
+    world.tick = 5 * TICKS_PER_HOUR
+    let goal = inkvale.content.Who.Maren.place(13u32)
+    let walked = false
+    for _ in 0..600u32 {
+        world.step(Intent {})
+        if world.villagers[0].body.moving { walked = true }
+    }
+    let body = world.villagers[0].body
+    assert walked && !body.moving
+    assert distance((body.x - goal.x).to_i64(), (body.z - goal.z).to_i64()) <= 250i64
+    assert body.walked_mm > 5000u32
+}
+
+test "a villager waits for a traveller who comes up to them, and turns to them" {
+    let world = facing(.Maren)
+    world.tick = 5 * TICKS_PER_HOUR
+    let before = world.villagers[0].body
+    for _ in 0..30u32 { world.step(Intent {}) }
+    let body = world.villagers[0].body
+    assert body.x == before.x && body.z == before.z && !body.moving
+    assert body.face_x == 0i32 && body.face_z == FULL
+}
+
+test "villagers never end up inside a trunk, the bench or the easel" (seed: u64, mut random: std.Tape) {
+    let world = World.new(inkvale.content.MEADOW)
+    world.player = Player { x: -20000i32, z: -20000i32 }
+    world.tick = random.pick(24 * TICKS_PER_HOUR)
+    for _ in 0..1500u32 { world.step(Intent {}) }
+    for i in 0..world.villagers.len() {
+        let body = world.villagers[i].body
+        for k in 0..world.solids.len() {
+            let solid = world.solids[k]
+            assert distance((body.x - solid.x).to_i64(), (body.z - solid.z).to_i64()) >= solid.radius.to_i64()
+        }
+    }
+}
+
+test "friendship never goes down, whatever is given or said" (seed: u64, mut random: std.Tape) {
+    let world = facing(.Bram)
+    for item in inkvale.content.ITEMS { world.bag.add(item, 5u32) }
+    let last = 0u32
+    for _ in 0..40u32 {
+        let body = world.villagers[1].body
+        world.put_player(Player { x: body.x, z: body.z + 1100i32 })
+        let item = inkvale.content.ITEMS[random.pick(inkvale.content.ITEMS.len())]
+        let _ = if random.bool() { world.apply(.Talk(.Bram)) } else { world.apply(.Give { who: .Bram, item }) }
+        assert friendship(world, .Bram) >= last
+        last = friendship(world, .Bram)
+        world.tick += random.pick(20 * TICKS_PER_HOUR)
+    }
+    assert world.villagers[1].level() <= inkvale.content.TOP_FRIENDSHIP
+}

@@ -1,5 +1,5 @@
-/// The player's character: a traveller in a long coat and a wide straw hat, built as a
-/// few rigid parts that the pose swings around their joints.
+/// The figures: the traveller in a long coat and a wide straw hat, and the villagers,
+/// each built as a few rigid parts that a pose swings around their joints.
 namespace inkvale.render
 
 priv const INK_COAT: u32 = 3u32
@@ -9,6 +9,7 @@ priv const INK_LEG: u32 = 6u32
 priv const INK_ARM: u32 = 7u32
 priv const INK_BAG: u32 = 8u32
 
+priv const SKIN: math.Vec3 = math.Vec3 { x: 0.94, y: 0.78, z: 0.64 }
 priv const HIP_HEIGHT: f32 = 0.86
 priv const HIP_APART: f32 = 0.11
 priv const SHOULDER_HEIGHT: f32 = 1.36
@@ -31,7 +32,14 @@ pub struct FigureParts {
     pub arm: Span
 }
 
-/// How the character stands this frame.
+/// A figure's proportions, as factors on the traveller's width and height.
+@derive(Copy, Eq)
+pub struct Build {
+    pub wide: f32 = 1.0
+    pub tall: f32 = 1.0
+}
+
+/// How a figure stands this frame.
 @derive(Copy, Eq)
 pub struct Pose {
     /// Where the feet are, in metres.
@@ -75,32 +83,106 @@ priv fn add_body(mut m: Mesh) {
 }
 
 /// One leg hanging from its hip joint at the origin: trouser, boot and foot.
-priv fn add_leg(mut m: Mesh) {
-    let trouser = Paint { color: rgb(0.33, 0.37, 0.52), ink: INK_LEG }
-    let boot = Paint { color: rgb(0.42, 0.30, 0.24), ink: INK_LEG }
+priv fn add_leg(mut m: Mesh, trouser_color: math.Vec3, boot_color: math.Vec3) {
+    let trouser = Paint { color: trouser_color, ink: INK_LEG }
+    let boot = Paint { color: boot_color, ink: INK_LEG }
     m.lathe([Ring { y: -0.56, radius: 0.08 }, Ring { y: 0.0, radius: 0.105 }], 7u32, math.Mat4.IDENTITY, trouser)
     m.lathe([Ring { y: -HIP_HEIGHT, radius: 0.075 }, Ring { y: -0.80, radius: 0.085 }, Ring { y: -0.54, radius: 0.088 }], 7u32, math.Mat4.IDENTITY, boot)
     m.blob(Blob { centre: rgb(0.0, -0.815, 0.07), radii: rgb(0.075, 0.048, 0.125), bands: 4u32, sides: 6u32 }, boot)
 }
 
 /// One arm hanging from its shoulder joint at the origin: sleeve and hand.
-priv fn add_arm(mut m: Mesh) {
-    let sleeve = Paint { color: rgb(0.74, 0.34, 0.29), ink: INK_ARM }
-    let skin = Paint { color: rgb(0.94, 0.78, 0.64), ink: INK_ARM }
+priv fn add_arm(mut m: Mesh, sleeve_color: math.Vec3, skin_color: math.Vec3) {
+    let sleeve = Paint { color: sleeve_color, ink: INK_ARM }
+    let skin = Paint { color: skin_color, ink: INK_ARM }
     m.lathe([Ring { y: -0.50, radius: 0.055 }, Ring { y: 0.0, radius: 0.075 }], 6u32, math.Mat4.IDENTITY, sleeve)
     m.blob(Blob { centre: rgb(0.0, -0.55, 0.0), radii: rgb(0.05, 0.06, 0.05), bands: 4u32, sides: 6u32 }, skin)
 }
 
-/// Builds the figure's mesh and says where each part is in it.
+/// Builds the traveller's mesh and says where each part is in it.
 pub fn figure_mesh() -> (Mesh, FigureParts) {
     let m = Mesh.new()
     add_body(mut m)
     let body = span_after(m, 0u32)
-    add_leg(mut m)
+    add_leg(mut m, rgb(0.33, 0.37, 0.52), rgb(0.42, 0.30, 0.24))
     let leg = span_after(m, body.count)
-    add_arm(mut m)
+    add_arm(mut m, rgb(0.74, 0.34, 0.29), SKIN)
     let arm = span_after(m, body.count + leg.count)
     (m, FigureParts { body, leg, arm })
+}
+
+/// Maren: tall, in a long slate coat, her hair in a bun and a map tube across her back.
+priv fn add_maren(mut m: Mesh) {
+    let coat = Paint { color: rgb(0.44, 0.52, 0.64), ink: INK_COAT }
+    let flatten = math.Mat4.from_scale(rgb(1.0, 1.0, 0.72))
+    m.lathe(
+        [
+            Ring { y: 0.42, radius: 0.25 }, Ring { y: 0.92, radius: 0.19 }, Ring { y: 1.28, radius: 0.2 },
+            Ring { y: 1.40, radius: 0.17 }, Ring { y: 1.47, radius: 0.07 },
+        ],
+        10u32, flatten, coat,
+    )
+    let scarf = Paint { color: rgb(0.90, 0.72, 0.36), ink: INK_HAT }
+    m.lathe([Ring { y: 1.41, radius: 0.105 }, Ring { y: 1.5, radius: 0.09 }], 8u32, math.Mat4.IDENTITY, scarf)
+    let skin = Paint { color: SKIN, ink: INK_SKIN }
+    m.blob(Blob { centre: rgb(0.0, 1.61, 0.01), radii: rgb(0.11, 0.13, 0.115), bands: 5u32, sides: 8u32 }, skin)
+    let hair = Paint { color: rgb(0.45, 0.24, 0.18), ink: INK_HAT }
+    m.blob(Blob { centre: rgb(0.0, 1.645, -0.03), radii: rgb(0.12, 0.115, 0.115), bands: 5u32, sides: 8u32 }, hair)
+    m.blob(Blob { centre: rgb(0.0, 1.76, -0.08), radii: rgb(0.065, 0.065, 0.065), bands: 4u32, sides: 6u32 }, hair)
+    let tube = Paint { color: rgb(0.88, 0.82, 0.66), ink: INK_BAG }
+    let across = math.Mat4.from_translation(rgb(0.0, 1.12, -0.2)).mul(math.Mat4.from_rotation_z(0.85)).mul(math.Mat4.from_translation(rgb(0.0, -0.4, 0.0)))
+    m.lathe([Ring { y: 0.0, radius: 0.05 }, Ring { y: 0.8, radius: 0.05 }], 7u32, across, tube)
+}
+
+/// Bram: broad, in a short moss jacket with a cream apron, a flat cap and a grey beard.
+priv fn add_bram(mut m: Mesh) {
+    let jacket = Paint { color: rgb(0.47, 0.55, 0.36), ink: INK_COAT }
+    let flatten = math.Mat4.from_scale(rgb(1.0, 1.0, 0.78))
+    m.lathe(
+        [
+            Ring { y: 0.76, radius: 0.27 }, Ring { y: 0.95, radius: 0.25 }, Ring { y: 1.28, radius: 0.24 },
+            Ring { y: 1.40, radius: 0.2 }, Ring { y: 1.47, radius: 0.08 },
+        ],
+        10u32, flatten, jacket,
+    )
+    let apron = Paint { color: rgb(0.93, 0.89, 0.78), ink: INK_BAG }
+    m.slab(rgb(0.17, 0.3, 0.012), math.Mat4.from_translation(rgb(0.0, 0.86, 0.205)), apron)
+    let skin = Paint { color: rgb(0.90, 0.72, 0.58), ink: INK_SKIN }
+    m.blob(Blob { centre: rgb(0.0, 1.61, 0.01), radii: rgb(0.12, 0.13, 0.12), bands: 5u32, sides: 8u32 }, skin)
+    let beard = Paint { color: rgb(0.80, 0.79, 0.76), ink: INK_HAT }
+    m.blob(Blob { centre: rgb(0.0, 1.53, 0.06), radii: rgb(0.1, 0.085, 0.075), bands: 4u32, sides: 7u32 }, beard)
+    let cap = Paint { color: rgb(0.52, 0.40, 0.30), ink: INK_HAT }
+    m.lathe([Ring { y: 1.70, radius: 0.15 }, Ring { y: 1.75, radius: 0.135 }, Ring { y: 1.765, radius: 0.05 }], 10u32, math.Mat4.IDENTITY, cap)
+    m.slab(rgb(0.09, 0.008, 0.06), math.Mat4.from_translation(rgb(0.0, 1.705, 0.17)), cap)
+}
+
+/// Builds a villager's mesh and says where each part is in it.
+pub fn villager_mesh(who: inkvale.content.Who) -> (Mesh, FigureParts) {
+    let m = Mesh.new()
+    match who {
+        .Maren => add_maren(mut m),
+        .Bram => add_bram(mut m),
+    }
+    let body = span_after(m, 0u32)
+    match who {
+        .Maren => add_leg(mut m, rgb(0.34, 0.34, 0.40), rgb(0.30, 0.24, 0.22)),
+        .Bram => add_leg(mut m, rgb(0.52, 0.42, 0.32), rgb(0.36, 0.28, 0.22)),
+    }
+    let leg = span_after(m, body.count)
+    match who {
+        .Maren => add_arm(mut m, rgb(0.40, 0.48, 0.60), SKIN),
+        .Bram => add_arm(mut m, rgb(0.43, 0.51, 0.33), rgb(0.90, 0.72, 0.58)),
+    }
+    let arm = span_after(m, body.count + leg.count)
+    (m, FigureParts { body, leg, arm })
+}
+
+/// A villager's proportions.
+pub fn villager_build(who: inkvale.content.Who) -> Build {
+    match who {
+        .Maren => Build { wide: 0.92, tall: 1.08 },
+        .Bram => Build { wide: 1.2, tall: 0.96 },
+    }
 }
 
 /// A part of the figure to draw and the transform that puts it in the world.
@@ -109,13 +191,15 @@ pub struct Limb {
     pub place: math.Mat4
 }
 
-/// The five rigid parts of the figure in `pose`: legs swing from the hips and arms from
+/// The five rigid parts of a figure of `build` in `pose`: legs swing from the hips and arms from
 /// the shoulders, in opposite phase, and the body bobs once per step and leans into a run.
-pub fn Pose.limbs(pose: Pose, parts: FigureParts) -> [Limb; 5] {
+pub fn Pose.limbs(pose: Pose, parts: FigureParts, build: Build) -> [Limb; 5] {
     let phase = pose.walked / STRIDE_M * std.f32.TAU
     let swing = std.f32.sin(phase) * 0.78 * pose.gait
     let bob = std.f32.abs(std.f32.cos(phase)) * 0.045 * pose.gait
-    let stand = math.Mat4.from_translation(pose.at).mul(math.Mat4.from_rotation_y(pose.yaw))
+    let stand = math.Mat4.from_translation(pose.at)
+        .mul(math.Mat4.from_rotation_y(pose.yaw))
+        .mul(math.Mat4.from_scale(rgb(build.wide, build.tall, build.wide)))
     let chest = stand.mul(math.Mat4.from_translation(rgb(0.0, bob, 0.0))).mul(lean_about(HIP_HEIGHT, 0.13 * pose.gait))
     [
         Limb { span: parts.body, place: chest },

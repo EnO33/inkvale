@@ -15,6 +15,7 @@ pub enum Target {
     /// A plot of the garden, by its place in `World.plots`.
     Plot { index: u64 }
     Bench
+    Villager { who: inkvale.content.Who }
 }
 
 /// Something the player asks the traveller to do.
@@ -25,6 +26,8 @@ pub enum Command {
     Water { plot: u64 }
     Harvest { plot: u64 }
     Craft { recipe: inkvale.content.Recipe }
+    Talk { who: inkvale.content.Who }
+    Give { who: inkvale.content.Who, item: inkvale.content.Item }
 }
 
 /// Why a command did nothing.
@@ -55,6 +58,12 @@ pub enum Event {
     /// The watering can got its rose.
     CanFitted
     SkillUp { skill: inkvale.content.Skill, level: u32 }
+    /// A villager said something.
+    Said { who: inkvale.content.Who, line: inkvale.content.Line }
+    /// Friendship with a villager reached a level.
+    Friendlier { who: inkvale.content.Who, level: u32 }
+    /// The traveller was taught a recipe.
+    Learned { recipe: inkvale.content.Recipe }
     Refused { why: Refusal }
 }
 
@@ -81,6 +90,9 @@ pub fn World.target(w: World) -> Option<Target> {
         if w.plot_offer(i).is_some() { near.push(Near { target: .Plot(i), x: w.plots[i].x, z: w.plots[i].z }) }
     }
     near.push(Near { target: .Bench, x: w.zone.bench.x, z: w.zone.bench.z })
+    for i in 0..w.villagers.len() {
+        near.push(Near { target: .Villager(w.villagers[i].who), x: w.villagers[i].body.x, z: w.villagers[i].body.z })
+    }
     let best: Option<Target> = .None
     let nearest = REACH_MM.to_i64() + 1i64
     for i in 0..near.len() {
@@ -99,6 +111,7 @@ pub fn World.spot(w: World, target: Target) -> inkvale.content.Spot {
         .Node(index) => inkvale.content.Spot { x: w.nodes[index].x, z: w.nodes[index].z },
         .Plot(index) => inkvale.content.Spot { x: w.plots[index].x, z: w.plots[index].z },
         .Bench => w.zone.bench,
+        .Villager(who) => inkvale.content.Spot { x: w.villagers[who.index()].body.x, z: w.villagers[who.index()].body.z },
     }
 }
 
@@ -111,6 +124,7 @@ pub enum Offer {
     Harvest { crop: inkvale.content.Crop }
     /// Use the workbench: the player chooses what to make.
     Craft
+    Talk { who: inkvale.content.Who }
 }
 
 /// What can be done with a target right now, if anything still can.
@@ -124,6 +138,7 @@ pub fn World.offer(w: World, target: Target) -> Option<Offer> {
             .None => .None,
         },
         .Bench => .Some(.Craft),
+        .Villager(who) => .Some(.Talk(who)),
     }
 }
 
@@ -142,6 +157,7 @@ pub fn World.command(w: World, target: Target) -> Option<Command> {
             .None => .None,
         },
         .Bench => .None,
+        .Villager(who) => .Some(.Talk(who)),
     }
 }
 
@@ -154,6 +170,8 @@ pub fn World.apply(mut w: World, command: Command) -> Vec<Event> {
         .Water(plot) => water(mut w, plot),
         .Harvest(plot) => harvest(mut w, plot),
         .Craft(recipe) => craft(mut w, recipe),
+        .Talk(who) => talk(mut w, who),
+        .Give { who, item } => give(mut w, who, item),
     }
 }
 

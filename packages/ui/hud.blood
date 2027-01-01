@@ -21,6 +21,9 @@ pub enum Press {
     SowSeed { seed: inkvale.content.Item }
     /// A recipe was chosen at the workbench.
     Make { recipe: inkvale.content.Recipe }
+    /// The gift button of a conversation, and the gift chosen.
+    OpenGift
+    Give { item: inkvale.content.Item }
 }
 
 /// A panel that can be open over the game.
@@ -32,6 +35,9 @@ pub enum Panel {
     Seeds
     /// The workbench: the recipes the traveller knows.
     Craft
+    /// A conversation with a villager, and the choice of a gift for them.
+    Talk { who: inkvale.content.Who }
+    Gift { who: inkvale.content.Who }
 }
 
 /// What the HUD shows.
@@ -60,6 +66,11 @@ pub struct Hud {
     pub recipes: Vec<Makeable>
     /// Each skill's level, in the game's order of skills.
     pub levels: Vec<u32>
+    /// What the villager in conversation last said, how close they and the traveller
+    /// are, and whether they would take a gift now.
+    pub said: Option<inkvale.content.Line>
+    pub friendship: u32
+    pub takes_gift: bool
 }
 
 /// A known recipe, and whether everything it needs is at hand.
@@ -131,6 +142,26 @@ priv fn draw_bench(hud: Hud, mut v: web.View<Press>) {
     }
 }
 
+/// What the villager says, how close they are, and the button that offers a gift.
+priv fn draw_talk(hud: Hud, who: inkvale.content.Who, mut v: web.View<Press>) {
+    let lang = hud.lang
+    if hud.said is .Some(line) {
+        v.cls_text("p", "panel__speech", lang.say(.Line { who, line }))
+    }
+    v.cls_text("p", "panel__note", lang.say(.Friendship(hud.friendship)))
+    v.button("gift", lang.say(.GiveGift), .OpenGift, class: "panel__button open-gift", disabled: !hud.takes_gift || hud.bag.is_empty())
+}
+
+/// One button per kind of item held, to give one of it.
+priv fn draw_gifts(hud: Hud, mut v: web.View<Press>) {
+    for i in 0..hud.bag.len() {
+        let held = hud.bag[i]
+        let key = "give-${held.item.key()}"
+        let class = "panel__button ${key}"
+        v.button(key, hud.lang.say(.Stock { item: held.item, count: held.count }), .Give(held.item), class: class)
+    }
+}
+
 /// The open panel: its title, its content and a button to close it.
 priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
     let .Some(panel) = hud.panel else { return }
@@ -139,6 +170,8 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
         .Settings => hud.lang.say(.Settings),
         .Seeds => hud.lang.say(.SeedChoice),
         .Craft => hud.lang.say(.Workbench),
+        .Talk(who) => hud.lang.say(.Name(who)),
+        .Gift(_) => hud.lang.say(.GiftChoice),
     }
     v.el("section", key: "panel", class: "panel", label: title) { v =>
         v.cls("header", "panel__head") { v =>
@@ -150,6 +183,8 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
             .Settings => draw_settings(hud, mut v),
             .Seeds => draw_seeds(hud, mut v),
             .Craft => draw_bench(hud, mut v),
+            .Talk(who) => draw_talk(hud, who, mut v),
+            .Gift(_) => draw_gifts(hud, mut v),
         }
     }
 }

@@ -19,6 +19,11 @@ pub struct State {
     pub renderer: inkvale.render.Renderer
     pub camera: inkvale.render.Camera
     pub pose: inkvale.render.Pose
+    /// Each villager before the latest tick, and how each is drawn.
+    pub cast_before: Vec<inkvale.sim.Player>
+    pub cast: Vec<inkvale.render.Pose>
+    /// What the villager in conversation last said.
+    pub said: Option<inkvale.content.Line>
     pub pad: inkvale.ui.Pad
     pub keys: inkvale.ui.Keys
     pub settings: inkvale.persistence.Settings
@@ -68,9 +73,12 @@ pub enum Msg {
 
 priv fn init(move _props: ()) -> State {
     let world = inkvale.sim.World.new(inkvale.content.MEADOW)
-    let at = feet(world, world.player, 0.0)
+    let at = feet(world, world.player, world.player, 0.0)
     State {
         before: world.player,
+        cast_before: bodies(world),
+        cast: standing_cast(world),
+        said: .None,
         world: move world,
         pace: Pace {},
         renderer: inkvale.render.Renderer.new(),
@@ -95,6 +103,24 @@ priv fn init(move _props: ()) -> State {
         saving: Saving {},
         before_import: .None,
     }
+}
+
+/// Where each villager stands, in the game's order of villagers.
+priv fn bodies(world: inkvale.sim.World) -> Vec<inkvale.sim.Player> {
+    let bodies: Vec<inkvale.sim.Player> = []
+    for i in 0..world.villagers.len() { bodies.push(world.villagers[i].body) }
+    bodies
+}
+
+/// A pose that stands where a walker is, facing the way it faces.
+priv fn standing(world: inkvale.sim.World, body: inkvale.sim.Player) -> inkvale.render.Pose {
+    inkvale.render.Pose { at: feet(world, body, body, 0.0), yaw: heading(body.face_x, body.face_z), walked: 0.0, gait: 0.0 }
+}
+
+priv fn standing_cast(world: inkvale.sim.World) -> Vec<inkvale.render.Pose> {
+    let cast: Vec<inkvale.render.Pose> = []
+    for body in bodies(world) { cast.push(standing(world, body)) }
+    cast
 }
 
 /// Runs once when the island is mounted: asks for the stored settings and the
@@ -183,9 +209,12 @@ priv fn write_game(s: State, mut cmds: web.Cmds<Msg>) {
 priv fn adopt(mut s: State, move world: inkvale.sim.World) {
     s.before = world.player
     s.world = move world
-    let at = feet(s.world, s.before, 0.0)
-    s.pose = inkvale.render.Pose { at, yaw: heading(s.before.face_x, s.before.face_z), walked: 0.0, gait: 0.0 }
-    s.camera = inkvale.render.Camera { yaw: s.pose.yaw, ..opening_camera(at) }
+    s.pose = standing(s.world, s.before)
+    s.cast_before = bodies(s.world)
+    s.cast = standing_cast(s.world)
+    s.camera = inkvale.render.Camera { yaw: s.pose.yaw, ..opening_camera(s.pose.at) }
+    s.said = .None
+    s.panel = .None
     s.target = .None
     s.stale = true
 }
@@ -282,6 +311,11 @@ priv fn act(mut s: State) {
 /// Gives the simulation a command, tells the player what came of it and has the game saved.
 priv fn carry_out(mut s: State, command: inkvale.sim.Command) {
     for event in s.world.apply(command) {
+        // What a villager says is shown in the conversation, not as a passing notice.
+        if event is .Said { who, line } {
+            s.said = .Some(line)
+            s.panel = .Some(.Talk(who))
+        }
         if notice_of(event) is .Some(text) { s.notices.push(text) }
     }
     // What was acted on may no longer be there to act on: the button must not outlive it.
@@ -304,6 +338,9 @@ priv fn notice_of(event: inkvale.sim.Event) -> Option<inkvale.i18n.Text> {
         .Watered(plots) => .Some(.Watered(plots)),
         .CanFitted => .Some(.CanFitted),
         .SkillUp { skill, level } => .Some(.SkillUp { skill, level }),
+        .Said { .. } => .None,
+        .Friendlier { who, level } => .Some(.Friendlier { who, level }),
+        .Learned(recipe) => .Some(.Learned(recipe)),
         .Refused(why) => match why {
             .TooFar => .Some(.TooFar),
             .NotRipe => .Some(.NotRipe),
@@ -324,6 +361,7 @@ priv fn offer_text(offer: inkvale.sim.Offer) -> inkvale.i18n.Text {
         .Water => .Water,
         .Harvest(crop) => .Harvest(crop),
         .Craft => .UseBench,
+        .Talk(who) => .TalkTo(who),
     }
 }
 
@@ -356,6 +394,8 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
         .UndoImport => undo_import(mut s, mut cmds),
         .SowSeed(seed) => sow_chosen(mut s, seed),
         .Make(recipe) => carry_out(mut s, .Craft(recipe)),
+        .OpenGift => if s.panel is .Some(.Talk(who)) { s.panel = .Some(.Gift(who)) },
+        .Give(item) => if s.panel is .Some(.Gift(who)) { carry_out(mut s, .Give { who, item }) },
     }
 }
 
@@ -406,6 +446,7 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     let wish = intent(s)
     for _ in 0..s.pace.ticks(dt_ms) {
         s.before = s.world.player
+        s.cast_before = bodies(s.world)
         s.world.step(wish)
     }
     if !s.walked && s.world.player.moving {
@@ -420,7 +461,11 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     if s.notices.age(dt_ms) { s.stale = true }
     if s.saving.due(dt_ms) { write_game(s, mut cmds) }
 
-    s.pose = next_pose(s.pose, s.world, s.before, s.pace.blend(), dt_s)
+    s.pose = next_pose(s.pose, s.world, Step { before: s.before, now: s.world.player }, s.pace.blend(), dt_s)
+    for i in 0..s.cast.len() {
+        let step = Step { before: s.cast_before[i], now: s.world.villagers[i].body }
+        s.cast[i] = next_pose(s.cast[i], s.world, step, s.pace.blend(), dt_s)
+    }
     key_turn(mut s.camera, s.keys.turn(), dt_s)
     follow(mut s.camera, s.pose, dt_s)
     s.drawn = s.drawn + std.f32.clamp(stage_number(s.stage) - s.drawn, -STAGE_RATE * dt_s, STAGE_RATE * dt_s)
@@ -440,6 +485,7 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
             stage: s.drawn,
             stick,
             mark: mark(s),
+            cast: s.cast.clone(),
         }
         cmds.gpu(STAGE, s.renderer.draw(s.world, view))
     }
@@ -515,6 +561,15 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         seeds: seeds(s),
         recipes: recipes(s),
         levels: levels(s),
+        said: s.said,
+        friendship: match s.panel {
+            .Some(.Talk(who)) | .Some(.Gift(who)) => s.world.villagers[who.index()].level(),
+            _ => 0u32,
+        },
+        takes_gift: match s.panel {
+            .Some(.Talk(who)) => s.world.takes_gift(who),
+            _ => false,
+        },
     }
 }
 
