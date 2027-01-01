@@ -254,6 +254,12 @@ pub fn Browser.new_tab(mut b: Browser)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
     fails { Stuck } {
     let previous = b.target.clone()
+    if !previous.is_empty() {
+        // The page being left saves its game as it goes. Let it finish before the next
+        // suite stores a game of its own, or the old page's save could land on top.
+        let _ = b.send("Page.navigate", "{\"url\":\"about:blank\"}")?
+        std.time.sleep(std.time.millis(200))
+    }
     let created = b.call("Target.createTarget", "{\"url\":\"about:blank\"}", "")?
     b.target = text_field(created, "targetId")
     let attached = b.call("Target.attachToTarget", "{\"targetId\":${quoted(b.target)},\"flatten\":true}", "")?
