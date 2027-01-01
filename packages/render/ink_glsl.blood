@@ -3,8 +3,10 @@ namespace inkvale.render
 
 /// Reads the scene's washes, outline groups and depth, and draws the final picture:
 /// outlines of varying weight, hatching in the shade, pigment settling into the grain of
-/// the paper, and the sky. `u_stage` walks from pencil sketch (0) through ink (1) to
-/// paint (2). The on-screen stick is drawn here too, so it is inked like everything else.
+/// the paper, and the sky. Every pixel has a stage of the drawing, from pencil sketch
+/// (0) through ink (1) to paint (2): a restoration spreads over the ground as a wave
+/// from where it was made, so the stage depends on where the pixel is in the world.
+/// The on-screen stick is drawn here too, so it is inked like everything else.
 pub const INK_FRAG: str = """
 #version 300 es
 precision highp float;
@@ -15,7 +17,10 @@ uniform sampler2D u_depth;
 uniform sampler2D u_paper;
 uniform vec2 u_size;
 uniform vec4 u_lens;
-uniform vec2 u_look;
+uniform float u_sky;
+uniform mat4 u_unproject;
+uniform vec4 u_wave;
+uniform vec2 u_stages;
 uniform vec4 u_stick;
 uniform float u_stick_on;
 out vec4 o_color;
@@ -69,9 +74,19 @@ float hatching(vec2 at, int shade, float gaps) {
   return strokes * smoothstep(0.28, 0.5, gaps) * (shade == 1 ? 0.6 : 1.0);
 }
 
+// The stage of the drawing at a pixel: the stage behind the wave where the wave has
+// passed, the stage before it elsewhere. `u_wave` is the wave's centre on the ground,
+// its radius and the width of its front; the sky follows the wave's progress as a whole.
+float stage_at(vec2 uv, float raw, int group, float ragged) {
+  if (group == SKY) return mix(u_stages.x, u_stages.y, clamp(u_wave.z / 60.0, 0.0, 1.0));
+  vec4 world = u_unproject * vec4(uv * 2.0 - 1.0, raw * 2.0 - 1.0, 1.0);
+  float from_centre = length(world.xz / world.w - u_wave.xy) + ragged;
+  return mix(u_stages.y, u_stages.x, smoothstep(u_wave.z - u_wave.w, u_wave.z, from_centre));
+}
+
 vec3 sky(vec2 uv, float px) {
   vec3 wash = mix(vec3(0.95, 0.93, 0.88), vec3(0.60, 0.77, 0.90), smoothstep(0.45, 1.05, uv.y));
-  float cloud = texture(u_paper, vec2(uv.x * 0.55 + u_look.x, uv.y * 1.1) * vec2(0.9, 0.5)).g;
+  float cloud = texture(u_paper, vec2(uv.x * 0.55 + u_sky, uv.y * 1.1) * vec2(0.9, 0.5)).g;
   return mix(wash, vec3(1.0), 0.75 * smoothstep(0.5, 0.72, cloud) * smoothstep(0.4, 0.7, uv.y));
 }
 
@@ -102,8 +117,10 @@ void main() {
   }
   float hatch = hatching(frag / px + shake * 5.0, tag & 3, tremor.g);
 
-  float inked = smoothstep(0.0, 1.0, u_look.y);
-  float painted = smoothstep(1.0, 2.0, u_look.y);
+  // The front of the wave is ragged, like a wash spreading through wet paper.
+  float stage = stage_at((vec2(p) + 0.5) / u_size, raw, group, (tremor.g - 0.5) * 5.0);
+  float inked = smoothstep(0.0, 1.0, stage);
+  float painted = smoothstep(1.0, 2.0, stage);
   float tooth = grain.r - 0.5;
   vec3 wash = group == SKY ? sky(v_uv, px) : here.rgb;
   // Pigment settles into the hollows of the paper and pools where the wash was wettest.

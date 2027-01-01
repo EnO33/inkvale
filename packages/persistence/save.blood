@@ -147,7 +147,8 @@ priv fn read_world(root: std.json.Cursor, zone: inkvale.content.Zone) -> inkvale
     if version >= 4 { read_villagers(mut w, root.field("villagers")?)? }
     if version >= 5 {
         w.stage = read_stage(root.field("stage")?.as_str()?)?
-        w.restored_at = root.field("restored_at")?.as_u64()?
+        // A restoration cannot have happened after the moment the game was saved.
+        w.restored_at = std.num.min(root.field("restored_at")?.as_u64()?, w.tick)
         let quests = root.field("quests")?
         for quest in inkvale.content.QUESTS {
             w.quests[quest.index()] = match quests.opt_str(quest.key())? {
