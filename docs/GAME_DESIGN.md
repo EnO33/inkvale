@@ -100,10 +100,10 @@ A content test will prove that every quest can be finished with what the game gi
 | Zone | Milestone | What it offers |
 | --- | --- | --- |
 | The Meadow | 0, 1 | Foraging, first plots, the first restoration |
-| Hollow, the village | 1, 2 | Villagers, the player's house, the workshop |
+| Hollow, the village | 2 | Villagers, the player's house, the stove |
 | Mill Brook | 2 | Fishing, the mill |
-| Quarry Ridge | 2 | Mining |
-| The Old Orchard | 2 | Farming at scale |
+| Quarry Ridge | 2 | Mining, the forge |
+| The Old Orchard | 3 | Farming at scale |
 
 The player's house grows and is furnished; the village changes as places are restored.
 
@@ -204,6 +204,54 @@ minutes of play, a little over one day of the valley. That was measured once, on
 2027-01-01, with the test that plays the game this way; the test itself only requires
 the game to be finished within eight days of the valley. How long a person takes is
 not known yet.
+
+## The milestone 2 slice
+
+The valley opens up: three more places, three more people, four more things to do.
+
+**Places.** Each place is its own page of the sketchbook, with its own ground, plants,
+easel and stage. Signposts lead from one to the next; walking up to one and pressing
+the action turns the page. Hollow is the hub: the Meadow, Mill Brook and Quarry Ridge
+all open onto it. A signpost can be followed once the place it stands in is inked.
+
+| Place | What is there |
+| --- | --- |
+| The Meadow | As in milestone 1 |
+| Hollow | The traveller's house, a ruin at first; the stove; Sidonie's drying racks |
+| Mill Brook | A pond to fish in, the old mill, Tomas |
+| Quarry Ridge | Rock to mine, Ilse's forge |
+
+**The map** shows the four places, the stage of each, where the traveller is and where
+the goal is.
+
+**Fishing.** At the water's edge, near a fish's shadow: cast, wait for the float to
+dip, pull in time. A fish that gets away costs nothing. What bites depends on the
+place, the hour and the rod.
+
+**Mining.** Rocks take a few strikes of the pick and give stone, clay, ore or, rarely,
+a crystal. They fill in again after a few days.
+
+**Tool ranks.** Each tool has a second rank that is a new ability: the can waters its
+neighbours (milestone 1), the long rod reaches the deep water and its fish, the
+tempered pick follows a vein into the next rock. Ilse makes them.
+
+**Cooking.** At the stove, from crops, fish and foraged things. Dishes are the gifts
+villagers love most.
+
+**The house.** Repaired with planks and stone, then furnished: furniture is made at the
+workbench and placed on the floor around the house, moved or taken back at will.
+Nothing placed is ever lost.
+
+**Villagers.** Sidonie Vask the dyer in Hollow, Tomas Reed the fisher at Mill Brook,
+Ilse Harrow the toolmaker at Quarry Ridge, each with a day, tastes, a keepsake per
+step of friendship and quests of their own.
+
+**Quests and restoration.** The story goes on place by place: each is reached, inked
+and painted in turn, with what its own activity gives. The test player must still
+finish everything by following the goal alone.
+
+**Sound.** Every effect is made by code: a tick for a button, a rustle for a pick, a
+chime for a quest. Effects and ambience have separate volumes, and sound can be off.
 
 ## What the game never does
 
