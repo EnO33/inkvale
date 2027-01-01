@@ -20,3 +20,13 @@ pub fn World.hour(w: World) -> u32 {
 pub fn World.day(w: World) -> u64 {
     1 + w.hours() / HOURS_PER_DAY
 }
+
+/// The minute of the hour, 0 to 59.
+pub fn World.minute(w: World) -> u32 {
+    ((w.tick % TICKS_PER_HOUR) * 60 / TICKS_PER_HOUR).to_u32()
+}
+
+/// Whether the sun is up: from six in the morning to eight in the evening.
+pub fn World.daytime(w: World) -> bool {
+    w.hour() >= 6u32 && w.hour() < 20u32
+}

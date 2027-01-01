@@ -56,7 +56,21 @@ body {
 .hud {
   align-self: stretch;
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* The time of day: a small chip where the eye starts reading. */
+.hud__clock {
+  padding: 3px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px 12px 9px 13px;
+  background: var(--wash);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* The frame-rate reading: small, in the corner the thumbs use least. */

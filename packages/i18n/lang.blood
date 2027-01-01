@@ -74,3 +74,8 @@ priv fn capitalised(move text: str) -> str {
     out.push(rest)
     out
 }
+
+/// A number below a hundred in two digits, as a clock shows minutes.
+priv fn two_digits(n: u32) -> str {
+    if n < 10u32 { "0${n}" } else { "${n}" }
+}

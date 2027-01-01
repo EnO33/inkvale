@@ -1,0 +1,70 @@
+/// The light of the hour: where the sun or the moon stands, what it does to the washes
+/// and what the sky looks like.
+namespace inkvale.render
+
+/// The sun rises at six and sets at eight in the evening.
+priv const SUNRISE: f32 = 6.0
+priv const SUNSET: f32 = 20.0
+/// Dawn and dusk each last this many hours, half before and half after.
+priv const TWILIGHT: f32 = 2.0
+/// The sun and the moon never go lower than this, so shadows never stretch for ever.
+priv const LOWEST: f32 = 0.45
+
+/// The light at a moment of the day.
+@derive(Copy, Eq)
+pub struct Daylight {
+    /// The direction to the sun by day, to the moon by night.
+    pub light: math.Vec3
+    /// What every wash is multiplied by: white at noon, warm at dusk, blue at night.
+    pub tint: math.Vec3
+    /// The sky's wash overhead and near the horizon.
+    pub sky_top: math.Vec3
+    pub sky_low: math.Vec3
+    /// How much of the night has come: 0 by day, 1 in the dark.
+    pub night: f32
+    /// How strongly the light casts shadows: fully by day and by night, not at all at
+    /// the moment the sun hands over to the moon, when the light is flat.
+    pub shade: f32
+}
+
+/// How far the sun is through its day, from 0 at sunrise to 1 at sunset; the moon
+/// likewise through the night.
+priv fn arc(hour: f32) -> f32 {
+    if hour >= SUNRISE && hour < SUNSET { return (hour - SUNRISE) / (SUNSET - SUNRISE) }
+    let since_sunset = if hour >= SUNSET { hour - SUNSET } else { hour + 24.0 - SUNSET }
+    since_sunset / (24.0 - SUNSET + SUNRISE)
+}
+
+/// How much of the night has come at `hour`, easing in over dusk and out over dawn.
+priv fn darkness(hour: f32) -> f32 {
+    let dusk = std.f32.smoothstep(SUNSET - TWILIGHT * 0.5, SUNSET + TWILIGHT * 0.5, hour)
+    let dawn = std.f32.smoothstep(SUNRISE - TWILIGHT * 0.5, SUNRISE + TWILIGHT * 0.5, hour)
+    if hour >= 12.0 { dusk } else { 1.0 - dawn }
+}
+
+/// How much of the warm light of a low sun there is: most at sunrise and at sunset.
+priv fn glow(hour: f32) -> f32 {
+    let from_sunrise = std.f32.abs(hour - SUNRISE)
+    let from_sunset = std.f32.abs(hour - SUNSET)
+    1.0 - std.f32.smoothstep(0.0, TWILIGHT, std.f32.min(from_sunrise, from_sunset))
+}
+
+/// The light at `hour`, counted from midnight: 13.5 is half past one in the afternoon.
+pub fn daylight(hour: f32) -> Daylight {
+    // The light crosses the sky from east to west, tilted to the south.
+    let angle = LOWEST + (std.f32.PI - 2.0 * LOWEST) * arc(hour)
+    let light = math.Vec3 { x: -std.f32.cos(angle), y: std.f32.sin(angle) * 0.9, z: -0.45 * std.f32.sin(angle) - 0.2 }.normalize_or_zero()
+    let night = darkness(hour)
+    let warm = glow(hour)
+    let day_tint = rgb(1.0, 1.0, 1.0).lerp(rgb(1.05, 0.88, 0.72), warm * 0.8)
+    let tint = day_tint.lerp(rgb(0.46, 0.55, 0.84), night * 0.85)
+    let sky_top = rgb(0.60, 0.77, 0.90).lerp(rgb(0.62, 0.60, 0.82), warm * 0.7).lerp(rgb(0.20, 0.25, 0.47), night)
+    let sky_low = rgb(0.95, 0.93, 0.88).lerp(rgb(0.99, 0.78, 0.58), warm * 0.9).lerp(rgb(0.40, 0.45, 0.66), night)
+    let shade = std.f32.smoothstep(0.0, 0.35, std.f32.abs(night - 0.5))
+    Daylight { light, tint, sky_top, sky_low, night, shade }
+}
+
+/// The hour of a world's clock as a number with its fraction.
+pub fn hour_of(world: inkvale.sim.World) -> f32 {
+    world.hour().to_f32() + world.minute().to_f32() / 60.0
+}

@@ -57,6 +57,17 @@ priv fn ridge_at_stage(stage: inkvale.content.Stage) -> str {
     inkvale.persistence.encode_world(world)
 }
 
+/// A saved game that shows the painted clearing at an hour of the second day.
+priv fn meadow_at_hour(hour: u64) -> str {
+    let world = inkvale.sim.World.new()
+    world.put_player(inkvale.sim.Player { x: 1200i32, z: -5200i32 })
+    world.stage = .Paint
+    // The game starts at eight: sixteen hours on is midnight.
+    world.tick = (hour + 16) * inkvale.sim.TICKS_PER_HOUR
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    inkvale.persistence.encode_world(world)
+}
+
 /// Takes the reference pictures of the site at `site`: `DIR/PREFIX-pencil.jpg` and so on.
 /// Nothing is checked here: the pictures are for a person.
 pub fn take_shots(mut b: Browser, site: str, dir: str, prefix: str)
@@ -90,6 +101,14 @@ pub fn take_shots(mut b: Browser, site: str, dir: str, prefix: str)
         open_game(mut b, site)?
         std.time.sleep(std.time.millis(3000))
         b.screenshot("${dir}/${prefix}-ridge-${stage.key()}.jpg")?
+    }
+    // The painted meadow at sunset and in the night.
+    for hour in [20u64, 24u64] {
+        b.goto("${site}/no-such-page")?
+        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(meadow_at_hour(hour))})")?
+        open_game(mut b, site)?
+        std.time.sleep(std.time.millis(3000))
+        b.screenshot("${dir}/${prefix}-hour-${hour}.jpg")?
     }
     // The paint on its way out from the easel, a moment after the meadow was restored.
     b.goto("${site}/no-such-page")?

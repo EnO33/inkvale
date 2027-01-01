@@ -61,6 +61,7 @@ in vec3 v_light;
 flat in float v_ink;
 uniform sampler2D u_shadow;
 uniform vec3 u_sun;
+uniform float u_shade;
 uniform vec3 u_fade;
 uniform vec3 u_paper;
 uniform vec4 u_cut;
@@ -86,7 +87,9 @@ void main() {
     if (eye < 0.5 * u_cut.w || length(off) < u_cut.z * mix(3.0, 1.0, eye / u_cut.w)) discard;
   }
   float facing = dot(normalize(v_normal), u_sun);
-  float lit = min(smoothstep(0.0, 0.2, facing), sunlight(v_light, 0.0008 + 0.003 * (1.0 - facing)));
+  float direct = min(smoothstep(0.0, 0.2, facing), sunlight(v_light, 0.0008 + 0.003 * (1.0 - facing)));
+  // At the hour the sun hands over to the moon the light is flat: nothing casts.
+  float lit = mix(0.8, direct, u_shade);
   float tone = 0.5 * smoothstep(0.2, 0.3, lit) + 0.5 * smoothstep(0.6, 0.7, lit);
   vec3 wash = mix(v_color * vec3(0.60, 0.64, 0.82), v_color * vec3(1.03, 1.01, 0.95), tone);
   float hatch = lit > 0.65 ? 0.0 : (lit > 0.25 ? 1.0 : (facing > -0.55 ? 2.0 : 3.0));

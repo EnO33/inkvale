@@ -269,7 +269,7 @@ chime for a quest. Effects and ambience have separate volumes, and sound can be 
 | Quests | 22 more: four or five per new villager leading to their place inked and painted, three for cooking, three for the house, one for the carp |
 
 A test player who only follows the goal finishes all 32 quests and paints the four
-places in about 39 minutes of play, a little under four days of the valley (measured
+places in about 42 minutes of play, a little over four days of the valley (measured
 once, on 2027-01-01).
 
 ## What the game never does

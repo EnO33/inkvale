@@ -153,7 +153,7 @@ priv fn check_frame_cost(mut b: Browser, mut r: Report)
 priv fn check_layout(mut b: Browser, mut r: Report)
     needs { std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
     fails { Stuck } {
-    let inside = b.holds(r#"[...document.querySelectorAll(".hud__button, .hud__fps, .goal, .notice, .panel, .act")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })"#)?
+    let inside = b.holds(r#"[...document.querySelectorAll(".hud__button, .hud__fps, .hud__clock, .goal, .notice, .panel, .act")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })"#)?
     r.check(inside, "the HUD fits the 390x844 viewport")
     // A panel scrolls when it holds more than it can show, so its buttons need only fit across.
     let across = b.holds(r#"[...document.querySelectorAll(".panel__button")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })"#)?
@@ -169,6 +169,7 @@ pub fn test_game(mut b: Browser, mut r: Report, site: str)
     open_game(mut b, site)?
     r.check(b.holds(hud_says("FPS"))?, "a browser that asks for English gets English")
     b.wait_for(hud_says("Talk to Maren"), 5000, "the goal is on screen from the start")?
+    r.check(b.holds(r#"/^8:[0-5]0$/.test(document.querySelector(".hud__clock")?.textContent ?? "")"#)?, "the clock shows the morning a new game starts in")
     r.check(b.holds(r#"/\d+ m/.test(document.querySelector(".goal")?.textContent ?? "")"#)?, "the goal says how far away it is")
     check_picture(mut b, mut r)?
     check_depth(mut b, mut r)?

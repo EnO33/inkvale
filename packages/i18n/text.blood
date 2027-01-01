@@ -158,6 +158,9 @@ pub enum Text {
     WayClosed { needs: inkvale.content.Place }
     /// After the goal, when what it is about is in another place: "in Hollow".
     InPlace { place: inkvale.content.Place }
+    /// The time of day, as the HUD's clock shows it, and the day of the game.
+    Clock { hour: u32, minute: u32 }
+    Day { day: u32 }
     /// The button and title of the map, and what it says of each place.
     Map
     StageOf { stage: inkvale.content.Stage }

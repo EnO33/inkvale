@@ -123,6 +123,8 @@ priv fn french(text: Text) -> str {
         .Travel(to) => "Aller ${french_to_place(to)}",
         .WayClosed(needs) => "Le chemin n'est qu'esquissé. Encrez d'abord ${french_place_in_sentence(needs)}.",
         .InPlace(place) => french_to_place(place),
+        .Clock { hour, minute } => "${hour}\u{00a0}h\u{00a0}${two_digits(minute)}",
+        .Day(day) => "Jour ${day}",
         .Map => "Carte",
         .StageOf(stage) => match stage {
             .Pencil => "au crayon",

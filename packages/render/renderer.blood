@@ -55,7 +55,6 @@ priv const TARGET_SHADOW: u32 = 2u32
 priv const INSTANCE_BYTES: u32 = 32u32
 
 /// The way to the sun.
-priv const SUN: math.Vec3 = math.Vec3 { x: -0.5, y: 0.72, z: -0.45 }
 /// Half the side of the square of ground the shadow map covers, and its depth.
 priv const SHADOW_REACH_M: f32 = 26.0
 priv const SHADOW_DEPTH_M: f32 = 90.0
@@ -204,7 +203,8 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     r.fit_targets(mut f, w, h, view.detail.shadow_px)
     refresh_plants(mut r, mut f, world)
 
-    let light = light_matrix(view.camera, view.detail.shadow_px)
+    let day = daylight(hour_of(world))
+    let light = light_matrix(view.camera, day.light, view.detail.shadow_px)
     let gusts: f32 = if view.calm { 0.0 } else { 1.0 }
     let wind = math.Vec3 { x: 0.8 * gusts, y: 0.6 * gusts, z: view.time_s }
 
@@ -227,7 +227,8 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.uniform_4f("u_cut", cutaway(view_proj, view.pose, w, h))
     f.uniform_mat4("u_light", light)
     f.uniform_3f("u_wind", wind)
-    f.uniform_3f("u_sun", SUN.normalize_or_zero())
+    f.uniform_3f("u_sun", day.light)
+    f.uniform_1f("u_shade", day.shade)
     let fade_start = metres(world.zone.walk_mm) + FADE_START_M
     f.uniform_3f("u_fade", math.Vec3 { x: fade_start, y: fade_start + FADE_LENGTH_M, z: 1.0 / r.shadow_px.to_f32() })
     f.uniform_3f("u_paper", PAPER)
@@ -250,6 +251,10 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.uniform_2f("u_stages", drawing.from, drawing.to)
     f.uniform_1f("u_turn", view.turn)
     f.uniform_1f("u_help", if view.colour_help { 1.0 } else { 0.0 })
+    f.uniform_3f("u_tint", day.tint)
+    f.uniform_3f("u_sky_top", day.sky_top)
+    f.uniform_3f("u_sky_low", day.sky_low)
+    f.uniform_1f("u_night", day.night)
     f.uniform_1f("u_time", if view.calm { 0.0 } else { view.time_s })
     ink_stick(mut f, view)
     f.draw_fullscreen()
@@ -309,8 +314,8 @@ priv fn Renderer.fit_targets(mut r: Renderer, mut f: Frame, w: u32, h: u32, shad
 
 /// World space to the shadow map: an orthographic view along the sun's rays, centred a
 /// little ahead of the camera's focus and moved in whole texels so shadows do not crawl.
-priv fn light_matrix(camera: Camera, shadow_px: u32) -> math.Mat4 {
-    let rays = SUN.normalize_or_zero().neg()
+priv fn light_matrix(camera: Camera, towards_light: math.Vec3, shadow_px: u32) -> math.Mat4 {
+    let rays = towards_light.neg()
     let right = rays.cross(math.Vec3.Y).normalize_or_zero()
     let up = right.cross(rays)
     let (ahead_x, ahead_z) = camera.ahead()
