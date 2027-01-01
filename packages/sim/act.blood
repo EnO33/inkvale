@@ -31,6 +31,8 @@ pub enum Command {
     Give { who: inkvale.content.Who, item: inkvale.content.Item }
     /// Bring the zone's drawing to its next stage, at the easel.
     Restore
+    /// Count the introductory quests as done.
+    SkipIntroduction
 }
 
 /// Why a command did nothing.
@@ -190,6 +192,7 @@ pub fn World.apply(mut w: World, command: Command) -> Vec<Event> {
         .Talk(who) => talk(mut w, who),
         .Give { who, item } => give(mut w, who, item),
         .Restore => restore(mut w),
+        .SkipIntroduction => skip_introduction(mut w),
     }
 }
 

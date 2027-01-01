@@ -4,8 +4,9 @@
 /// reader of every older version in `decode` and give it defaults for what it lacks.
 namespace inkvale.persistence
 
-/// The version `encode` writes.
-pub const VERSION: u64 = 1
+/// The version `encode` writes. Version 1 held the language and the graphics detail;
+/// version 2 adds the text size, reduced motion and high contrast.
+pub const VERSION: u64 = 2
 
 /// Where the settings live in the browser's local storage.
 pub const SETTINGS_KEY: str = "inkvale.settings"
@@ -24,11 +25,24 @@ priv fn Graphics.word(g: Graphics) -> str {
     }
 }
 
-/// What the player chose. A language of `.None` means "follow the browser".
+/// What the player chose. A language or a calm of `.None` means "follow the browser".
 @derive(Copy, Eq, Show)
 pub struct Settings {
     pub lang: Option<inkvale.i18n.Lang> = .None
     pub graphics: Graphics = .High
+    pub text: inkvale.i18n.TextSize = .Normal
+    /// Reduced motion: no sway in the wind, no camera swing, nothing that pulses.
+    pub calm: Option<bool> = .None
+    /// Stronger outlines and solid backgrounds in the HUD.
+    pub contrast: bool = false
+}
+
+priv fn text_word(size: inkvale.i18n.TextSize) -> str {
+    match size {
+        .Normal => "normal",
+        .Large => "large",
+        .Larger => "larger",
+    }
 }
 
 /// Why stored settings could not be used.
@@ -43,7 +57,9 @@ pub enum LoadError {
 pub fn Settings.encode(s: Settings) -> str {
     let out = "{\"version\":${VERSION},\"graphics\":\"${s.graphics.word()}\""
     if s.lang is .Some(lang) { out.push(",\"lang\":\"${lang.code()}\"") }
-    out.push("}")
+    out.push(",\"text\":\"${text_word(s.text)}\"")
+    if s.calm is .Some(calm) { out.push(",\"calm\":${calm}") }
+    out.push(",\"contrast\":${s.contrast}}")
     out
 }
 
@@ -60,8 +76,16 @@ pub fn decode(text: str) -> Settings fails { LoadError } {
 priv fn read(root: std.json.Cursor) -> Settings fails { LoadError, std.json.Bad } {
     let version = root.field("version")?.as_u64()?
     if version > VERSION { fail .Newer }
-    if version != 1 { fail .Unreadable }
-    read_v1(root)?
+    if version == 0 { fail .Unreadable }
+    let settings = read_v1(root)?
+    if version == 1 { return settings }
+    let text: inkvale.i18n.TextSize = match root.field("text")?.as_str()? {
+        "normal" => .Normal,
+        "large" => .Large,
+        "larger" => .Larger,
+        _ => fail .Unreadable,
+    }
+    Settings { text, calm: root.opt_bool("calm")?, contrast: root.field("contrast")?.as_bool()?, ..settings }
 }
 
 priv fn read_v1(root: std.json.Cursor) -> Settings fails { LoadError, std.json.Bad } {
@@ -74,7 +98,7 @@ priv fn read_v1(root: std.json.Cursor) -> Settings fails { LoadError, std.json.B
         .Some(code) => .Some(known_lang(code)?),
         .None => .None,
     }
-    Settings { lang, graphics }
+    Settings { lang, graphics, ..Settings {} }
 }
 
 priv fn known_lang(code: str) -> inkvale.i18n.Lang fails { LoadError } {

@@ -142,6 +142,7 @@ priv fn test_view(detail: Detail) -> View {
         camera: Camera { focus: rgb(0.0, 2.0, 0.0), yaw: 0.0, pitch: 0.3, distance: 8.5 },
         pose: Pose { at: math.Vec3.ZERO, yaw: 0.0, walked: 0.0, gait: 0.0 },
         drawing: Drawing { from: 2.0, to: 2.0, centre: math.Vec3.ZERO, radius: 0.0 },
+        calm: false,
         stick: .None,
         mark: .None,
         beacon: .None,
@@ -315,4 +316,24 @@ test "a spreading restoration changes what the ink pass is told" {
     let spreading = View { drawing: Drawing { from: 0.0, to: 1.0, centre: rgb(0.3, 0.0, 5.2), radius: 12.0 }, ..test_view(detail) }
     let wave = renderer.draw(world, spreading)
     assert wave.len() == still.len() && wave != still
+}
+
+test "with reduced motion the picture stops moving with time" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let _ = renderer.draw(world, test_view(detail))
+    let marked = View { mark: .Some(rgb(1.0, 0.0, 1.0)), beacon: .Some(rgb(3.0, 0.0, 3.0)), ..test_view(detail) }
+    let later = View { time_s: 7.3, mark: .Some(rgb(1.0, 0.0, 1.0)), beacon: .Some(rgb(3.0, 0.0, 3.0)), ..test_view(detail) }
+    assert renderer.draw(world, marked) != renderer.draw(world, later)
+    let calm = View { calm: true, mark: .Some(rgb(1.0, 0.0, 1.0)), beacon: .Some(rgb(3.0, 0.0, 3.0)), ..test_view(detail) }
+    let calm_later = View { calm: true, time_s: 7.3, mark: .Some(rgb(1.0, 0.0, 1.0)), beacon: .Some(rgb(3.0, 0.0, 3.0)), ..test_view(detail) }
+    // Only the clock handed to the wind differs, and the wind no longer blows.
+    let a = renderer.draw(world, calm)
+    let b = renderer.draw(world, calm_later)
+    let differing = 0u32
+    for i in 0..a.len() {
+        if a[i] != b[i] { differing += 1u32 }
+    }
+    assert a.len() == b.len() && differing <= 8u32
 }

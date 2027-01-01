@@ -269,3 +269,31 @@ test "the goal always leads somewhere inside the zone, whatever the traveller do
     }
     assert world.player_is_placed()
 }
+
+test "skipping the introduction finishes its quests with their rewards, and only those" {
+    let world = World.new(inkvale.content.MEADOW)
+    assert world.in_introduction()
+    let events = world.apply(.SkipIntroduction)
+    assert !world.in_introduction()
+    for quest in INTRODUCTION { assert world.progress(quest) == .Done && events.contains(.QuestDone(quest)) }
+    assert world.knows(.Twine) && world.knows(.Ink) && world.bag.is_empty()
+    assert world.progress(.InkSurvey) == .Waiting && world.progress(.SeedsRemember) == .Waiting
+    // The next thing to do is to be given the first quest after the introduction.
+    assert (world.goal() ?? Goal { quest: .PeasPot, doing: .Water, at: world.zone.bench }).quest == .InkSurvey
+    assert world.apply(.SkipIntroduction).is_empty()
+}
+
+test "the game can be finished after skipping the introduction" {
+    let world = World.new(inkvale.content.MEADOW)
+    let _ = world.apply(.SkipIntroduction)
+    assert play(mut world, 8 * 24 * TICKS_PER_HOUR)
+    assert world.stage == .Paint
+}
+
+test "a quest of the introduction already under way is finished without taking anything" {
+    let world = acquainted(.Maren)
+    let _ = world.apply(.Talk(.Maren))
+    world.bag.add(.Twig, 2u32)
+    let _ = world.apply(.SkipIntroduction)
+    assert world.progress(.MeadowGives) == .Done && world.bag.count(.Twig) == 2u32
+}

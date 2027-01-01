@@ -106,6 +106,8 @@ pub struct View {
     pub camera: Camera
     pub pose: Pose
     pub drawing: Drawing
+    /// Reduced motion: nothing sways, pulses, bobs or spins.
+    pub calm: bool
     pub stick: Option<Stick>
     /// Where on the ground to draw the mark of what can be acted on, if anything.
     pub mark: Option<math.Vec3>
@@ -170,7 +172,8 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     r.refresh_plants(mut f, world)
 
     let light = light_matrix(view.camera, view.detail.shadow_px)
-    let wind = math.Vec3 { x: 0.8, y: 0.6, z: view.time_s }
+    let gusts: f32 = if view.calm { 0.0 } else { 1.0 }
+    let wind = math.Vec3 { x: 0.8 * gusts, y: 0.6 * gusts, z: view.time_s }
 
     f.bind_target(TARGET_SHADOW)
     f.viewport(r.shadow_px, r.shadow_px)
@@ -499,15 +502,16 @@ priv fn Renderer.draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World,
     }
     f.uniform_1f("u_cuttable", 0.0)
     if view.mark is .Some(at) {
-        let swell = 1.0 + MARK_PULSE * std.f32.sin(view.time_s * 4.0)
+        let swell = if view.calm { 1.0 } else { 1.0 + MARK_PULSE * std.f32.sin(view.time_s * 4.0) }
         let lifted = math.Vec3 { x: at.x, y: at.y + MARK_LIFT_M, z: at.z }
         f.uniform_mat4("u_model", math.Mat4.from_translation(lifted).mul(math.Mat4.from_scale(rgb(swell, 1.0, swell))))
         draw_instanced(mut f, BUFFER_MARK, r.mark_vertices, BUFFER_ONE, 1u32)
     }
     if view.beacon is .Some(at) {
         // The beacon turns slowly and bobs above whatever the goal is.
-        let lifted = math.Vec3 { x: at.x, y: at.y + BEACON_HEIGHT_M + 0.12 * std.f32.sin(view.time_s * 2.2), z: at.z }
-        f.uniform_mat4("u_model", math.Mat4.from_translation(lifted).mul(math.Mat4.from_rotation_y(view.time_s * 1.4)))
+        let moving = if view.calm { 0.0 } else { view.time_s }
+        let lifted = math.Vec3 { x: at.x, y: at.y + BEACON_HEIGHT_M + 0.12 * std.f32.sin(moving * 2.2), z: at.z }
+        f.uniform_mat4("u_model", math.Mat4.from_translation(lifted).mul(math.Mat4.from_rotation_y(moving * 1.4)))
         draw_instanced(mut f, BUFFER_BEACON, r.beacon_vertices, BUFFER_ONE, 1u32)
     }
     draw_figure(mut f, BUFFER_FIGURE, view.pose.limbs(r.figure, Build {}))

@@ -143,8 +143,11 @@ priv fn check_frame_cost(mut b: Browser, mut r: Report)
 priv fn check_layout(mut b: Browser, mut r: Report)
     needs { std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
     fails { Stuck } {
-    let inside = b.holds(r#"[...document.querySelectorAll(".hud__button, .hud__fps, .goal, .notice, .panel, .panel__button, .act")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })"#)?
+    let inside = b.holds(r#"[...document.querySelectorAll(".hud__button, .hud__fps, .goal, .notice, .panel, .act")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })"#)?
     r.check(inside, "the HUD fits the 390x844 viewport")
+    // A panel scrolls when it holds more than it can show, so its buttons need only fit across.
+    let across = b.holds(r#"[...document.querySelectorAll(".panel__button")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })"#)?
+    r.check(across, "every panel button fits across the viewport")
     let reachable = b.holds(r#"[...document.querySelectorAll(".hud__button, .panel__button, .act")].every(e => e.getBoundingClientRect().height >= 44)"#)?
     r.check(reachable, "every button is at least 44 pixels tall")
 }
@@ -172,9 +175,10 @@ pub fn test_game(mut b: Browser, mut r: Report, site: str)
     b.touch("touchEnd", [])?
     r.check(true, "a touch drag walks the character")
 
-    // The journal: nothing has been asked yet.
+    // The journal: nothing has been asked yet, and the introduction can be skipped.
     press(mut b, "open-journal")?
     b.wait_for(hud_says("they have things to ask of you"), 5000, "the journal opens")?
+    r.check(b.holds(hud_says("Skip the introduction"))?, "the introduction can be skipped from the journal")
     check_layout(mut b, mut r)?
     press(mut b, "panel__close")?
     b.wait_for(r#"!document.querySelector(".panel")"#, 5000, "the journal closes")?
@@ -194,6 +198,15 @@ pub fn test_game(mut b: Browser, mut r: Report, site: str)
     press(mut b, "set-graphics")?
     b.wait_for(hud_says("Graphics: low"), 5000, "graphics switch to low")?
     r.check(b.text(STORED_SETTINGS)?.contains("\"graphics\":\"low\""), "the graphics choice is saved")
+    press(mut b, "set-text")?
+    b.wait_for(hud_says("Text: large"), 5000, "the text grows")?
+    r.check(b.text(r#"document.documentElement.style.getPropertyValue("--text-scale")"#)? == "1.18", "the text size reaches the page")
+    press(mut b, "set-contrast")?
+    b.wait_for(hud_says("Contrast: high"), 5000, "the contrast rises")?
+    r.check(b.text(r#"document.documentElement.dataset.contrast ?? """#)? == "high", "the contrast reaches the page")
+    press(mut b, "set-motion")?
+    b.wait_for(hud_says("Motion: reduced"), 5000, "motion is reduced")?
+    check_layout(mut b, mut r)?
     press(mut b, "set-language")?
     b.wait_for(hud_says("images/s"), 5000, "the HUD switches to French")?
     r.check(b.text("document.documentElement.lang")? == "fr", "the page is marked as French")
@@ -206,6 +219,8 @@ pub fn test_game(mut b: Browser, mut r: Report, site: str)
     press(mut b, "open-settings")?
     b.wait_for(hud_says("Graphismes"), 5000, "the settings open in French")?
     r.check(b.holds(hud_says("bas"))?, "the stored graphics choice is restored")
+    r.check(b.holds(hud_says("Texte\u{00a0}: grand"))? && b.holds(hud_says("Animations\u{00a0}: réduites"))? && b.holds(hud_says("Contraste\u{00a0}: élevé"))?, "the stored text size, motion and contrast are restored")
+    r.check(b.text(r#"document.documentElement.style.getPropertyValue("--text-scale")"#)? == "1.18", "the stored text size reaches the page again")
     r.phase("game page")
 }
 

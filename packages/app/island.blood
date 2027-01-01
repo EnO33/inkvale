@@ -34,6 +34,8 @@ pub struct State {
     pub may_save: bool
     /// The language the browser asks for, used until the player chooses one.
     pub browser_lang: inkvale.i18n.Lang
+    /// Whether the browser asks for reduced motion, used until the player chooses.
+    pub browser_calm: bool
     /// The goal as the HUD last showed it.
     pub pointer: Option<inkvale.ui.Pointer>
     pub time_s: f32
@@ -90,6 +92,7 @@ priv fn init(move _props: ()) -> State {
         settings: inkvale.persistence.Settings {},
         may_save: false,
         browser_lang: .En,
+        browser_calm: false,
         pointer: .None,
         time_s: 0.0,
         meter: Meter {},
@@ -125,7 +128,8 @@ priv fn standing_cast(world: inkvale.sim.World) -> Vec<inkvale.render.Pose> {
 
 /// Runs once when the island is mounted: asks for the stored settings and the
 /// browser's language. Both answers arrive later as messages.
-pub fn on_mount(mut _s: State, _env: web.Env, mut cmds: web.Cmds<Msg>) {
+pub fn on_mount(mut s: State, env: web.Env, mut cmds: web.Cmds<Msg>) {
+    s.browser_calm = env.motion != .Full
     cmds.storage_get(inkvale.persistence.SETTINGS_KEY)
     cmds.storage_get(inkvale.persistence.SAVE_KEY)
     cmds.format_intl(LOCALE_KEY, [])
@@ -142,6 +146,18 @@ pub fn listen(_s: State, mut sub: web.Subs<Msg>) {
     sub.intl(LOCALE_KEY) { move answer => .Locale(answer.locale.clone()) }
     sub.window_key("down") { move e => .Key { key: e.key.key.clone(), held: true } }
     sub.window_key("up", keyup: true) { move e => .Key { key: e.key.key.clone(), held: false } }
+}
+
+/// Whether motion is reduced: the player's choice, else the browser's.
+pub fn State.calm(s: State) -> bool {
+    s.settings.calm ?? s.browser_calm
+}
+
+/// Shows the page as the settings ask: its language, its text size and its contrast.
+priv fn apply_settings(s: State, mut cmds: web.Cmds<Msg>) {
+    announce_lang(s, mut cmds)
+    cmds.set_doc_style("--text-scale", inkvale.ui.text_scale(s.settings.text))
+    if s.settings.contrast { cmds.set_doc_attr("data-contrast", "high") } else { cmds.remove_doc_attr("data-contrast") }
 }
 
 /// The language every text is shown in.
@@ -215,6 +231,8 @@ priv fn adopt(mut s: State, move world: inkvale.sim.World) {
     s.camera = inkvale.render.Camera { yaw: s.pose.yaw, ..opening_camera(s.pose.at) }
     s.said = .None
     s.panel = .None
+    // A traveller who has walked before needs no telling how.
+    s.walked = s.before.walked_mm > 0u32
     s.target = .None
     s.stale = true
 }
@@ -291,7 +309,7 @@ priv fn on_stored(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>) {
         }
         inkvale.persistence.LoadError.Unreadable => inkvale.persistence.Settings {},
     }
-    announce_lang(s, mut cmds)
+    apply_settings(s, mut cmds)
 }
 
 /// Does what the action button offers and tells the player what came of it. When the
@@ -387,9 +405,21 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
         }
         .Language => {
             s.settings.lang = .Some(inkvale.ui.other_lang(s.lang()))
-            announce_lang(s, mut cmds)
-            save_settings(s, mut cmds)
+            change_settings(s, mut cmds)
         }
+        .TextSize => {
+            s.settings.text = inkvale.ui.next_text_size(s.settings.text)
+            change_settings(s, mut cmds)
+        }
+        .Motion => {
+            s.settings.calm = .Some(!s.calm())
+            change_settings(s, mut cmds)
+        }
+        .Contrast => {
+            s.settings.contrast = !s.settings.contrast
+            change_settings(s, mut cmds)
+        }
+        .SkipIntro => carry_out(mut s, .SkipIntroduction),
         .Export => cmds.download_text(EXPORT_NAME, inkvale.persistence.encode_world(s.world), "application/json"),
         .ImportChosen => cmds.read_files(IMPORT_KEY, .Select("#${inkvale.ui.IMPORT_INPUT}")),
         .UndoImport => undo_import(mut s, mut cmds),
@@ -408,6 +438,12 @@ priv fn toggled(open: Option<inkvale.ui.Panel>, panel: inkvale.ui.Panel) -> Opti
 
 priv fn save_settings(s: State, mut cmds: web.Cmds<Msg>) {
     if s.may_save { cmds.storage_set(inkvale.persistence.SETTINGS_KEY, s.settings.encode()) }
+}
+
+/// A setting changed: show the page accordingly and store the choice.
+priv fn change_settings(s: State, mut cmds: web.Cmds<Msg>) {
+    apply_settings(s, mut cmds)
+    save_settings(s, mut cmds)
 }
 
 /// The drawing work asked of the device for a graphics setting.
@@ -460,7 +496,7 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
         s.cast[i] = next_pose(s.cast[i], s.world, step, s.pace.blend(), dt_s)
     }
     key_turn(mut s.camera, s.keys.turn(), dt_s)
-    follow(mut s.camera, s.pose, dt_s)
+    follow(mut s.camera, s.pose, if s.calm() { .Held } else { .Free }, dt_s)
     let pointer = pointer(s)
     if pointer != s.pointer {
         s.pointer = pointer
@@ -480,6 +516,7 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
             camera: s.camera,
             pose: s.pose,
             drawing: drawing(s.world, s.pace.blend()),
+            calm: s.calm(),
             stick,
             mark: mark(s),
             beacon: match s.world.goal() {
@@ -615,6 +652,10 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         lang: s.lang(),
         fps: s.meter.fps,
         high: s.settings.graphics == .High,
+        text: s.settings.text,
+        calm: s.calm(),
+        contrast: s.settings.contrast,
+        can_skip_intro: s.world.in_introduction(),
         hint: !s.walked,
         context_lost: s.context_lost,
         action: match s.target {
