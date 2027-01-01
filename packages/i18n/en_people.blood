@@ -79,5 +79,20 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
             },
             .Enough | .Quest { .. } => "One a day. I've a forge to run, not a market stall.",
         },
+        .Pell => match line {
+            .Hello => "Shh, slowly. The bees don't know you yet. I'm Pell. I look after these trees, or they look after me. We've never settled it.",
+            .Chat(turn) => match turn {
+                0u32 => "Twelve trees. I count them every morning. So far, always twelve.",
+                1u32 => "Bees can't see a pencil line, you know. They've been flying by memory all this time.",
+                _ => "Tomas swears the pears taste of the brook. He's right, but don't tell him.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Oh! Oh, that's the good kind. I'm going to eat this very slowly and tell the bees all about it.",
+                .Likes => "That's kind. The trees will hear of this.",
+                .Neutral => "Thank you. I'll find it a place in the basket.",
+                .Dislikes => "Hm. The bees and I will have to think about that one.",
+            },
+            .Enough | .Quest { .. } => "One gift a day is plenty. Any more and the bees get jealous.",
+        },
     }
 }

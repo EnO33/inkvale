@@ -32,7 +32,7 @@ pub fn Node.ripe(n: Node, tick: u64) -> bool {
 
 /// Scatters the zone's plants, the same number of each kind, clear of every solid and of
 /// each other, closer together near the centre. A crowded zone gets fewer plants than
-/// it asked for.
+/// it asked for. The trees of its grove, if it has one, come after them.
 priv fn scatter(zone: inkvale.content.Zone, solids: Vec<Solid>) -> Vec<Node> {
     let garden = zone.plot_spots()
     let rng = std.rand.seeded(zone.seed + PLANT_SEED_OFFSET)
@@ -50,6 +50,8 @@ priv fn scatter(zone: inkvale.content.Zone, solids: Vec<Solid>) -> Vec<Node> {
         if hemmed_in(nodes, solids, x, z, zone.plant_gap_mm) || in_garden(garden, x, z) || in_pond(zone, x, z) { continue }
         nodes.push(Node { x, z, plant: kinds[nodes.len() % kinds.len()], ripe_at: 0 })
     }
+    // The fruit of a grove hangs on its trees, which stand in rows.
+    for tree in zone.fruiters() { nodes.push(Node { x: tree.at.x, z: tree.at.z, plant: tree.plant, ripe_at: 0 }) }
     nodes
 }
 

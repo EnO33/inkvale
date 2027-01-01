@@ -198,6 +198,28 @@ priv fn add_forge(mut m: Mesh, place: math.Mat4) {
     m.lathe([Ring { y: 0.0, radius: 0.06 }, Ring { y: 0.22, radius: 0.0 }], 6u32, moved(place, 0.47, 0.64, 0.55).mul(math.Mat4.from_rotation_z(-1.5708)), iron)
 }
 
+/// Three straw skeps on a low plank stand, each with its dark doorway.
+priv fn add_hives(mut m: Mesh, place: math.Mat4) {
+    let wood = Paint { color: DARK_WOOD, ink: INK_WOOD }
+    let straw = Paint { color: rgb(0.88, 0.74, 0.42), ink: INK_CLOTH }
+    let door = Paint { color: rgb(0.28, 0.22, 0.20), ink: INK_CLOTH }
+    m.slab(rgb(1.0, 0.03, 0.26), moved(place, 0.0, 0.42, 0.0), wood)
+    for x in [-0.85f32, 0.85f32] {
+        m.slab(rgb(0.04, 0.2, 0.22), moved(place, x, 0.2, 0.0), wood)
+    }
+    for hive in 0..3u32 {
+        let x = hive.to_f32() * 0.66 - 0.66
+        m.lathe(
+            [
+                Ring { y: 0.45, radius: 0.25 }, Ring { y: 0.62, radius: 0.27 }, Ring { y: 0.78, radius: 0.23 },
+                Ring { y: 0.9, radius: 0.14 }, Ring { y: 0.95, radius: 0.0 },
+            ],
+            9u32, moved(place, x, 0.0, 0.0), straw,
+        )
+        m.slab(rgb(0.05, 0.03, 0.012), moved(place, x, 0.5, 0.26), door)
+    }
+}
+
 /// How high the mill's axle is above its foot, and how far out its wheel hangs.
 priv const MILL_AXLE_M: f32 = 1.25
 priv const MILL_WHEEL_OUT_M: f32 = 2.25
@@ -243,6 +265,8 @@ priv fn fixture_turn(fixed: inkvale.content.Fixed) -> f32 {
         .Mill => outward(fixed.at) + 1.5708,
         // The forge opens onto the middle of the place.
         .Forge => outward(fixed.at) + 3.1416,
+        // The hives' doorways look at the middle of the place.
+        .Hives => outward(fixed.at) + 3.1416,
     }
 }
 
@@ -253,6 +277,7 @@ priv fn add_fixture(mut m: Mesh, world: inkvale.sim.World, fixed: inkvale.conten
         .Racks => add_racks(mut m, place),
         .Mill => add_mill(mut m, place),
         .Forge => add_forge(mut m, place),
+        .Hives => add_hives(mut m, place),
     }
 }
 

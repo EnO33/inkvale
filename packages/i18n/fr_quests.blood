@@ -35,6 +35,12 @@ priv fn french_title(quest: inkvale.content.Quest) -> str {
         .RoofAgain => "Un toit, de nouveau",
         .SomewhereToSit => "De quoi s'asseoir",
         .HomeNotHouse => "Un foyer, pas une maison",
+        .OrchardWelcome => "Sous les vieux arbres",
+        .Windfalls => "Deux mains ne suffisent pas",
+        .CratesForPell => "Des cagettes pour la récolte",
+        .SweetTooth => "Le bec sucré",
+        .OrchardInk => "Chaque branche à sa place",
+        .OrchardPaint => "Les couleurs du verger",
     }
 }
 
@@ -218,6 +224,35 @@ priv fn french_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.Be
             .Ask => "Ilse fabrique des choses qui tiennent debout. Moi, j'aime celles qui donnent envie de rester. Un tapis, c'est quatre roseaux et un godet de bleu\u{00a0}; un pot de fleurs, deux mottes d'argile et une clochette dorée. Mettez 4 meubles dans votre cour, ceux que vous voudrez.",
             .Remind => "Quatre meubles dans votre cour. Ce qui vous plaît\u{00a0}: vous êtes chez vous.",
             .Thanks => "Voilà. Ça, c'est un foyer. Tenez\u{00a0}: comment faire une lanterne, pour les soirées. Je viendrai m'asseoir dessous.",
+        },
+        .OrchardWelcome => match beat {
+            .Ask | .Remind => "Par ici, sous les pommiers. Marchez doucement\u{00a0}: les abeilles travaillent.",
+            .Thanks => "Alors c'est vous qui remettez la vallée d'aplomb. Les arbres l'ont senti avant moi\u{00a0}: le jour où le ruisseau a retrouvé son encre, toutes les branches ont frémi.",
+        },
+        .Windfalls => match beat {
+            .Ask => "Les fruits sont mûrs et je n'ai que deux mains. Voudriez-vous cueillir 4 pommes et 2 poires\u{00a0}? Les pommes poussent sur les arbres ronds, les poires sur les grands. Il suffit de tendre le bras.",
+            .Remind => "Quatre pommes et deux poires. Les arbres ronds pour les pommes, les grands pour les poires.",
+            .Thanks => "Regardez-moi ça. Pas une meurtrissure. Vous cueillez comme quelqu'un qui dit merci à l'arbre.",
+        },
+        .CratesForPell => match beat {
+            .Ask => "Des fruits en tas, ça se gâte. Des fruits en cagette, ça se garde. Une cagette, c'est deux planches et un bout de ficelle\u{00a0}: voilà, vous savez faire. Vous m'en feriez 2\u{00a0}?",
+            .Remind => "Deux cagettes. Deux planches et un bout de ficelle chacune, à un établi.",
+            .Thanks => "Bien d'équerre, bien solides. Gardez le tour de main\u{00a0}: une cagette fait aussi très bien dans une cour. Tenez, quelques pommes pour la peine.",
+        },
+        .SweetTooth => match beat {
+            .Ask => "Je vais vous confier un secret. Deux pommes et une mûre, au fourneau, jusqu'à ce que la peau se ride. Voilà, vous savez faire. Vous m'en cuiriez une\u{00a0}? Je n'ai pas de fourneau ici, et les abeilles refusent de me prêter le leur.",
+            .Remind => "Une pomme au four\u{00a0}: deux pommes et une mûre, au fourneau du Creux.",
+            .Thanks => "Encore chaude\u{00a0}! Oh, c'est exactement ça. Les poires aussi aiment la casserole, avec un peu de menthe. Je vous montre.",
+        },
+        .OrchardInk => match beat {
+            .Ask => "Ces arbres sont vieux, et un trait de crayon, c'est bien mince pour tenir debout un vieil arbre. Voudriez-vous encrer le verger\u{00a0}? Le chevalet est juste là.",
+            .Remind => "Le chevalet, quand vous aurez l'encre. Les arbres sont patients. Moi aussi, la plupart du temps.",
+            .Thanks => "Voilà. Chaque branche à sa place. Écoutez\u{00a0}: même les abeilles ont l'air plus sûres d'elles.",
+        },
+        .OrchardPaint => match beat {
+            .Ask => "Encore une chose, et c'est la plus belle. Du rouge pour les pommes, du vert pour les feuilles, du jaune pour les poires et pour les abeilles. Voudriez-vous rendre ses couleurs au verger\u{00a0}?",
+            .Remind => "Deux rouges, un vert et un jaune, au chevalet.",
+            .Thanks => "Oh. Oh, regardez. J'avais oublié que les pommes étaient si rouges. Je vais rester là un moment, si ça ne vous ennuie pas.",
         },
     }
 }

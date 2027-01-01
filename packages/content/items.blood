@@ -50,16 +50,22 @@ pub enum Item {
     Perch
     Tench
     Pike
+    Apple
+    Pear
+    BakedApple
+    PearCompote
+    Crate
 }
 
 /// Every item, in the order inventories and saves count them.
-pub const ITEMS: [Item; 47] = [
+pub const ITEMS: [Item; 52] = [
     .Twig, .Pebble, .Reed, .Berry, .Mint, .Sunbell, .RadishSeed, .PeaSeed, .Radish, .Peas,
     .Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .Woad, .BluePigment,
     .Minnow, .Trout, .Carp, .Stone, .Clay, .Copper, .Quartz, .Plank, .OchrePigment,
     .MintTea, .BerryJam, .RadishSalad, .PeaSoup, .GrilledTrout, .CarpStew,
     .Stool, .Table, .Shelf, .FlowerPot, .Rug, .Lantern,
     .WildGarlic, .Chamomile, .Chestnut, .Rosehip, .Dace, .Perch, .Tench, .Pike,
+    .Apple, .Pear, .BakedApple, .PearCompote, .Crate,
 ]
 
 /// Where an item comes from, which is how an inventory groups it.
@@ -133,27 +139,32 @@ pub fn Item.index(item: Item) -> u64 {
         .Perch => 44,
         .Tench => 45,
         .Pike => 46,
+        .Apple => 47,
+        .Pear => 48,
+        .BakedApple => 49,
+        .PearCompote => 50,
+        .Crate => 51,
     }
 }
 
 pub fn Item.kind(item: Item) -> ItemKind {
     match item {
-        .Twig | .Pebble | .Reed | .Berry | .Mint | .Sunbell | .Woad | .WildGarlic | .Chamomile | .Chestnut | .Rosehip => .Foraged,
+        .Twig | .Pebble | .Reed | .Berry | .Mint | .Sunbell | .Woad | .WildGarlic | .Chamomile | .Chestnut | .Rosehip | .Apple | .Pear => .Foraged,
         .RadishSeed | .PeaSeed => .Seed,
         .Radish | .Peas => .Crop,
         .Twine | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .Posy | .Plank | .OchrePigment => .Made,
         .Minnow | .Trout | .Carp | .Dace | .Perch | .Tench | .Pike => .Fish,
         .Stone | .Clay | .Copper | .Quartz => .Mined,
-        .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew => .Dish,
-        .Stool | .Table | .Shelf | .FlowerPot | .Rug | .Lantern => .Furniture,
+        .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew | .BakedApple | .PearCompote => .Dish,
+        .Stool | .Table | .Shelf | .FlowerPot | .Rug | .Lantern | .Crate => .Furniture,
     }
 }
 
 pub fn Item.rarity(item: Item) -> Rarity {
     match item {
-        .Twig | .Pebble | .Reed | .Berry | .RadishSeed | .Radish | .Twine | .Minnow | .Stone | .Clay | .Plank => .Common,
-        .Mint | .Sunbell | .PeaSeed | .Peas | .Ink | .Woad | .Trout | .Copper | .MintTea | .BerryJam | .RadishSalad | .Stool | .Table | .Shelf | .FlowerPot | .WildGarlic | .Chamomile | .Chestnut | .Rosehip => .Uncommon,
-        .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Carp | .Quartz | .PeaSoup | .GrilledTrout | .CarpStew | .Rug | .Lantern | .Dace | .Perch | .Tench | .Pike => .Rare,
+        .Twig | .Pebble | .Reed | .Berry | .RadishSeed | .Radish | .Twine | .Minnow | .Stone | .Clay | .Plank | .Apple => .Common,
+        .Mint | .Sunbell | .PeaSeed | .Peas | .Ink | .Woad | .Trout | .Copper | .MintTea | .BerryJam | .RadishSalad | .Stool | .Table | .Shelf | .FlowerPot | .WildGarlic | .Chamomile | .Chestnut | .Rosehip | .Pear | .BakedApple | .Crate => .Uncommon,
+        .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Carp | .Quartz | .PeaSoup | .GrilledTrout | .CarpStew | .Rug | .Lantern | .Dace | .Perch | .Tench | .Pike | .PearCompote => .Rare,
     }
 }
 
@@ -207,6 +218,11 @@ pub fn Item.key(item: Item) -> str {
         .Perch => "perch",
         .Tench => "tench",
         .Pike => "pike",
+        .Apple => "apple",
+        .Pear => "pear",
+        .BakedApple => "baked-apple",
+        .PearCompote => "pear-compote",
+        .Crate => "crate",
     }
 }
 

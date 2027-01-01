@@ -1,0 +1,88 @@
+namespace inkvale.sim
+
+/// A world whose places are all inked, with the traveller in the Old Orchard.
+priv fn in_the_orchard() -> World {
+    let world = World.new()
+    for place in inkvale.content.PLACES { world.set_page(place, Away { stage: .Ink }) }
+    world.settle_in(.OldOrchard, Player {})
+    world
+}
+
+/// The first tree of the grove that bears `plant`, as a place in `World.nodes`.
+priv fn first_tree(w: World, plant: inkvale.content.Plant) -> u64 {
+    for i in 0..w.nodes.len() {
+        if w.nodes[i].plant == plant { return i }
+    }
+    0
+}
+
+test "the orchard's grove stands in rows after its wild plants, every tree a trunk to walk round" {
+    let world = in_the_orchard()
+    let trees = world.zone.fruiters()
+    assert trees.len() == 12 && world.nodes.len() > trees.len()
+    let wild = world.nodes.len() - trees.len()
+    for i in 0..trees.len() {
+        let node = world.nodes[wild + i]
+        assert node.plant == trees[i].plant && node.x == trees[i].at.x && node.z == trees[i].at.z
+        assert world.solids.contains(Solid { x: node.x, z: node.z, radius: inkvale.content.GROVE_TRUNK_MM })
+    }
+    // No wild plant grows under a fruit tree, and no place without a grove has fruit.
+    for i in 0..wild {
+        assert !world.nodes[i].plant.on_tree()
+        for tree in trees {
+            assert distance((world.nodes[i].x - tree.at.x).to_i64(), (world.nodes[i].z - tree.at.z).to_i64()) > 1000i64
+        }
+    }
+    let meadow = World.new()
+    for i in 0..meadow.nodes.len() { assert !meadow.nodes[i].plant.on_tree() }
+}
+
+test "fruit is picked from beside the trunk, and hangs again a day later" {
+    let world = in_the_orchard()
+    for (plant, fruit) in [(inkvale.content.Plant.AppleTree, inkvale.content.Item.Apple), (inkvale.content.Plant.PearTree, inkvale.content.Item.Pear)] {
+        let tree = first_tree(world, plant)
+        world.put_player(Player { x: world.nodes[tree].x + 800i32, z: world.nodes[tree].z })
+        // The traveller stands clear of the trunk and still reaches the fruit.
+        assert distance((world.player.x - world.nodes[tree].x).to_i64(), (world.player.z - world.nodes[tree].z).to_i64()) >= (inkvale.content.GROVE_TRUNK_MM + PLAYER_RADIUS_MM).to_i64()
+        assert world.target() == .Some(.Node(tree))
+        assert world.offer(.Node(tree)) == .Some(.Gather(plant))
+        assert world.apply(.Forage(tree)).contains(.Gained { item: fruit, count: 1u32 })
+        assert world.target() != .Some(.Node(tree))
+        world.tick += inkvale.content.REGROW_HOURS.to_u64() * TICKS_PER_HOUR
+        assert world.target() == .Some(.Node(tree))
+    }
+    assert world.bag.count(.Apple) == 1u32 && world.bag.count(.Pear) == 1u32
+}
+
+test "the way to the orchard leaves from Mill Brook once the brook is inked" {
+    let world = World.new()
+    world.set_page(.Meadow, Away { stage: .Paint })
+    world.set_page(.Hollow, Away { stage: .Ink })
+    world.settle_in(.MillBrook, Player {})
+    let .Some(exit) = inkvale.content.Place.MillBrook.exit_to(.OldOrchard) else { assert false; return }
+    assert !world.way_open(exit)
+    world.stage = .Ink
+    assert world.way_open(exit)
+    assert inkvale.content.Place.Meadow.towards(.OldOrchard) == .Hollow
+    assert inkvale.content.Place.OldOrchard.towards(.QuarryRidge) == .MillBrook
+}
+
+test "Pell asks for fruit, and the goal leads to the trees that bear it" {
+    let world = in_the_orchard()
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    world.quests[inkvale.content.Quest.Windfalls.index()] = .Begun
+    world.quests[inkvale.content.Quest.CratesForPell.index()] = .Waiting
+    world.quests[inkvale.content.Quest.SweetTooth.index()] = .Waiting
+    let .Some(goal) = world.goal() else { assert false; return }
+    assert goal.quest == .Windfalls && goal.doing == .Gather(.AppleTree) && goal.place == .OldOrchard
+    let found = false
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].plant == .AppleTree && world.nodes[i].x == goal.at.x && world.nodes[i].z == goal.at.z { found = true }
+    }
+    assert found
+    // From another place the goal is still in the orchard, by way of a signpost.
+    world.settle_in(.Hollow, Player {})
+    let .Some(far) = world.goal() else { assert false; return }
+    let .Some(exit) = inkvale.content.Place.Hollow.exit_to(.MillBrook) else { assert false; return }
+    assert far.place == .OldOrchard && far.at == exit.at
+}

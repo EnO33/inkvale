@@ -20,11 +20,20 @@ pub enum Plant {
     Chestnuts
     /// Winter, on Quarry Ridge.
     Rosehips
+    /// A tree of an orchard's grove.
+    AppleTree
+    PearTree
 }
 
-pub const PLANTS: [Plant; 11] = [
+pub const PLANTS: [Plant; 13] = [
     .TwigPile, .Stones, .Reeds, .Bramble, .MintPatch, .Sunbells, .Woad, .WildGarlic, .Chamomile, .Chestnuts, .Rosehips,
+    .AppleTree, .PearTree,
 ]
+
+/// Whether the plant is a tree of a grove, planted in rows, not a wild plant.
+pub fn Plant.on_tree(plant: Plant) -> bool {
+    plant == .AppleTree || plant == .PearTree
+}
 
 /// What picking the plant gives.
 pub fn Plant.gives(plant: Plant) -> Item {
@@ -40,6 +49,8 @@ pub fn Plant.gives(plant: Plant) -> Item {
         .Chamomile => .Chamomile,
         .Chestnuts => .Chestnut,
         .Rosehips => .Rosehip,
+        .AppleTree => .Apple,
+        .PearTree => .Pear,
     }
 }
 

@@ -277,7 +277,9 @@ test "every wild plant grows somewhere, and a workbench stands somewhere" {
     for plant in PLANTS {
         for near in PLACES {
             let .Some(place) = plant.grows_in(near) else { assert false; continue }
-            assert place.zone().plant_kinds.contains(plant)
+            assert place.zone().grows(plant)
+            // What hangs on the trees of a grove is not also scattered wild.
+            assert place.zone().plant_kinds.contains(plant) != plant.on_tree()
         }
     }
     for near in PLACES { assert station_place(.Bench, near).zone().bench.is_some() }
@@ -405,7 +407,7 @@ test "every dish is cooked at a stove, everything else at a workbench, and both 
         assert (recipe.station() == .Stove) == dish
         if dish { dishes += 1u32 }
     }
-    assert dishes == 6u32
+    assert dishes == 8u32
     for near in PLACES {
         assert station_place(.Bench, near).zone().bench.is_some()
         assert station_place(.Stove, near).zone().stove.is_some()
@@ -460,7 +462,7 @@ test "every piece of furniture can be made at a workbench, and a quest or a frie
         }
         assert taught
     }
-    assert pieces == 6u32
+    assert pieces == 7u32
 }
 
 test "the first day is clear, and a year of days has every weather in fair measure" {
@@ -538,4 +540,25 @@ test "a pond has one shoal for the fish of the season, near the bank" {
         }
     }
     assert seasonal == 1u32
+}
+
+test "a grove is rows of fruit trees, apples and pears by turns, all in the clearing" {
+    let orchard = Place.OldOrchard.zone()
+    let trees = orchard.fruiters()
+    assert trees.len() == (GROVE_ROWS * GROVE_COLUMNS).to_u64()
+    let apples = 0u32
+    for i in 0..trees.len() {
+        assert trees[i].plant.on_tree()
+        if trees[i].plant == .AppleTree { apples += 1u32 }
+        let from_centre_sq = trees[i].at.x.to_i64() * trees[i].at.x.to_i64() + trees[i].at.z.to_i64() * trees[i].at.z.to_i64()
+        assert from_centre_sq < orchard.clearing_mm.to_i64() * orchard.clearing_mm.to_i64()
+        for j in 0..i {
+            let apart = (trees[i].at.x - trees[j].at.x).abs() + (trees[i].at.z - trees[j].at.z).abs()
+            assert apart >= GROVE_PITCH_MM
+        }
+    }
+    assert apples == 8u32
+    assert Place.Meadow.zone().fruiters().is_empty()
+    assert Item.Apple.grows_on() == .Some(.AppleTree) && Plant.PearTree.grows_in(.Meadow) == .Some(.OldOrchard)
+    assert orchard.problems().is_empty()
 }

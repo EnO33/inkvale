@@ -80,5 +80,20 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
             },
             .Enough | .Quest { .. } => "Un par jour. Je tiens une forge, pas un étal de marché.",
         },
+        .Pell => match line {
+            .Hello => "Chut, doucement. Les abeilles ne vous connaissent pas encore. Moi, c'est Pell. Je veille sur ces arbres, ou bien ce sont eux qui veillent sur moi. On n'a jamais tranché.",
+            .Chat(turn) => match turn {
+                0u32 => "Douze arbres. Je les compte tous les matins. Jusqu'ici, toujours douze.",
+                1u32 => "Les abeilles ne voient pas les traits de crayon, vous savez. Depuis tout ce temps, elles volent de mémoire.",
+                _ => "Tomas jure que les poires ont le goût du ruisseau. Il a raison, mais n'allez pas le lui dire.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Oh\u{00a0}! Oh, ça, c'est du bon. Je vais le manger tout doucement et tout raconter aux abeilles.",
+                .Likes => "C'est gentil. Les arbres en entendront parler.",
+                .Neutral => "Merci. Je lui trouverai une place dans la hotte.",
+                .Dislikes => "Hum. Il va falloir qu'on y réfléchisse, les abeilles et moi.",
+            },
+            .Enough | .Quest { .. } => "Un cadeau par jour, c'est bien assez. Après, les abeilles sont jalouses.",
+        },
     }
 }

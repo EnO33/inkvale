@@ -35,6 +35,12 @@ priv fn english_title(quest: inkvale.content.Quest) -> str {
         .RoofAgain => "A roof again",
         .SomewhereToSit => "Somewhere to sit",
         .HomeNotHouse => "A home, not a house",
+        .OrchardWelcome => "Under the old trees",
+        .Windfalls => "Two hands short",
+        .CratesForPell => "Crates for the harvest",
+        .SweetTooth => "A sweet tooth",
+        .OrchardInk => "Every branch in its place",
+        .OrchardPaint => "The colours of the orchard",
     }
 }
 
@@ -218,6 +224,35 @@ priv fn english_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.B
             .Ask => "Ilse builds things that stand up. I like things that make you want to stay. A rug wants four reeds and a pan of blue; a flower pot, two lumps of clay and a sunbell. Put 4 pieces in that yard of yours, any four.",
             .Remind => "Four pieces of furniture in your yard. Anything you like: it's your home.",
             .Thanks => "There. That is somebody's home. Take this: how to make a lantern, for the evenings. I'll come and sit under it.",
+        },
+        .OrchardWelcome => match beat {
+            .Ask | .Remind => "Over here, under the apple trees. Walk slowly: the bees are working.",
+            .Thanks => "So it's you, putting the valley back. The trees felt it before I did: the day the brook got its ink, every branch here shivered.",
+        },
+        .Windfalls => match beat {
+            .Ask => "The fruit is ripe and I've only two hands. Would you pick 4 apples and 2 pears? Apples grow on the round trees, pears on the tall ones. Just reach up.",
+            .Remind => "Four apples and two pears. Round trees for apples, tall ones for pears.",
+            .Thanks => "Look at those. Not a bruise. You pick like someone who says thank you to the tree.",
+        },
+        .CratesForPell => match beat {
+            .Ask => "Fruit in a heap goes soft. Fruit in a crate keeps. A crate is two planks and a length of twine: there, now you know how. Could you make me 2?",
+            .Remind => "Two crates. Two planks and a length of twine each, at a workbench.",
+            .Thanks => "Square and sound. Keep the knack: a crate looks well in a yard, too. Here, some apples for your trouble.",
+        },
+        .SweetTooth => match beat {
+            .Ask => "I'll tell you a secret. Two apples and a berry, in the stove, until the skin wrinkles. There, now you know how. Would you bake me one? I've no stove out here, and the bees won't lend me theirs.",
+            .Remind => "A baked apple: two apples and a berry, at the stove in Hollow.",
+            .Thanks => "Still warm! Oh, that's it exactly. Pears do well in a pot too, with a little mint. Let me show you.",
+        },
+        .OrchardInk => match beat {
+            .Ask => "These trees are old, and a pencil line is a thin thing to hold an old tree up. Would you ink the orchard? The easel is just over there.",
+            .Remind => "The easel, when you have the ink. The trees are patient. So am I, mostly.",
+            .Thanks => "There. Every branch where it belongs. Listen: even the bees sound surer of themselves.",
+        },
+        .OrchardPaint => match beat {
+            .Ask => "One more thing, and it's the best one. Red for the apples, green for the leaves, yellow for the pears and the bees. Would you give the orchard its colours?",
+            .Remind => "Two reds, a green and a yellow, at the easel.",
+            .Thanks => "Oh. Oh, look at it. I'd forgotten apples were that red. I'm going to stand here a while, if you don't mind.",
         },
     }
 }

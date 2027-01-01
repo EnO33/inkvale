@@ -499,7 +499,7 @@ priv fn at_home() -> inkvale.sim.World {
 
 test "every piece of furniture has a mesh, and nothing else does" {
     let kinds = furniture_kinds()
-    assert kinds.len() == 6
+    assert kinds.len() == 7
     for item in inkvale.content.ITEMS {
         assert (furniture_mesh(item).vertices > 0u32) == kinds.contains(item)
     }

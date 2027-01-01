@@ -62,8 +62,8 @@ test "a game survives being saved and loaded" {
 test "a new game is written as this text, which every later version must still read" {
     let text = encode_world(meadow())
     assert text.starts_with("{\"version\":9,\"tick\":0,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{\"meadow\":{\"seed\":20270101,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[0,0,")
-    assert text.contains(",0],\"shoals\":[],\"rocks\":[]},\"hollow\":{\"seed\":20270202,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]},\"mill-brook\":{\"seed\":20270303,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]},\"quarry-ridge\":{\"seed\":20270404,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]}},\"can\":\"none\",\"rod\":\"none\",\"pick\":\"none\",\"house\":false,\"yard\":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],\"plots\":[null,null,null,null,null,null],\"recipes\":[],")
-    assert text.ends_with("\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"sidonie\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"tomas\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"ilse\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"quests\":{}}")
+    assert text.contains(",0],\"shoals\":[],\"rocks\":[]},\"hollow\":{\"seed\":20270202,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]},\"mill-brook\":{\"seed\":20270303,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]},\"quarry-ridge\":{\"seed\":20270404,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]},\"old-orchard\":{\"seed\":20270505,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]}},\"can\":\"none\",\"rod\":\"none\",\"pick\":\"none\",\"house\":false,\"yard\":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],\"plots\":[null,null,null,null,null,null],\"recipes\":[],")
+    assert text.ends_with("\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"sidonie\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"tomas\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"ilse\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"pell\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"quests\":{}}")
 }
 
 test "a save of the first version is read as it was written" {
@@ -332,4 +332,17 @@ test "a furnished yard survives being saved and loaded, and what could be undone
     let after = restore(encode_world(w))?
     assert after.yard == w.yard && after.yard[7] == .Some(.Lantern) && after.bag.count(.Lantern) == 1u32
     assert after.house_repaired && after.yard_undo == .None
+}
+
+test "a save from before the orchard and its keeper loads with both as a new game has them" {
+    let text = "{\"version\":9,\"tick\":900,\"place\":\"mill-brook\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":7},\"bag\":{},\"places\":{\"mill-brook\":{\"seed\":20270303,\"stage\":\"ink\",\"restored_at\":10,\"plants\":[],\"shoals\":[],\"rocks\":[]}},\"can\":\"none\",\"rod\":\"none\",\"pick\":\"none\",\"house\":false,\"yard\":[],\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{\"tomas\":{\"friendship\":12,\"met\":true,\"talked\":1,\"gifted\":0,\"chats\":1}},\"quests\":{\"brook-ink\":\"done\"}}"
+    let w = restore(text)?
+    assert w.place == .MillBrook && w.stage == .Ink
+    assert w.stage_of(.OldOrchard) == .Pencil && w.page(.OldOrchard).ripe_at.is_empty()
+    let pell = w.villagers[inkvale.content.Who.Pell.index()]
+    assert !pell.met && pell.friendship == 0u32
+    assert w.progress(.OrchardWelcome) == .Waiting
+    // The way there is open, since Mill Brook is inked.
+    let .Some(exit) = inkvale.content.Place.MillBrook.exit_to(.OldOrchard) else { assert false; return }
+    assert w.way_open(exit)
 }
