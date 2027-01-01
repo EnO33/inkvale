@@ -161,6 +161,12 @@ pub enum Text {
     /// The time of day, as the HUD's clock shows it, and the day of the game.
     Clock { hour: u32, minute: u32 }
     Day { day: u32 }
+    /// The end of the story: its title, what it says, the day it came on, and the
+    /// button that goes on with the game.
+    EndingTitle
+    EndingBody
+    EndingDay { day: u32 }
+    KeepPlaying
     /// A season's name, and the notice when it begins.
     Season { season: inkvale.content.Season }
     SeasonBegins { season: inkvale.content.Season }

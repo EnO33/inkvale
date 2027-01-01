@@ -433,3 +433,14 @@ test "woad is sought in Hollow, and its blue is made at the nearest workbench" {
     let .Some(make) = world.goal() else { assert false; return }
     assert make.doing == .Make(.BluePigment) && make.place == .Hollow && make.at == bench_spot(world)
 }
+
+test "the story ends with the last quest, which asks for every place painted" {
+    let world = World.new()
+    assert !world.ended() && !world.bell_hung()
+    let asks = inkvale.content.LAST_QUEST.asks()
+    assert asks.len() == inkvale.content.PLACES.len()
+    for place in inkvale.content.PLACES { assert asks.contains(.Drawn { place, stage: .Paint }) }
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    assert world.ended() && world.bell_hung() && world.works() == 6u32
+    assert world.goal() == .None
+}

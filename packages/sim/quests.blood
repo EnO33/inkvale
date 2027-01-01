@@ -230,8 +230,18 @@ pub fn World.inn_open(w: World) -> bool {
     w.progress(.OpenHouse) == .Done
 }
 
+/// Whether the valley's bell hangs in its frame again.
+pub fn World.bell_hung(w: World) -> bool {
+    w.progress(.HangTrue) == .Done
+}
+
+/// Whether the story has been played to its end: the bell has rung.
+pub fn World.ended(w: World) -> bool {
+    w.progress(inkvale.content.LAST_QUEST) == .Done
+}
+
 /// What has been built or mended for good, as a set of bits: the traveller's house,
-/// the inn. The picture of a place is made again when it changes.
+/// the inn, the bell. The picture of a place is made again when it changes.
 pub fn World.works(w: World) -> u32 {
-    (if w.house_repaired { 1u32 } else { 0u32 }) | (if w.inn_open() { 2u32 } else { 0u32 })
+    (if w.house_repaired { 1u32 } else { 0u32 }) | (if w.inn_open() { 2u32 } else { 0u32 }) | (if w.bell_hung() { 4u32 } else { 0u32 })
 }

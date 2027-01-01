@@ -56,6 +56,8 @@ pub enum Panel {
     Journal
     /// The places of the valley.
     Map
+    /// The end of the story.
+    Ending
 }
 
 /// What the HUD shows.

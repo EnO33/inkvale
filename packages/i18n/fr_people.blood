@@ -110,5 +110,20 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
             },
             .Enough | .Quest { .. } => "Un par jour, mon petit. Je n'ai pas tant d'étagères.",
         },
+        .Wren => match line {
+            .Hello => "Vous marchez comme quelqu'un qu'on attend quelque part. Bien. Je m'appelle Wren. J'ai sonné les heures ici pendant soixante ans, jusqu'à ce qu'il ne reste plus d'heures à sonner.",
+            .Chat(turn) => match turn {
+                0u32 => "La cloche n'a jamais donné l'heure à personne. Elle disait aux gens qu'ils entendaient tous la même chose.",
+                1u32 => "Pell compte les arbres. Moi, je compte les soirs. À nous deux, rien ne se perd dans ce verger.",
+                _ => "Je me rappelle toutes les couleurs qu'avait cette vallée. Ne me demandez pas où j'ai posé ma canne.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Oh, il ne fallait pas. Mais puisque c'est fait, je ne vais pas faire semblant de ne pas être aux anges.",
+                .Likes => "Quelle attention. Voilà qui m'occupera l'après-midi.",
+                .Neutral => "Merci. À mon âge, tout est un souvenir.",
+                .Dislikes => "Hum. Je vais le ranger là où j'ai rangé ma canne.",
+            },
+            .Enough | .Quest { .. } => "Un par jour. J'ai appris à faire durer les bonnes choses.",
+        },
     }
 }

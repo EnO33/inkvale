@@ -140,6 +140,10 @@ priv fn english(text: Text) -> str {
         .InPlace(place) => "in ${english_place_in_sentence(place)}",
         .Clock { hour, minute } => "${hour}:${two_digits(minute)}",
         .Day(day) => "Day ${day}",
+        .EndingTitle => "The valley is signed",
+        .EndingBody => "The bell rings across five places, and every one of them answers in colour. What faded was never lost: it was waiting to be drawn again. The valley is whole, and it is yours to live in.",
+        .EndingDay(day) => "You finished the drawing on day ${day}.",
+        .KeepPlaying => "Keep playing",
         .Season(season) => match season {
             .Spring => "Spring",
             .Summer => "Summer",

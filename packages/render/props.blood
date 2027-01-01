@@ -252,6 +252,41 @@ priv fn add_inn(mut m: Mesh, place: math.Mat4, open: bool) {
     m.slab(rgb(0.09, 0.02, 0.09), moved(place, -0.62, 1.46, 1.78), copper)
 }
 
+/// A bell as a shape turned round its axis, its crown at `y` 0 and its mouth below.
+priv fn add_bell_shape(mut m: Mesh, place: math.Mat4) {
+    let bronze = Paint { color: rgb(0.76, 0.58, 0.32), ink: INK_IRON }
+    m.lathe(
+        [
+            Ring { y: -0.66, radius: 0.4 }, Ring { y: -0.6, radius: 0.37 }, Ring { y: -0.34, radius: 0.27 },
+            Ring { y: -0.08, radius: 0.21 }, Ring { y: 0.0, radius: 0.1 }, Ring { y: 0.02, radius: 0.0 },
+        ],
+        10u32, place, bronze,
+    )
+}
+
+/// The bell frame: two posts, a beam and a little roof. Hung, the bell swings under
+/// the beam with its rope; before that it sits tilted on the ground beside the frame.
+priv fn add_bell(mut m: Mesh, place: math.Mat4, hung: bool) {
+    let wood = Paint { color: DARK_WOOD, ink: INK_WOOD }
+    let roof = Paint { color: rgb(0.66, 0.42, 0.34), ink: INK_CLOTH }
+    for x in [-0.85f32, 0.85f32] {
+        m.slab(rgb(0.08, 1.35, 0.08), moved(place, x, 1.35, 0.0), wood)
+        m.slab(rgb(0.07, 0.07, 0.5), moved(place, x, 0.07, 0.0), wood)
+    }
+    m.slab(rgb(1.0, 0.07, 0.07), moved(place, 0.0, 2.63, 0.0), wood)
+    for side in [-1.0f32, 1.0f32] {
+        let slope = moved(place, 0.0, 2.98, side * 0.3).mul(math.Mat4.from_rotation_x(side * 0.7))
+        m.slab(rgb(1.15, 0.03, 0.42), slope, roof)
+    }
+    if hung {
+        add_bell_shape(mut m, moved(place, 0.0, 2.56, 0.0))
+        let rope = Paint { color: rgb(0.86, 0.78, 0.58), ink: INK_CLOTH, sway: 0.03 }
+        m.slab(rgb(0.015, 0.55, 0.015), moved(place, 0.0, 1.35, 0.0), rope)
+    } else {
+        add_bell_shape(mut m, moved(place, 1.55, 0.56, 0.3).mul(math.Mat4.from_rotation_z(0.42)))
+    }
+}
+
 /// Three straw skeps on a low plank stand, each with its dark doorway.
 priv fn add_hives(mut m: Mesh, place: math.Mat4) {
     let wood = Paint { color: DARK_WOOD, ink: INK_WOOD }
@@ -323,6 +358,7 @@ priv fn fixture_turn(fixed: inkvale.content.Fixed) -> f32 {
         .Hives => outward(fixed.at) + 3.1416,
         // The inn's door looks at the middle of the village.
         .Inn => outward(fixed.at) + 3.1416,
+        .Bell => outward(fixed.at) + 3.1416,
     }
 }
 
@@ -335,6 +371,7 @@ priv fn add_fixture(mut m: Mesh, world: inkvale.sim.World, fixed: inkvale.conten
         .Forge => add_forge(mut m, place),
         .Hives => add_hives(mut m, place),
         .Inn => add_inn(mut m, place, world.inn_open()),
+        .Bell => add_bell(mut m, place, world.bell_hung()),
     }
 }
 

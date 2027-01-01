@@ -117,6 +117,14 @@ priv fn draw_talk(hud: Hud, who: inkvale.content.Who, mut v: web.View<Press>) {
     v.button("gift", lang.say(.GiveGift), .OpenGift, class: "panel__button open-gift", disabled: !hud.takes_gift || hud.bag.is_empty())
 }
 
+/// The end of the story: what happened, the day it happened on, and a way on.
+priv fn draw_ending(hud: Hud, mut v: web.View<Press>) {
+    let lang = hud.lang
+    v.cls_text("p", "panel__speech", lang.say(.EndingBody))
+    v.cls_text("p", "panel__note", lang.say(.EndingDay(hud.clock.day)))
+    v.button("keep-playing", lang.say(.KeepPlaying), .Close, class: "panel__button keep-playing")
+}
+
 /// One button per kind of item held, to give one of it.
 priv fn draw_gifts(hud: Hud, mut v: web.View<Press>) {
     for i in 0..hud.bag.len() {
@@ -201,6 +209,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
         .Gift(_) => hud.lang.say(.GiftChoice),
         .Journal => hud.lang.say(.Journal),
         .Map => hud.lang.say(.Map),
+        .Ending => hud.lang.say(.EndingTitle),
     }
     v.el("section", key: "panel", class: "panel", label: title) { v =>
         v.cls("header", "panel__head") { v =>
@@ -217,6 +226,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
             .Gift(_) => draw_gifts(hud, mut v),
             .Journal => draw_journal(hud, mut v),
             .Map => draw_map(hud, mut v),
+            .Ending => draw_ending(hud, mut v),
         }
     }
 }

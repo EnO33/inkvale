@@ -46,6 +46,11 @@ priv fn english_title(quest: inkvale.content.Quest) -> str {
         .SomethingToDrink => "Something to drink",
         .LightInWindow => "A light in the window",
         .OpenHouse => "Open house",
+        .BellWelcome => "The count of the hours",
+        .NewRope => "A rope for the bell",
+        .BronzeTongue => "A tongue of bronze",
+        .HangTrue => "Hung true",
+        .LastStroke => "The last stroke",
     }
 }
 
@@ -58,6 +63,7 @@ priv fn english_ask(quest: inkvale.content.Quest) -> str {
     for ask in asks {
         if ask is .Bring { item, count } { brought.push(inkvale.content.Need { item, count }) }
     }
+    if asks.len() > 1 && asks[0] is .Drawn { .. } { return "Give every place in the valley its colours" }
     match asks[0] {
         .Bring { .. } => "Bring ${who} ${english_needs(brought)}",
         .Planted(plots) => "Sow ${plots} plots of the garden",
@@ -282,6 +288,30 @@ priv fn english_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.B
             .Ask => "One thing left, and it's the only one that matters: the first supper. A grilled trout for Tomas, a radish salad for Bram, a baked apple for Pell. Bring me those three and I'll open the door.",
             .Remind => "A grilled trout, a radish salad and a baked apple. Then we open.",
             .Thanks => "Then it's done. The Blotted Page is open, and it stays open. Come by every day: there's always a dish put aside for you. On the house. You built the house.",
+        },
+        .BellWelcome => match beat {
+            .Ask | .Remind => "Come and stand by the bell frame a moment. I don't bite, and the bell no longer can.",
+            .Thanks => "So you're the one the others keep talking about. Look there: that bell came down the day the colours went. I'd like to hear it once more, and I think you're the one to hang it.",
+        },
+        .NewRope => match beat {
+            .Ask => "A bell is rope first. The old one rotted where it lay. Bring me 4 lengths of twine and I'll plait a new one: my hands remember how, even if my knees don't.",
+            .Remind => "Four lengths of twine. Two reeds to a length, as Maren will have shown you.",
+            .Thanks => "Good and even. Give me an evening and it will be a rope.",
+        },
+        .BronzeTongue => match beat {
+            .Ask => "Now the tongue. It cracked when the bell fell. Ilse can cast a new one from 4 copper nuggets and a quartz crystal, but bring them to me: she and I are still arguing about the last one.",
+            .Remind => "Four copper nuggets and a quartz crystal, from the rocks on the Ridge.",
+            .Thanks => "Heavy. Good. A bell with a light tongue only ever apologises.",
+        },
+        .HangTrue => match beat {
+            .Ask => "Last, the frame. One beam has gone soft and the footing has shifted. Four planks and two stones, and we can hang it true.",
+            .Remind => "Four planks and two stones, for the frame.",
+            .Thanks => "Up it goes. Don't ring it yet. A bell rings for something, and this one has been waiting for one thing only.",
+        },
+        .LastStroke => match beat {
+            .Ask => "Here is what it waits for. When every place in the valley has its colours back, the Meadow, Hollow, the Brook, the Ridge and this orchard, come and tell me. Then we ring.",
+            .Remind => "Every place painted, all five. Then we ring. I can wait: I'm good at it.",
+            .Thanks => "Listen. There. That is the sound of a finished page. Sixty years I rang the hours, and I never rang one as well as that. Thank you. Now stay: a valley is for living in.",
         },
     }
 }

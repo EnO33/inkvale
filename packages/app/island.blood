@@ -39,6 +39,8 @@ pub struct State {
     pub pointer: Option<inkvale.ui.Pointer>
     /// How much of the page is still bare after the traveller arrived in a place.
     pub turn: f32
+    /// The story has just ended: the ending is shown when the conversation closes.
+    pub ending: bool
     pub time_s: f32
     pub meter: Meter
     /// The player has walked at least once, so the hint can go.
@@ -99,6 +101,7 @@ priv fn init(move _props: ()) -> State {
         offered: .None,
         pointer: .None,
         turn: 0.0,
+        ending: false,
         time_s: 0.0,
         meter: Meter {},
         walked: false,
@@ -271,6 +274,10 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
         // A day that brings other weather than the one before says so.
         if now.season != s.clock.season { s.notices.push(.SeasonBegins(now.season)) }
         if now.weather != s.clock.weather { s.notices.push(.WeatherToday(now.weather)) }
+        // The bell strikes the hours of the day, for whoever is in its orchard.
+        if now.hour != s.clock.hour && s.world.bell_hung() && s.world.daytime() && s.world.place == inkvale.content.Place.OldOrchard {
+            s.mixer.play(.Bell)
+        }
         s.clock = now
         s.stale = true
     }

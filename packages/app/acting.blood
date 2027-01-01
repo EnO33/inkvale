@@ -33,6 +33,14 @@ priv fn carry_out(mut s: State, command: inkvale.sim.Command) {
             s.panel = .Some(.Talk(who))
         }
         if event is .Travelled { .. } { arrive(mut s) }
+        // The story's last quest ends with the bell, and with a word once the
+        // conversation is closed.
+        if event is .QuestDone { quest } {
+            if quest == inkvale.content.LAST_QUEST {
+                s.ending = true
+                s.mixer.play(.Bell)
+            }
+        }
         if sound_of(event) is .Some(sound) { s.mixer.play(sound) }
         if notice_of(event) is .Some(text) { s.notices.push(text) }
     }
@@ -120,7 +128,10 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
         .Act => act(mut s),
         .OpenBag => s.panel = toggled(s.panel, .Bag),
         .OpenSettings => s.panel = toggled(s.panel, .Settings),
-        .Close => s.panel = .None,
+        .Close => {
+            s.panel = if s.ending { .Some(.Ending) } else { .None }
+            s.ending = false
+        }
         .Sort => s.order = inkvale.ui.next_order(s.order),
         .OpenJournal => s.panel = toggled(s.panel, .Journal),
         .OpenMap => s.panel = toggled(s.panel, .Map),

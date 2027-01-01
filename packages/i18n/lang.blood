@@ -50,6 +50,7 @@ priv fn name(who: inkvale.content.Who) -> str {
         .Ilse => "Ilse",
         .Pell => "Pell",
         .Corvina => "Corvina",
+        .Wren => "Wren",
     }
 }
 

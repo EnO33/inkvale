@@ -262,3 +262,29 @@ test "the last change to the yard is undone from the bag" {
     on_press(mut s, .UndoYard, mut cmds)
     assert s.world.yard[0] == .None && s.world.bag.count(.Stool) == 1u32 && !hud(s).can_undo_yard
 }
+
+test "the last quest's thanks is followed by the ending, once, and the bell is heard" {
+    let s = init(())
+    for quest in inkvale.content.QUESTS { s.world.quests[quest.index()] = .Done }
+    for place in inkvale.content.PLACES { s.world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    s.world.quests[inkvale.content.LAST_QUEST.index()] = .Begun
+    s.world.settle_in(.OldOrchard, inkvale.sim.Player {})
+    s.world.villagers[inkvale.content.Who.Wren.index()].met = true
+    let wren = s.world.villagers[inkvale.content.Who.Wren.index()].body
+    s.world.put_player(inkvale.sim.Player { x: wren.x + 700i32, z: wren.z })
+    s.mixer.touch()
+    carry_out(mut s, .Talk(.Wren))
+    assert s.world.ended() && s.ending
+    assert s.panel == .Some(.Talk(.Wren)) && s.said == .Some(.Quest { quest: inkvale.content.LAST_QUEST, beat: .Thanks })
+    assert s.mixer.waiting().contains(.Bell)
+    // Closing the conversation opens the ending; closing the ending goes back to the game.
+    let cmds = web.Cmds.new<Msg>()
+    on_press(mut s, .Close, mut cmds)
+    assert s.panel == .Some(.Ending) && !s.ending
+    on_press(mut s, .Close, mut cmds)
+    assert s.panel == .None
+    // Another talk is only a talk.
+    carry_out(mut s, .Talk(.Wren))
+    on_press(mut s, .Close, mut cmds)
+    assert s.panel == .None
+}
