@@ -40,6 +40,7 @@ pub fn World.holds(w: World, ask: inkvale.content.Ask) -> bool {
         .Planted(plots) => planted(w) >= plots,
         .Drawn { place, stage } => w.stage_of(place).index() >= stage.index(),
         .RoseOnCan => w.can == .Rose,
+        .Furnished(pieces) => w.furnished() >= pieces,
     }
 }
 
@@ -60,6 +61,10 @@ priv fn grant(mut w: World, who: inkvale.content.Who, given: inkvale.content.Gra
         }
         .Teach(recipe) => if w.learn(recipe) { events.push(Event.Learned(recipe)) },
         .Tool(tool) => if equip(mut w, tool) { events.push(Event.ToolGiven(tool)) },
+        .House => if !w.house_repaired {
+            w.house_repaired = true
+            events.push(Event.HouseRepaired)
+        },
         .Friendship(points) => befriend(mut w, who.index(), points, mut events),
     }
 }

@@ -154,7 +154,7 @@ pull request each:
 | 3. Water, Mill Brook, fishing, Tomas | done |
 | 4. Quarry Ridge, mining, Ilse, tool ranks | done |
 | 5. Cooking at the stove | done |
-| 6. The house repaired; furniture made and placed, with undo | to do |
+| 6. The house repaired; furniture made and placed, with undo | done |
 | 7. The story of milestone 2: quests across the four places, each place restored; the test player finishes it | to do |
 | 8. Sound: effects made by code, separate volumes | to do |
 | 9. Colour-blind help; pictures, documents, measurements | to do |

@@ -1,0 +1,94 @@
+/// The traveller's house and its yard: repairing the one, furnishing the other.
+///
+/// Furniture is never lost: a piece is in the bag or stands in the yard, and the last
+/// change to the yard can be undone.
+namespace inkvale.sim
+
+/// What was last done to the yard, so that it can be undone.
+@derive(Copy, Eq, Show)
+pub enum YardChange {
+    Placed { cell: u64 }
+    Took { cell: u64, item: inkvale.content.Item }
+}
+
+/// The furniture the bag holds, one entry per kind.
+pub fn Bag.furniture(b: Bag) -> Vec<inkvale.content.Item> {
+    let held: Vec<inkvale.content.Item> = []
+    for item in inkvale.content.ITEMS {
+        if item.kind() == .Furniture && b.count(item) > 0u32 { held.push(item) }
+    }
+    held
+}
+
+/// How many pieces of furniture stand in the yard.
+pub fn World.furnished(w: World) -> u32 {
+    let count = 0u32
+    for i in 0..w.yard.len() {
+        if w.yard[i].is_some() { count += 1u32 }
+    }
+    count
+}
+
+/// Whether the traveller is where the house stands, with the house repaired: only
+/// then is there a yard to furnish.
+priv fn at_home(w: World) -> bool {
+    w.house_repaired && w.zone.yard.is_some()
+}
+
+/// The cells of the yard in the place the traveller is in.
+priv fn yard_cells(w: World) -> Vec<inkvale.content.Spot> {
+    if at_home(w) { w.zone.yard_cells() } else { [] }
+}
+
+/// What the action button does at a cell of the yard, if anything: take back what
+/// stands there, or place something when the bag holds furniture.
+priv fn cell_offer(w: World, cell: u64) -> Option<Offer> {
+    if cell >= w.yard.len() || !at_home(w) { return .None }
+    match w.yard[cell] {
+        .Some(item) => .Some(.TakeBack(item)),
+        .None => if w.bag.furniture().is_empty() { .None } else { .Some(.Furnish) },
+    }
+}
+
+priv fn place(mut w: World, cell: u64, item: inkvale.content.Item) -> Vec<Event> {
+    let cells = yard_cells(w)
+    if cell >= cells.len() { return refused(.NothingThere) }
+    if !reaches(w, cells[cell].x, cells[cell].z) { return refused(.TooFar) }
+    if w.yard[cell].is_some() { return refused(.PlotTaken) }
+    if item.kind() != .Furniture || !w.bag.take(item, 1u32) { return refused(.Lacking) }
+    w.yard[cell] = .Some(item)
+    w.yard_undo = .Some(.Placed(cell))
+    [Event.Placed(item)]
+}
+
+priv fn take_back(mut w: World, cell: u64) -> Vec<Event> {
+    let cells = yard_cells(w)
+    if cell >= cells.len() { return refused(.NothingThere) }
+    if !reaches(w, cells[cell].x, cells[cell].z) { return refused(.TooFar) }
+    let .Some(item) = w.yard[cell] else { return refused(.NothingThere) }
+    w.yard[cell] = .None
+    w.bag.add(item, 1u32)
+    w.yard_undo = .Some(.Took { cell, item })
+    [Event.TookBack(item)]
+}
+
+/// Undoes the last change to the yard, from anywhere: a piece just placed goes back
+/// into the bag, a piece just taken goes back where it stood. A change that can no
+/// longer be undone (the cell was filled since, or the piece given away) is forgotten.
+priv fn undo_yard(mut w: World) -> Vec<Event> {
+    let .Some(change) = w.yard_undo else { return refused(.NothingThere) }
+    w.yard_undo = .None
+    match change {
+        .Placed(cell) => {
+            let .Some(item) = w.yard[cell] else { return refused(.NothingThere) }
+            w.yard[cell] = .None
+            w.bag.add(item, 1u32)
+            [Event.TookBack(item)]
+        }
+        .Took { cell, item } => {
+            if w.yard[cell].is_some() || !w.bag.take(item, 1u32) { return refused(.NothingThere) }
+            w.yard[cell] = .Some(item)
+            [Event.Placed(item)]
+        }
+    }
+}

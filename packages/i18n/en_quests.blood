@@ -32,6 +32,9 @@ priv fn english_title(quest: inkvale.content.Quest) -> str {
         .SomethingWarm => "Something warm",
         .GardenTable => "From the garden to the table",
         .ProperSupper => "A proper supper",
+        .RoofAgain => "A roof again",
+        .SomewhereToSit => "Somewhere to sit",
+        .HomeNotHouse => "A home, not a house",
     }
 }
 
@@ -53,6 +56,7 @@ priv fn english_ask(quest: inkvale.content.Quest) -> str {
             .Paint => "Paint ${english_place_in_sentence(place)} at its easel, with ${english_needs(place.cost(stage))}",
         },
         .RoseOnCan => "Fit your watering can with a rose, at the workbench",
+        .Furnished(pieces) => if pieces == 1u32 { "Place a piece of furniture in your yard" } else { "Place ${pieces} pieces of furniture in your yard" },
     }
 }
 
@@ -199,6 +203,21 @@ priv fn english_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.B
             .Ask => "A trout wants nothing but a fire and a green twig to turn it on. Grill me 2, would you? I've eaten cold suppers long enough.",
             .Remind => "Two grilled trout. A trout and a twig each, at the stove in Hollow.",
             .Thanks => "That's a supper. If you ever land a carp, stew it with peas and a radish. My mother's way.",
+        },
+        .RoofAgain => match beat {
+            .Ask => "That ruin on the green in Hollow was a house once, and nobody has claimed it. Bring me 6 planks and 4 stones and I'll put a roof on it. For you, I mean. Everyone ought to have a door to close.",
+            .Remind => "Six planks, four stones. Four twigs to a plank, and the stone is all around us.",
+            .Thanks => "Done. Walls true, roof tight, door hung. It's yours. The yard in front of it is bare, mind: that part is up to you.",
+        },
+        .SomewhereToSit => match beat {
+            .Ask => "A house with nothing to sit on is a shed. A stool is two planks: there, now you know how. Make one and stand it in your yard.",
+            .Remind => "A stool, two planks, at a workbench. Then stand it in the yard in front of your house.",
+            .Thanks => "Good. Now it looks lived in. Tables and shelves go the same way, only with more planks. I'll show you.",
+        },
+        .HomeNotHouse => match beat {
+            .Ask => "Ilse builds things that stand up. I like things that make you want to stay. A rug wants four reeds and a pan of blue; a flower pot, two lumps of clay and a sunbell. Put 4 pieces in that yard of yours, any four.",
+            .Remind => "Four pieces of furniture in your yard. Anything you like: it's your home.",
+            .Thanks => "There. That is somebody's home. Take this: how to make a lantern, for the evenings. I'll come and sit under it.",
         },
     }
 }

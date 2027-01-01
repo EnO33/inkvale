@@ -71,6 +71,13 @@ priv fn load(mut r: Renderer, mut f: Frame) {
         r.rock_stand[k] = mesh.stand.vertices
         r.rock_pick[k] = mesh.pick.vertices
     }
+    let pieces = furniture_kinds()
+    r.furniture_vertices = Vec.filled(pieces.len(), 0u32)
+    for k in 0..pieces.len() {
+        let mesh = furniture_mesh(pieces[k])
+        f.create_buffer(BUFFER_FURNITURE + k.to_u32(), mesh.data())
+        r.furniture_vertices[k] = mesh.vertices
+    }
     load_crops(mut r, mut f)
     r.loaded = true
 }
@@ -112,6 +119,7 @@ priv fn load_place(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
     // Which plants are ripe and which rocks are whole here is sent by the next refresh.
     r.ripe_signature = std.u64.MAX
     r.place = .Some(world.place)
+    r.house_repaired = world.house_repaired
 }
 
 /// One instance: where it stands, its size, and its turn, tint, outline group and the

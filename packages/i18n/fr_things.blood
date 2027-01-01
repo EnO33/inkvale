@@ -106,14 +106,20 @@ priv fn french_item(item: inkvale.content.Item, plural: bool) -> str {
         .PeaSoup => if plural { "bols de soupe de pois" } else { "bol de soupe de pois" },
         .GrilledTrout => if plural { "truites grillées" } else { "truite grillée" },
         .CarpStew => if plural { "bols de ragoût de carpe" } else { "bol de ragoût de carpe" },
+        .Stool => if plural { "tabourets" } else { "tabouret" },
+        .Table => if plural { "tables" } else { "table" },
+        .Shelf => if plural { "étagères" } else { "étagère" },
+        .FlowerPot => if plural { "pots de fleurs" } else { "pot de fleurs" },
+        .Rug => "tapis",
+        .Lantern => if plural { "lanternes" } else { "lanterne" },
     }
 }
 
 /// Whether an item's name is feminine, which decides "un" or "une".
 priv fn french_feminine(item: inkvale.content.Item) -> bool {
     match item {
-        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad | .Trout | .Carp | .Stone | .Clay | .Copper | .Plank | .MintTea | .RadishSalad | .GrilledTrout => true,
-        .Pebble | .Reed | .Mint | .Radish | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Minnow | .Quartz | .BerryJam | .PeaSoup | .CarpStew => false,
+        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad | .Trout | .Carp | .Stone | .Clay | .Copper | .Plank | .MintTea | .RadishSalad | .GrilledTrout | .Table | .Shelf | .Lantern => true,
+        .Pebble | .Reed | .Mint | .Radish | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Minnow | .Quartz | .BerryJam | .PeaSoup | .CarpStew | .Stool | .FlowerPot | .Rug => false,
     }
 }
 
@@ -152,6 +158,12 @@ priv fn french_made(recipe: inkvale.content.Recipe) -> str {
         .PeaSoup => "de la soupe de pois",
         .GrilledTrout => "de la truite grillée",
         .CarpStew => "du ragoût de carpe",
+        .Stool => "un tabouret",
+        .Table => "une table",
+        .Shelf => "une étagère",
+        .FlowerPot => "un pot de fleurs",
+        .Rug => "un tapis",
+        .Lantern => "une lanterne",
     }
 }
 
@@ -174,6 +186,12 @@ priv fn french_made_the(recipe: inkvale.content.Recipe) -> str {
         .PeaSoup => "la soupe de pois",
         .GrilledTrout => "la truite grillée",
         .CarpStew => "le ragoût de carpe",
+        .Stool => "le tabouret",
+        .Table => "la table",
+        .Shelf => "l'étagère",
+        .FlowerPot => "le pot de fleurs",
+        .Rug => "le tapis",
+        .Lantern => "la lanterne",
     }
 }
 
@@ -185,4 +203,13 @@ priv fn french_rock(rock: inkvale.content.Rock) -> str {
         .Copper => "du cuivre",
         .Quartz => "du quartz",
     }
+}
+
+/// One of an item with its definite article, which elides before a vowel.
+priv fn french_the(item: inkvale.content.Item) -> str {
+    let name = french_item(item, false)
+    let first = std.text.byte(name, 0)
+    // A plain vowel, or the first byte of an accented one.
+    let vowel = first == 97u8 || first == 101u8 || first == 105u8 || first == 111u8 || first == 117u8 || first == 195u8
+    if vowel { "l'${name}" } else if french_feminine(item) { "la ${name}" } else { "le ${name}" }
 }

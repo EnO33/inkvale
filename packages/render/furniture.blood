@@ -1,0 +1,122 @@
+/// The furniture that stands in the yard of the traveller's house.
+namespace inkvale.render
+
+priv const INK_FURNITURE: u32 = 50u32
+priv const INK_TRIM: u32 = 51u32
+
+priv const PINE: math.Vec3 = math.Vec3 { x: 0.80, y: 0.64, z: 0.44 }
+priv const OAK: math.Vec3 = math.Vec3 { x: 0.60, y: 0.44, z: 0.30 }
+
+priv fn set(x: f32, y: f32, z: f32) -> math.Mat4 {
+    math.Mat4.from_translation(rgb(x, y, z))
+}
+
+/// A round seat on three splayed legs.
+priv fn stool() -> Mesh {
+    let m = Mesh.new()
+    let seat = Paint { color: PINE, ink: INK_FURNITURE }
+    let leg = Paint { color: OAK, ink: INK_FURNITURE }
+    m.lathe([Ring { y: 0.4, radius: 0.19 }, Ring { y: 0.45, radius: 0.2 }, Ring { y: 0.46, radius: 0.0 }], 9u32, math.Mat4.IDENTITY, seat)
+    for i in 0..3u32 {
+        let turn = math.Mat4.from_rotation_y(std.f32.TAU * i.to_f32() / 3.0)
+        m.slab(rgb(0.02, 0.21, 0.02), turn.mul(set(0.13, 0.2, 0.0)).mul(math.Mat4.from_rotation_z(-0.16)), leg)
+    }
+    m
+}
+
+/// A plank top on four legs.
+priv fn table() -> Mesh {
+    let m = Mesh.new()
+    let top = Paint { color: PINE, ink: INK_FURNITURE }
+    let leg = Paint { color: OAK, ink: INK_FURNITURE }
+    m.slab(rgb(0.42, 0.025, 0.3), set(0.0, 0.7, 0.0), top)
+    for x in [-0.36f32, 0.36f32] {
+        for z in [-0.24f32, 0.24f32] {
+            m.slab(rgb(0.03, 0.34, 0.03), set(x, 0.34, z), leg)
+        }
+    }
+    m
+}
+
+/// Two uprights, three boards, and a jar and a pot on them.
+priv fn shelf() -> Mesh {
+    let m = Mesh.new()
+    let board = Paint { color: PINE, ink: INK_FURNITURE }
+    let upright = Paint { color: OAK, ink: INK_FURNITURE }
+    for x in [-0.36f32, 0.36f32] {
+        m.slab(rgb(0.025, 0.6, 0.14), set(x, 0.6, 0.0), upright)
+    }
+    for level in 0..3u32 {
+        m.slab(rgb(0.36, 0.02, 0.14), set(0.0, 0.25 + 0.42 * level.to_f32(), 0.0), board)
+    }
+    let jar = Paint { color: rgb(0.52, 0.66, 0.82), ink: INK_TRIM }
+    m.lathe([Ring { y: 0.0, radius: 0.06 }, Ring { y: 0.13, radius: 0.07 }, Ring { y: 0.16, radius: 0.04 }], 7u32, set(-0.15, 0.69, 0.0), jar)
+    let stone = Paint { color: rgb(0.74, 0.73, 0.70), ink: INK_TRIM }
+    m.blob(Blob { centre: rgb(0.16, 0.32, 0.0), radii: rgb(0.08, 0.05, 0.07), lumps: 0.3, seed: 7u32, bands: 3u32, sides: 6u32 }, stone)
+    m
+}
+
+/// A clay pot with sunbells in it.
+priv fn flower_pot() -> Mesh {
+    let m = Mesh.new()
+    let clay = Paint { color: rgb(0.80, 0.56, 0.44), ink: INK_FURNITURE }
+    m.lathe([Ring { y: 0.0, radius: 0.13 }, Ring { y: 0.26, radius: 0.19 }, Ring { y: 0.29, radius: 0.21 }, Ring { y: 0.27, radius: 0.15 }], 9u32, math.Mat4.IDENTITY, clay)
+    let stalk = Paint { color: rgb(0.50, 0.68, 0.40), ink: INK_TRIM, sway: 0.1 }
+    let bell = Paint { color: rgb(0.96, 0.80, 0.28), ink: INK_TRIM, sway: 0.1 }
+    let leans: [(f32, f32); 3] = [(0.0, 0.0), (0.26, 2.0), (-0.24, 4.1)]
+    for i in 0..leans.len() {
+        let (lean, turn) = leans[i]
+        let place = set(0.0, 0.26, 0.0).mul(math.Mat4.from_rotation_y(turn)).mul(math.Mat4.from_rotation_z(lean))
+        m.lathe([Ring { y: 0.0, radius: 0.012 }, Ring { y: 0.3, radius: 0.01 }], 4u32, place, stalk)
+        m.blob(Blob { centre: place.transform_point3(rgb(0.0, 0.32, 0.0)), radii: rgb(0.055, 0.05, 0.055), bands: 3u32, sides: 6u32 }, bell)
+    }
+    m
+}
+
+/// A woven mat with three blue stripes.
+priv fn rug() -> Mesh {
+    let m = Mesh.new()
+    let weave = Paint { color: rgb(0.86, 0.80, 0.60), ink: INK_FURNITURE }
+    let stripe = Paint { color: rgb(0.40, 0.54, 0.82), ink: INK_TRIM }
+    m.slab(rgb(0.44, 0.012, 0.3), set(0.0, 0.012, 0.0), weave)
+    for x in [-0.28f32, 0.0f32, 0.28f32] {
+        m.slab(rgb(0.05, 0.004, 0.3), set(x, 0.028, 0.0), stripe)
+    }
+    m
+}
+
+/// A post with a copper cage at its top and a crystal glowing in it.
+priv fn lantern() -> Mesh {
+    let m = Mesh.new()
+    let post = Paint { color: OAK, ink: INK_FURNITURE }
+    let copper = Paint { color: rgb(0.80, 0.52, 0.34), ink: INK_FURNITURE }
+    let glow = Paint { color: rgb(0.99, 0.94, 0.72), ink: INK_TRIM }
+    m.slab(rgb(0.03, 0.55, 0.03), set(0.0, 0.55, 0.0), post)
+    m.slab(rgb(0.16, 0.02, 0.16), set(0.0, 0.02, 0.0), post)
+    m.lathe([Ring { y: 1.1, radius: 0.1 }, Ring { y: 1.13, radius: 0.12 }, Ring { y: 1.15, radius: 0.0 }], 6u32, math.Mat4.IDENTITY, copper)
+    m.lathe([Ring { y: 1.36, radius: 0.13 }, Ring { y: 1.45, radius: 0.03 }, Ring { y: 1.5, radius: 0.0 }], 6u32, math.Mat4.IDENTITY, copper)
+    m.blob(Blob { centre: rgb(0.0, 1.25, 0.0), radii: rgb(0.08, 0.11, 0.08), bands: 4u32, sides: 6u32 }, glow)
+    m
+}
+
+/// The kinds of furniture, in the order their meshes are kept in.
+pub fn furniture_kinds() -> Vec<inkvale.content.Item> {
+    let kinds: Vec<inkvale.content.Item> = []
+    for item in inkvale.content.ITEMS {
+        if item.kind() == .Furniture { kinds.push(item) }
+    }
+    kinds
+}
+
+/// The mesh of a piece of furniture standing on the origin; empty for anything else.
+pub fn furniture_mesh(item: inkvale.content.Item) -> Mesh {
+    match item {
+        .Stool => stool(),
+        .Table => table(),
+        .Shelf => shelf(),
+        .FlowerPot => flower_pot(),
+        .Rug => rug(),
+        .Lantern => lantern(),
+        _ => Mesh.new(),
+    }
+}

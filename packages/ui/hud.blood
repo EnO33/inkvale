@@ -24,6 +24,9 @@ pub enum Press {
     UndoImport
     /// A seed was chosen to sow in the plot in reach.
     SowSeed { seed: inkvale.content.Item }
+    /// Stand a piece of furniture in the cell of the yard in reach.
+    PlaceItem { item: inkvale.content.Item }
+    UndoYard
     /// A recipe was chosen at the workbench.
     Make { recipe: inkvale.content.Recipe }
     /// The gift button of a conversation, and the gift chosen.
@@ -41,6 +44,8 @@ pub enum Panel {
     /// The workbench: the recipes the traveller knows.
     Craft
     Cook
+    /// Which piece of furniture to place.
+    Furnish
     /// A conversation with a villager, and the choice of a gift for them.
     Talk { who: inkvale.content.Who }
     Gift { who: inkvale.content.Who }
@@ -85,6 +90,10 @@ pub struct Hud {
     pub said: Option<inkvale.content.Line>
     pub friendship: u32
     pub takes_gift: bool
+    /// The furniture the bag holds, for the choice of a piece to place.
+    pub furniture: Vec<Held>
+    /// The last change to the yard can still be undone.
+    pub can_undo_yard: bool
     /// What to do next and where, while there is a quest to follow.
     pub goal: Option<Pointer>
     /// Every quest that has begun, in the game's order.

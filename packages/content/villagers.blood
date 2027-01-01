@@ -197,7 +197,7 @@ pub fn Who.day(who: Who) -> Vec<Stay> {
         .Sidonie => [
             Stay { from_hour: 6u32, at: Spot { x: 5400i32, z: 200i32 } },
             Stay { from_hour: 13u32, at: Spot { x: 4000i32, z: 3900i32 } },
-            Stay { from_hour: 19u32, at: Spot { x: -900i32, z: 2400i32 } },
+            Stay { from_hour: 19u32, at: Spot { x: 2200i32, z: -1500i32 } },
         ],
         // On the near bank in the morning, looking at the water; by the mill in the
         // afternoon; on the far bank in the evening.

@@ -77,6 +77,23 @@ priv fn draw_pond(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: Vie
     f.uniform_mat4("u_model", math.Mat4.IDENTITY)
 }
 
+/// Draws the furniture standing in the yard, each piece on its cell.
+priv fn draw_yard(r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    if !world.house_repaired { return }
+    let cells = world.zone.yard_cells()
+    let kinds = furniture_kinds()
+    for i in 0..std.num.min(cells.len(), world.yard.len()) {
+        let .Some(item) = world.yard[i] else { continue }
+        for k in 0..kinds.len() {
+            if kinds[k] != item { continue }
+            let at = rgb(metres(cells[i].x), metres(world.terrain.height_at(cells[i].x, cells[i].z)) + 0.05, metres(cells[i].z))
+            f.uniform_mat4("u_model", math.Mat4.from_translation(at))
+            draw_instanced(mut f, BUFFER_FURNITURE + k.to_u32(), r.furniture_vertices[k], BUFFER_ONE, 1u32)
+        }
+    }
+    f.uniform_mat4("u_model", math.Mat4.IDENTITY)
+}
+
 /// Draws the ground, what grows and stands on it, the mark and the figure with the
 /// program in use.
 priv fn draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: View) {
@@ -87,6 +104,7 @@ priv fn draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: Vi
     draw_instanced(mut f, BUFFER_GARDEN, r.garden_vertices, BUFFER_ONE, 1u32)
     draw_instanced(mut f, BUFFER_WATER, r.water_vertices, BUFFER_ONE, 1u32)
     draw_pond(r, mut f, world, view)
+    draw_yard(r, mut f, world)
     draw_plots(r, mut f, world)
     for k in 0..r.plant_stand.len() {
         let kind = k.to_u32()

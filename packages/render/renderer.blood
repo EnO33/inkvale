@@ -36,6 +36,9 @@ priv const BUFFER_ROCK_STAND: u32 = 500u32
 priv const BUFFER_ROCK_PICK: u32 = 520u32
 priv const BUFFER_ROCK_SPOTS: u32 = 540u32
 priv const BUFFER_ROCK_WHOLE: u32 = 560u32
+/// A kind of furniture's mesh is at `BUFFER_FURNITURE + index`, in the order of
+/// `furniture_kinds`.
+priv const BUFFER_FURNITURE: u32 = 600u32
 priv const BUFFER_PLANT_STAND: u32 = 100u32
 priv const BUFFER_PLANT_PICK: u32 = 150u32
 priv const BUFFER_PLANT_SPOTS: u32 = 200u32
@@ -167,6 +170,9 @@ pub struct Renderer {
     priv rock_pick: Vec<u32> = []
     priv rock_spots: Vec<u32> = []
     priv rock_whole: Vec<u32> = []
+    priv furniture_vertices: Vec<u32> = []
+    /// Whether the props the GPU holds show the house repaired.
+    priv house_repaired: bool = false
     /// Which plants could be picked when their instances were last uploaded.
     priv ripe_signature: u64 = std.u64.MAX
 }
@@ -189,7 +195,7 @@ priv fn pixels(css: f32, scale: f32) -> u32 {
 pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> Vec<u8> {
     let f = Frame.new()
     if !r.loaded { load(mut r, mut f) }
-    if r.place != .Some(world.place) { load_place(mut r, mut f, world) }
+    if r.place != .Some(world.place) || r.house_repaired != world.house_repaired { load_place(mut r, mut f, world) }
     let w = pixels(view.css_w, view.detail.scale)
     let h = pixels(view.css_h, view.detail.scale)
     f.resize(view.css_w, view.css_h, view.detail.scale)

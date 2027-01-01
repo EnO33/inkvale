@@ -32,6 +32,9 @@ priv fn french_title(quest: inkvale.content.Quest) -> str {
         .SomethingWarm => "Quelque chose de chaud",
         .GardenTable => "Du jardin à la table",
         .ProperSupper => "Un vrai souper",
+        .RoofAgain => "Un toit, de nouveau",
+        .SomewhereToSit => "De quoi s'asseoir",
+        .HomeNotHouse => "Un foyer, pas une maison",
     }
 }
 
@@ -53,6 +56,7 @@ priv fn french_ask(quest: inkvale.content.Quest) -> str {
             .Paint => "Peindre ${french_place_in_sentence(place)} à son chevalet, avec ${french_needs(place.cost(stage))}",
         },
         .RoseOnCan => "Monter une pomme sur votre arrosoir, à l'établi",
+        .Furnished(pieces) => if pieces == 1u32 { "Placer un meuble dans votre cour" } else { "Placer ${pieces} meubles dans votre cour" },
     }
 }
 
@@ -199,6 +203,21 @@ priv fn french_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.Be
             .Ask => "Une truite ne demande qu'un feu et une brindille verte pour la retourner. Vous m'en grilleriez 2\u{00a0}? J'ai mangé assez de soupers froids.",
             .Remind => "Deux truites grillées. Une truite et une brindille chacune, au fourneau du Creux.",
             .Thanks => "Voilà un souper. Si jamais vous prenez une carpe, faites-en un ragoût avec des pois et un radis. C'est la recette de ma mère.",
+        },
+        .RoofAgain => match beat {
+            .Ask => "Cette ruine sur la place du Creux, c'était une maison, et personne ne la réclame. Apportez-moi 6 planches et 4 pierres, et je lui remets un toit. Pour vous, j'entends. Tout le monde devrait avoir une porte à fermer.",
+            .Remind => "Six planches, quatre pierres. Quatre brindilles par planche, et la pierre, il y en a partout ici.",
+            .Thanks => "C'est fait. Des murs d'aplomb, un toit étanche, une porte sur ses gonds. Elle est à vous. La cour devant est nue, notez\u{00a0}: ça, c'est votre affaire.",
+        },
+        .SomewhereToSit => match beat {
+            .Ask => "Une maison sans rien pour s'asseoir, c'est une remise. Un tabouret, c'est deux planches\u{00a0}: voilà, vous savez faire. Fabriquez-en un et posez-le dans votre cour.",
+            .Remind => "Un tabouret, deux planches, à un établi. Puis posez-le dans la cour, devant votre maison.",
+            .Thanks => "Bien. Maintenant, on dirait que quelqu'un y vit. Les tables et les étagères, c'est pareil, avec plus de planches. Je vous montre.",
+        },
+        .HomeNotHouse => match beat {
+            .Ask => "Ilse fabrique des choses qui tiennent debout. Moi, j'aime celles qui donnent envie de rester. Un tapis, c'est quatre roseaux et un godet de bleu\u{00a0}; un pot de fleurs, deux mottes d'argile et une clochette dorée. Mettez 4 meubles dans votre cour, ceux que vous voudrez.",
+            .Remind => "Quatre meubles dans votre cour. Ce qui vous plaît\u{00a0}: vous êtes chez vous.",
+            .Thanks => "Voilà. Ça, c'est un foyer. Tenez\u{00a0}: comment faire une lanterne, pour les soirées. Je viendrai m'asseoir dessous.",
         },
     }
 }

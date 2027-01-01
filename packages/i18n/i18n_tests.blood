@@ -8,7 +8,7 @@ priv fn every_text() -> Vec<Text> {
         .Mind, .Pull, .LineCast, .NoPick, .Bite, .ReeledEmpty, .NoRod, .OutOfCast,
         .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
         .Sow, .Water, .Watered(1u32), .Watered(3u32), .NoCan, .NothingToWater, .SeedChoice,
-        .UseBench, .Workbench, .NoRecipes, .UseStove, .Stove, .NoDishes, .CanFitted, .Lacking, .Skills,
+        .UseBench, .Workbench, .NoRecipes, .UseStove, .Stove, .NoDishes, .Furnish, .FurnitureChoice, .UndoYard, .HouseRepaired, .GoalFurnish, .CanFitted, .Lacking, .Skills,
         .GiveGift, .GiftChoice, .Friendship(2u32), .SkipIntro,
         .TextSized(.Normal), .TextSized(.Large), .TextSized(.Larger), .Motion(true), .Motion(false), .Contrast(true), .Contrast(false),
         .SaveNewer, .SaveUnreadable, .ExportSave, .ImportSave, .Imported, .UndoImport, .ImportFailed, .ImportNewer,
@@ -57,6 +57,12 @@ priv fn every_text() -> Vec<Text> {
         if item.kind() != .Fish { continue }
         texts.push(.Cast(item))
         texts.push(.GoalFish(item))
+    }
+    for item in inkvale.content.ITEMS {
+        if item.kind() != .Furniture { continue }
+        texts.push(.TakeBack(item))
+        texts.push(.Placed(item))
+        texts.push(.TookBack(item))
     }
     for rock in inkvale.content.ROCKS {
         texts.push(.Mine(rock))
@@ -282,4 +288,12 @@ test "the goal says where a recipe is made: the workbench, or the stove for a di
     assert Lang.Fr.say(.GoalMake(.BerryJam)) == "Cuisiner de la confiture de mûres au fourneau"
     assert Lang.Fr.say(.Recipe(.RadishSalad)) == "Une salade de radis, avec 2 radis et un brin de menthe"
     assert Lang.En.say(.Recipe(.GrilledTrout)) == "Grilled trout, from a brook trout and a twig"
+}
+
+test "French gives a piece of furniture its article, eliding before a vowel" {
+    assert Lang.Fr.say(.TakeBack(.Stool)) == "Reprendre le tabouret"
+    assert Lang.Fr.say(.TakeBack(.Table)) == "Reprendre la table"
+    assert Lang.Fr.say(.Placed(.Shelf)) == "Vous posez l'étagère"
+    assert Lang.Fr.say(.QuestAsk(.HomeNotHouse)) == "Placer 4 meubles dans votre cour"
+    assert Lang.En.say(.QuestAsk(.SomewhereToSit)) == "Place a piece of furniture in your yard"
 }

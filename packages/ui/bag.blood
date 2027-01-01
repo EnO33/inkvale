@@ -63,6 +63,9 @@ priv fn draw_bag(hud: Hud, mut v: web.View<Press>) {
             }
         }
     }
+    if hud.can_undo_yard {
+        v.button("undo-yard", lang.say(.UndoYard), .UndoYard, class: "panel__button undo-yard")
+    }
     v.cls_text("h3", "panel__heading", lang.say(.Skills))
     v.cls("ul", "skills") { v =>
         for i in 0..hud.levels.len() {

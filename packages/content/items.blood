@@ -36,14 +36,21 @@ pub enum Item {
     PeaSoup
     GrilledTrout
     CarpStew
+    Stool
+    Table
+    Shelf
+    FlowerPot
+    Rug
+    Lantern
 }
 
 /// Every item, in the order inventories and saves count them.
-pub const ITEMS: [Item; 33] = [
+pub const ITEMS: [Item; 39] = [
     .Twig, .Pebble, .Reed, .Berry, .Mint, .Sunbell, .RadishSeed, .PeaSeed, .Radish, .Peas,
     .Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .Woad, .BluePigment,
     .Minnow, .Trout, .Carp, .Stone, .Clay, .Copper, .Quartz, .Plank, .OchrePigment,
     .MintTea, .BerryJam, .RadishSalad, .PeaSoup, .GrilledTrout, .CarpStew,
+    .Stool, .Table, .Shelf, .FlowerPot, .Rug, .Lantern,
 ]
 
 /// Where an item comes from, which is how an inventory groups it.
@@ -56,6 +63,7 @@ pub enum ItemKind {
     Fish
     Mined
     Dish
+    Furniture
 }
 
 /// How hard an item is to come by.
@@ -102,6 +110,12 @@ pub fn Item.index(item: Item) -> u64 {
         .PeaSoup => 30,
         .GrilledTrout => 31,
         .CarpStew => 32,
+        .Stool => 33,
+        .Table => 34,
+        .Shelf => 35,
+        .FlowerPot => 36,
+        .Rug => 37,
+        .Lantern => 38,
     }
 }
 
@@ -114,14 +128,15 @@ pub fn Item.kind(item: Item) -> ItemKind {
         .Minnow | .Trout | .Carp => .Fish,
         .Stone | .Clay | .Copper | .Quartz => .Mined,
         .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew => .Dish,
+        .Stool | .Table | .Shelf | .FlowerPot | .Rug | .Lantern => .Furniture,
     }
 }
 
 pub fn Item.rarity(item: Item) -> Rarity {
     match item {
         .Twig | .Pebble | .Reed | .Berry | .RadishSeed | .Radish | .Twine | .Minnow | .Stone | .Clay | .Plank => .Common,
-        .Mint | .Sunbell | .PeaSeed | .Peas | .Ink | .Woad | .Trout | .Copper | .MintTea | .BerryJam | .RadishSalad => .Uncommon,
-        .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Carp | .Quartz | .PeaSoup | .GrilledTrout | .CarpStew => .Rare,
+        .Mint | .Sunbell | .PeaSeed | .Peas | .Ink | .Woad | .Trout | .Copper | .MintTea | .BerryJam | .RadishSalad | .Stool | .Table | .Shelf | .FlowerPot => .Uncommon,
+        .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Carp | .Quartz | .PeaSoup | .GrilledTrout | .CarpStew | .Rug | .Lantern => .Rare,
     }
 }
 
@@ -161,6 +176,12 @@ pub fn Item.key(item: Item) -> str {
         .PeaSoup => "pea-soup",
         .GrilledTrout => "grilled-trout",
         .CarpStew => "carp-stew",
+        .Stool => "stool",
+        .Table => "table",
+        .Shelf => "shelf",
+        .FlowerPot => "flower-pot",
+        .Rug => "rug",
+        .Lantern => "lantern",
     }
 }
 

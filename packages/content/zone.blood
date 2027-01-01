@@ -170,6 +170,8 @@ pub struct Zone {
     pub fixtures: Vec<Fixed>
     /// The pond of the place, if it has one.
     pub pond: Option<Pond>
+    /// The middle of the yard of the traveller's house, if the house stands here.
+    pub yard: Option<Spot>
     /// Rocks to mine, and the smallest distance between two of them.
     pub rocks: u32
     pub rock_gap_mm: i32
@@ -205,6 +207,27 @@ pub fn Zone.props(z: Zone) -> Vec<Spot> {
     for exit in z.exits { placed.push(exit.at) }
     for fixed in z.fixtures { placed.push(fixed.at) }
     placed
+}
+
+/// The yard is this many cells wide and deep, each a metre square.
+pub const YARD_COLUMNS: u32 = 5u32
+pub const YARD_ROWS: u32 = 3u32
+pub const YARD_CELLS: u64 = 15
+pub const YARD_PITCH_MM: i32 = 1000i32
+
+/// The middle of each cell of the yard, row by row; none in a place without one.
+pub fn Zone.yard_cells(z: Zone) -> Vec<Spot> {
+    let cells: Vec<Spot> = []
+    let .Some(yard) = z.yard else { return cells }
+    for row in 0..YARD_ROWS {
+        for column in 0..YARD_COLUMNS {
+            cells.push(Spot {
+                x: yard.x + (column.to_i32() * 2i32 - (YARD_COLUMNS.to_i32() - 1i32)) * YARD_PITCH_MM / 2i32,
+                z: yard.z + (row.to_i32() * 2i32 - (YARD_ROWS.to_i32() - 1i32)) * YARD_PITCH_MM / 2i32,
+            })
+        }
+    }
+    cells
 }
 
 /// Where a station stands in the zone, if it has one.

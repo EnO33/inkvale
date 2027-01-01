@@ -70,6 +70,16 @@ priv fn draw_seeds(hud: Hud, mut v: web.View<Press>) {
     }
 }
 
+/// One button per kind of furniture held, saying how many there are.
+priv fn draw_furniture(hud: Hud, mut v: web.View<Press>) {
+    for i in 0..hud.furniture.len() {
+        let held = hud.furniture[i]
+        let key = "place-${held.item.key()}"
+        let class = "panel__button ${key}"
+        v.button(key, hud.lang.say(.Stock { item: held.item, count: held.count }), .PlaceItem(held.item), class: class)
+    }
+}
+
 /// One button per known recipe; a recipe that lacks something cannot be pressed.
 priv fn draw_bench(hud: Hud, mut v: web.View<Press>) {
     if hud.recipes.is_empty() {
@@ -171,6 +181,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
         .Seeds => hud.lang.say(.SeedChoice),
         .Craft => hud.lang.say(.Workbench),
         .Cook => hud.lang.say(.Stove),
+        .Furnish => hud.lang.say(.FurnitureChoice),
         .Talk(who) => hud.lang.say(.Name(who)),
         .Gift(_) => hud.lang.say(.GiftChoice),
         .Journal => hud.lang.say(.Journal),
@@ -186,6 +197,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
             .Settings => draw_settings(hud, mut v),
             .Seeds => draw_seeds(hud, mut v),
             .Craft | .Cook => draw_bench(hud, mut v),
+            .Furnish => draw_furniture(hud, mut v),
             .Talk(who) => draw_talk(hud, who, mut v),
             .Gift(_) => draw_gifts(hud, mut v),
             .Journal => draw_journal(hud, mut v),

@@ -182,7 +182,7 @@ test "whatever a quest asks to be made, an earlier quest has taught" {
                     assert taught_in_time(quest, .CanRose)
                     []
                 }
-                .Planted(_) => [],
+                .Planted(_) | .Furnished(_) => [],
             }
             for need in needed {
                 let .Some(recipe) = need.item.made_by() else { continue }
@@ -297,6 +297,9 @@ test "nobody's day puts them inside something that stands in their place" {
                 let dx = (stay.at.x - spot.x).to_i64()
                 let dz = (stay.at.z - spot.z).to_i64()
                 assert dx * dx + dz * dz > 1000i64 * 1000i64
+            }
+            for cell in zone.yard_cells() {
+                assert (stay.at.x - cell.x).abs() > YARD_PITCH_MM || (stay.at.z - cell.z).abs() > YARD_PITCH_MM
             }
             if zone.pond is .Some(pond) {
                 let dx = (stay.at.x - pond.at.x).to_i64()
@@ -419,4 +422,43 @@ test "everybody loves at least one dish, and nobody dislikes any" {
         }
         assert loved >= 1u32
     }
+}
+
+test "the yard is a grid of cells in front of the house, clear of everything that stands in the place" {
+    let zone = home_place().zone()
+    let cells = zone.yard_cells()
+    assert cells.len() == YARD_CELLS && cells.len() == (YARD_COLUMNS * YARD_ROWS).to_u64()
+    assert cells[1].x - cells[0].x == YARD_PITCH_MM && cells[YARD_COLUMNS.to_u64()].z - cells[0].z == YARD_PITCH_MM
+    let clearing = zone.clearing_mm.to_i64()
+    for cell in cells {
+        assert cell.x.to_i64() * cell.x.to_i64() + cell.z.to_i64() * cell.z.to_i64() < clearing * clearing
+        for fixed in zone.fixtures {
+            let dx = (cell.x - fixed.at.x).to_i64()
+            let dz = (cell.z - fixed.at.z).to_i64()
+            let keep = (fixed.what.radius_mm() + 300i32).to_i64()
+            assert dx * dx + dz * dz > keep * keep
+        }
+        for spot in zone.props() {
+            let dx = (cell.x - spot.x).to_i64()
+            let dz = (cell.z - spot.z).to_i64()
+            assert dx * dx + dz * dz > 1500i64 * 1500i64
+        }
+    }
+    assert Place.Meadow.zone().yard_cells().is_empty()
+}
+
+test "every piece of furniture can be made at a workbench, and a quest or a friend teaches it" {
+    let pieces = 0u32
+    for item in ITEMS {
+        if item.kind() != .Furniture { continue }
+        pieces += 1u32
+        let .Some(recipe) = item.made_by() else { assert false; continue }
+        assert recipe.station() == .Bench
+        let taught = false
+        for quest in QUESTS {
+            if quest.hands_over().contains(.Teach(recipe)) || quest.rewards().contains(.Teach(recipe)) { taught = true }
+        }
+        assert taught
+    }
+    assert pieces == 6u32
 }

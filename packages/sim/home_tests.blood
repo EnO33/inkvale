@@ -1,0 +1,138 @@
+namespace inkvale.sim
+
+/// A game in which the house is repaired and the traveller stands on the first cell of
+/// its yard with a stool and a table in the bag.
+priv fn in_the_yard() -> World {
+    let world = World.new()
+    for place in inkvale.content.PLACES { world.set_page(place, Away { stage: .Ink }) }
+    world.settle_in(inkvale.content.home_place(), Player {})
+    world.house_repaired = true
+    world.bag.add(.Stool, 1u32)
+    world.bag.add(.Table, 1u32)
+    let cells = world.zone.yard_cells()
+    world.put_player(Player { x: cells[0].x, z: cells[0].z - 400i32 })
+    world
+}
+
+test "the yard is only there once the house is repaired, and only where the house stands" {
+    let world = in_the_yard()
+    assert world.target() == .Some(.Cell(0))
+    world.house_repaired = false
+    assert world.target() == .None
+    assert world.apply(.Place { cell: 0, item: .Stool }) == [Event.Refused(.NothingThere)]
+    let elsewhere = World.new()
+    elsewhere.house_repaired = true
+    elsewhere.bag.add(.Stool, 1u32)
+    assert elsewhere.apply(.Place { cell: 0, item: .Stool }) == [Event.Refused(.NothingThere)]
+}
+
+test "an empty cell offers to be furnished only to a traveller carrying furniture" {
+    let world = in_the_yard()
+    assert world.offer(.Cell(0)) == .Some(.Furnish)
+    // With two kinds in the bag the player chooses; with one there is nothing to choose.
+    assert world.command(.Cell(0)) == .None
+    let _ = world.bag.take(.Table, 1u32)
+    assert world.command(.Cell(0)) == .Some(.Place { cell: 0, item: .Stool })
+    let _ = world.bag.take(.Stool, 1u32)
+    assert world.offer(.Cell(0)) == .None && world.target() == .None
+}
+
+test "a piece placed leaves the bag and stands in its cell; taken back, it is in the bag again" {
+    let world = in_the_yard()
+    assert world.apply(.Place { cell: 0, item: .Stool }) == [Event.Placed(.Stool)]
+    assert world.yard[0] == .Some(.Stool) && world.bag.count(.Stool) == 0u32 && world.furnished() == 1u32
+    assert world.offer(.Cell(0)) == .Some(.TakeBack(.Stool))
+    assert world.command(.Cell(0)) == .Some(.TakeBack(0))
+    // A taken cell takes nothing more.
+    assert world.apply(.Place { cell: 0, item: .Table }) == [Event.Refused(.PlotTaken)]
+    assert world.bag.count(.Table) == 1u32
+    assert world.apply(.TakeBack(0)) == [Event.TookBack(.Stool)]
+    assert world.yard[0] == .None && world.bag.count(.Stool) == 1u32 && world.furnished() == 0u32
+}
+
+test "only furniture from the bag can be placed, and only within reach" {
+    let world = in_the_yard()
+    world.bag.add(.Twig, 3u32)
+    assert world.apply(.Place { cell: 0, item: .Twig }) == [Event.Refused(.Lacking)]
+    assert world.apply(.Place { cell: 0, item: .Lantern }) == [Event.Refused(.Lacking)]
+    assert world.apply(.Place { cell: 14, item: .Stool }) == [Event.Refused(.TooFar)]
+    assert world.apply(.Place { cell: 99, item: .Stool }) == [Event.Refused(.NothingThere)]
+    assert world.apply(.TakeBack(0)) == [Event.Refused(.NothingThere)]
+    assert world.bag.count(.Stool) == 1u32 && world.furnished() == 0u32
+}
+
+test "the last change to the yard can be undone, once, from anywhere" {
+    let world = in_the_yard()
+    assert world.apply(.UndoYard) == [Event.Refused(.NothingThere)]
+    let _ = world.apply(.Place { cell: 0, item: .Stool })
+    world.put_player(Player {})
+    assert world.apply(.UndoYard) == [Event.TookBack(.Stool)]
+    assert world.yard[0] == .None && world.bag.count(.Stool) == 1u32
+    assert world.apply(.UndoYard) == [Event.Refused(.NothingThere)]
+    // Taking back is undone by putting the piece back where it stood.
+    let cells = world.zone.yard_cells()
+    world.put_player(Player { x: cells[0].x, z: cells[0].z - 400i32 })
+    let _ = world.apply(.Place { cell: 0, item: .Table })
+    let _ = world.apply(.TakeBack(0))
+    assert world.apply(.UndoYard) == [Event.Placed(.Table)]
+    assert world.yard[0] == .Some(.Table) && world.bag.count(.Table) == 0u32
+}
+
+test "an undo that can no longer be made is forgotten, and nothing is lost" {
+    let world = in_the_yard()
+    let _ = world.apply(.Place { cell: 0, item: .Stool })
+    let _ = world.apply(.TakeBack(0))
+    // The piece is given away before the undo.
+    let _ = world.bag.take(.Stool, 1u32)
+    assert world.apply(.UndoYard) == [Event.Refused(.NothingThere)]
+    assert world.yard[0] == .None && world.yard_undo == .None
+}
+
+test "the house is repaired once, by the quest that asks for planks and stone" {
+    let world = World.new()
+    let events: Vec<Event> = []
+    grant(mut world, .Ilse, .House, mut events)
+    grant(mut world, .Ilse, .House, mut events)
+    assert world.house_repaired && events == [Event.HouseRepaired]
+    assert inkvale.content.Quest.RoofAgain.rewards().contains(.House)
+}
+
+test "the goal for furnishing is a piece to make, then the first empty cell of the yard" {
+    let world = in_the_yard()
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    world.quests[inkvale.content.Quest.SomewhereToSit.index()] = .Begun
+    let cells = world.zone.yard_cells()
+    let .Some(goal) = world.goal() else { assert false; return }
+    assert goal.doing == .Furnish && goal.at == cells[0]
+    let _ = world.apply(.Place { cell: 0, item: .Stool })
+    assert world.quest_ready(.SomewhereToSit)
+    // For four pieces, with one standing and one in the bag, the next cell is the goal.
+    world.quests[inkvale.content.Quest.HomeNotHouse.index()] = .Begun
+    world.quests[inkvale.content.Quest.SomewhereToSit.index()] = .Done
+    let .Some(next) = world.goal() else { assert false; return }
+    assert next.doing == .Furnish && next.at == cells[1]
+    // With no furniture left in the bag, the goal is to make a piece the traveller knows.
+    let _ = world.bag.take(.Table, 1u32)
+    let _ = world.learn(.Stool)
+    world.bag.add(.Plank, 2u32)
+    let .Some(make) = world.goal() else { assert false; return }
+    assert make.doing == .Make(.Stool)
+}
+
+test "placing, taking back and undoing at random never makes or loses a piece" (seed: u64, mut random: std.Tape) {
+    let world = in_the_yard()
+    world.bag.add(.Rug, 2u32)
+    let cells = world.zone.yard_cells()
+    for _ in 0..80u32 {
+        let cell = random.pick(cells.len())
+        world.put_player(Player { x: cells[cell].x, z: cells[cell].z - 300i32 })
+        let held = world.bag.furniture()
+        match random.pick(3) {
+            0 => if !held.is_empty() { let _ = world.apply(.Place { cell, item: held[random.pick(held.len())] }) },
+            1 => { let _ = world.apply(.TakeBack(cell)) }
+            _ => { let _ = world.apply(.UndoYard) }
+        }
+        let pieces = world.furnished() + world.bag.count(.Stool) + world.bag.count(.Table) + world.bag.count(.Rug)
+        assert pieces == 4u32
+    }
+}
