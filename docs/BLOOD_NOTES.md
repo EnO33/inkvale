@@ -32,6 +32,18 @@ were seen again here.
   French thanks, or an item without a rarity, does not compile. The test that plays
   the game to the end is short because the simulation's goal is data too: walk to where
   it points, do what it says.
+- **Adding content is guided by the compiler.** A new villager, place or quest is a new
+  enum variant; `blood check` then lists every `match` that lacks an arm: her mesh, her
+  limbs' colours, her lines in English and in French, her quests' titles. Thirty-odd
+  places per villager, none forgotten.
+- **Struct fields with defaults** (`pub stage: Stage = .Pencil`) let a struct grow a
+  field without touching the places that build it.
+- **A refactor by the compiler.** Splitting a 700-line file into six, and turning one
+  world into four places, were both done by moving code and following `blood check`
+  until it was quiet; the tests then passed the first time in both cases.
+- **More lints that earned their keep**: `while_push_grow` (reserve before growing a
+  vector in a loop), `shadowed_param`, `conditional_assert` on a test whose checks sat
+  inside a loop that might not run.
 - **Versioned saves were cheap.** `std.json.Cursor` with `field`, `opt_str` and
   `opt_bool` reads five versions of a save in one function, each version's fields
   behind an `if version >= n`.
@@ -157,6 +169,47 @@ assert (pointer(s) ?? pointer).way == HERE   // found `Pointer`; expected a call
 
 Once a local is named like a function, the function is out of reach for the rest of
 the block. The error says what was found, which makes it quick to see.
+
+### A private method called from another file resolves to something else
+
+`priv fn Sound.index(sound) -> u64` in one file, `SOUNDS[i].index()` in a test file of
+the same package:
+
+```
+rejected trait_impl: no impl of `std.arena.Ordinal` for `inkvale.app.Sound`
+```
+
+The method is private to its file, so the call falls through to a trait method of the
+same name that the type does not implement. The message names the trait, not the
+privacy. Seen three times now; the fix each time was `pub` or a free function.
+
+### A closure that captures cannot be bound to a name
+
+```blood
+let sine = |t: u32| -> i32 { quarter[t.to_u64()] }   // captures `quarter`
+```
+
+```
+unsupported closure: a closure or function can be stored or returned only as a
+`fn(T) -> R`, and only if it captures nothing
+```
+
+A small free function took its place.
+
+### `str` has no `slice`
+
+Capitalising a first letter took `std.text.byte`, `std.text.ascii_upper`,
+`std.text.push_byte` and `std.text.strip_prefix` with a `catch`. `std.text.upper` exists
+for a whole string. A `str.split_at` or `str.slice` would have made it one line.
+
+### A float accumulator needs its type
+
+```blood
+let held = 0.0
+held = held * 0.985 + white * 0.015   // untyped_literal: the literal has no type from its slot
+```
+
+`let held: f32 = 0.0` fixes it. The message points at the later line, not the binding.
 
 ### Small missing conveniences
 

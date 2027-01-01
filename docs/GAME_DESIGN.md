@@ -76,9 +76,9 @@ names; each must be recognisable by silhouette (see the art direction).
 | --- | --- | --- | --- |
 | 1 | Maren Quill | Mapmaker who is redrawing the valley from memory | Tall, map tube across the back |
 | 1 | Bram Oatley | Seed keeper with a failing garden | Broad, apron, wheelbarrow |
-| 2 | Sidonie Vask | Dyer who makes pigment | Headscarf, stained hands, drying racks |
-| 2 | Tomas Reed | Fisher who will not go back on the water | Long rod, wading boots |
-| 2 | Ilse Harrow | Toolmaker | Leather apron, hammer at the hip |
+| 2 | Sidonie Vask | Dyer who makes pigment | Headscarf, apron, hands blue to the wrist |
+| 2 | Tomas Reed | Fisher who will not go back on the water | Lanky, wide hat, rod across the back, waders |
+| 2 | Ilse Harrow | Toolmaker | Square, leather apron, red band, hammer at the hip |
 | 3 | Pell | A child who flies kites to find the wind | Small, kite twice their size |
 | 3 | Corvina Ash | Cook who keeps the inn | Round, ladle, layered shawls |
 | 3 | Old Wren | Bell keeper who remembers the first drawing | Stooped, lantern on a staff |
@@ -252,6 +252,25 @@ finish everything by following the goal alone.
 
 **Sound.** Every effect is made by code: a tick for a button, a rustle for a pick, a
 chime for a quest. Effects and ambience have separate volumes, and sound can be off.
+
+**As built.**
+
+| What | Content |
+| --- | --- |
+| Places | The Meadow (workbench, garden); Hollow (workbench, stove, the house and its yard, woad); Mill Brook (the pond, the mill); Quarry Ridge (rocks, the forge). The Meadow opens onto Hollow once inked; Hollow onto the other two once inked |
+| Villagers | Sidonie (Hollow), Tomas (Mill Brook), Ilse (Quarry Ridge) |
+| Fish | Minnow and brook trout near the bank; mirror carp, and trout, in the deep water |
+| Rocks | Stone and clay (2 strikes), copper (3), quartz (4); whole again after 36 hours |
+| Tools | Reed rod, then long rod (2 copper, a plank, twine); pick, then tempered pick (3 copper, a quartz) |
+| Recipes at the workbench | Woad blue (3 woad), quarry ochre (2 clay), a plank (4 twigs), stool, table, shelf, flower pot, rug, lantern |
+| Dishes at the stove | Mint tea, bramble jam, radish salad, pea soup, grilled trout, carp stew |
+| Skills | Fishing (a longer bite, shoals back sooner), mining (a strike fewer, more stone and clay), cooking (by the pair) |
+| Restoration | Hollow: 3 inks; 2 blues, a yellow, a red. Mill Brook: 3 inks; 2 blues, 2 greens. Quarry Ridge: 3 inks; 2 ochres, a red, a green |
+| Quests | 22 more: four or five per new villager leading to their place inked and painted, three for cooking, three for the house, one for the carp |
+
+A test player who only follows the goal finishes all 32 quests and paints the four
+places in about 39 minutes of play, a little under four days of the valley (measured
+once, on 2027-01-01).
 
 ## What the game never does
 

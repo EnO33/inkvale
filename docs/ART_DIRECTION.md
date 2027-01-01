@@ -99,8 +99,25 @@ ink pass that turns washes and depth into the drawing. The look lives in
   and colour; expression is still to do.
 - **The wave's front** is broken up with the paper's own noise, which leaves islands of
   the old stage behind it for a moment. To judge in motion on a real screen.
+- **Shadows on walls.** The repaired house's whitewash reads blue-grey in its own
+  shade, with hatching over it. It may want a lighter hand on pale surfaces.
+- **Rocks are small** beside trees and read as pebbles from far off. To judge with a
+  person looking for copper.
 - **The goal's beacon** is the one object in the world that is interface, not place.
   It is inked like everything else; whether it reads as belonging is to be judged.
+
+## The places
+
+| Hollow | Mill Brook | Quarry Ridge |
+| --- | --- | --- |
+| ![Hollow painted](shots/m2-hollow-paint.jpg) | ![Mill Brook painted](shots/m2-brook-paint.jpg) | ![Quarry Ridge painted](shots/m2-ridge-paint.jpg) |
+| Trodden earth and pale cobbles, grass at the ragged edge. Warm. | Water: pale at the banks, deep in the middle, glints left as bare paper, an ink line at the shore (ADR 7). | Pale rock stained with rust, scree on the slopes, grass only in the hollows. |
+
+Each place has one idea of colour, so that arriving somewhere is seen at once even in
+ink: the Meadow is green, Hollow earth, Mill Brook blue, the Ridge stone and rust.
+
+**Turning the page.** Arriving in a place, the picture comes up on bare paper in half
+a second. It is the one transition in the game, and it is what a sketchbook does.
 
 ## Comparing changes
 
@@ -112,3 +129,4 @@ says here what changed and why.
 | --- | --- | --- |
 | 2027-01-01 | Milestone 0 baseline: the three stages | `m0-pencil.jpg`, `m0-ink.jpg`, `m0-paint.jpg` |
 | 2027-01-01 | Milestone 1: plants, props, the garden and two villagers in the scene; the stage is per pixel and spreads as a wave | `m1-pencil.jpg`, `m1-ink.jpg`, `m1-paint.jpg`, `m1-wave.jpg` |
+| 2027-01-01 | Milestone 2: three more places, each with its own ground wash; water; rocks; three more villagers | `m2-hollow-*.jpg`, `m2-brook-*.jpg`, `m2-ridge-*.jpg` |

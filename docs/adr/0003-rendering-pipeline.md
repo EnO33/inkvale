@@ -62,5 +62,5 @@ solids (`shapes.blood`); nothing is loaded.
   the art direction as an open question.
 - Whatever hides the character is cut away in the wash pass rather than faded, because
   there is no blending between the wash and what is behind it.
-- There is no transparency yet. Water and glass will need a blended pass after the wash
-  pass and the depth mode that tests without writing.
+- There is no transparency. Water turned out not to need it: see ADR 7. Glass, if
+  it ever comes, would need a blended pass after the wash pass.
