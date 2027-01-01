@@ -10,9 +10,11 @@ pub enum Plant {
     Bramble
     MintPatch
     Sunbells
+    /// The dyer's plant, whose leaves give a blue.
+    Woad
 }
 
-pub const PLANTS: [Plant; 6] = [.TwigPile, .Stones, .Reeds, .Bramble, .MintPatch, .Sunbells]
+pub const PLANTS: [Plant; 7] = [.TwigPile, .Stones, .Reeds, .Bramble, .MintPatch, .Sunbells, .Woad]
 
 /// What picking the plant gives.
 pub fn Plant.gives(plant: Plant) -> Item {
@@ -23,6 +25,7 @@ pub fn Plant.gives(plant: Plant) -> Item {
         .Bramble => .Berry,
         .MintPatch => .Mint,
         .Sunbells => .Sunbell,
+        .Woad => .Woad,
     }
 }
 

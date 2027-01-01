@@ -63,7 +63,7 @@ test "a new game is written as this text, which every later version must still r
     let text = encode_world(meadow())
     assert text.starts_with("{\"version\":6,\"tick\":0,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{\"meadow\":{\"seed\":20270101,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[0,0,")
     assert text.contains(",0]},\"hollow\":{\"seed\":20270202,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[]}},\"can\":\"none\",\"plots\":[null,null,null,null,null,null],\"recipes\":[],")
-    assert text.ends_with("\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"quests\":{}}")
+    assert text.ends_with("\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"sidonie\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"quests\":{}}")
 }
 
 test "a save of the first version is read as it was written" {

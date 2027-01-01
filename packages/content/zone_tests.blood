@@ -84,7 +84,7 @@ test "no recipe needs what it makes" {
         for need in recipe.needs() { assert need.item != made }
     }
     // Every recipe but the can's rose makes an item.
-    assert made_items == 6u32
+    assert made_items.to_u64() == RECIPES.len() - 1
 }
 
 test "a skill starts at level one and tops out at the top level" {
@@ -280,4 +280,53 @@ test "every wild plant grows somewhere, and a workbench stands somewhere" {
         }
     }
     for near in PLACES { assert bench_place(near).zone().bench.is_some() }
+}
+
+test "nobody's day puts them inside something that stands in their place" {
+    for who in VILLAGERS {
+        let zone = who.home().zone()
+        for stay in who.day() {
+            for fixed in zone.fixtures {
+                let dx = (stay.at.x - fixed.at.x).to_i64()
+                let dz = (stay.at.z - fixed.at.z).to_i64()
+                let keep = (fixed.what.radius_mm() + 500i32).to_i64()
+                assert dx * dx + dz * dz > keep * keep
+            }
+            for spot in [zone.easel, zone.bench ?? zone.easel] {
+                let dx = (stay.at.x - spot.x).to_i64()
+                let dz = (stay.at.z - spot.z).to_i64()
+                assert dx * dx + dz * dz > 1000i64 * 1000i64
+            }
+        }
+    }
+}
+
+test "what a place costs to restore can be made from what grows in places open by then" {
+    // A place is restored by someone who has reached it, so every place on the way
+    // there is open; what its stages use up must grow in one of those, or in itself.
+    let checked = 0u32
+    for place in PLACES {
+        let open: Vec<Place> = [place]
+        let here = place
+        for _ in 0..PLACES.len() {
+            if here == .Meadow { break }
+            here = here.towards(.Meadow)
+            open.push(here)
+        }
+        for stage in [Stage.Ink, Stage.Paint] {
+            for need in place.cost(stage) {
+                let .Some(recipe) = need.item.made_by() else { assert false; continue }
+                for part in recipe.needs() {
+                    let .Some(plant) = part.item.grows_on() else { continue }
+                    let found = false
+                    for near in open {
+                        if near.zone().plant_kinds.contains(plant) { found = true }
+                    }
+                    assert found
+                    checked += 1u32
+                }
+            }
+        }
+    }
+    assert checked >= 8u32
 }

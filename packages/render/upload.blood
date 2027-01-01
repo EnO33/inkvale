@@ -39,6 +39,10 @@ priv fn load(mut r: Renderer, mut f: Frame) {
         r.tree_vertices[k] = mesh.vertices
     }
     let plants = inkvale.content.PLANTS
+    r.plant_stand = Vec.filled(plants.len(), 0u32)
+    r.plant_pick = Vec.filled(plants.len(), 0u32)
+    r.plant_spots = Vec.filled(plants.len(), 0u32)
+    r.plant_ripe = Vec.filled(plants.len(), 0u32)
     for k in 0..plants.len() {
         let mesh = plant_mesh(plants[k])
         f.create_buffer(BUFFER_PLANT_STAND + k.to_u32(), mesh.stand.data())

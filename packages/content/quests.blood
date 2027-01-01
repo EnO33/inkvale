@@ -47,12 +47,17 @@ pub enum Quest {
     WaterMorning
     BetterCan
     PeasPot
+    HollowWelcome
+    TrueBlue
+    HollowInk
+    HollowPaint
 }
 
 /// Every quest. A villager offers theirs in this order.
-pub const QUESTS: [Quest; 10] = [
+pub const QUESTS: [Quest; 14] = [
     .FirstLines, .MeadowGives, .SteadyHand, .InkSurvey, .ColourReturns, .PosyDesk,
     .SeedsRemember, .WaterMorning, .BetterCan, .PeasPot,
+    .HollowWelcome, .TrueBlue, .HollowInk, .HollowPaint,
 ]
 
 pub fn Quest.index(quest: Quest) -> u64 {
@@ -67,6 +72,10 @@ pub fn Quest.index(quest: Quest) -> u64 {
         .WaterMorning => 7,
         .BetterCan => 8,
         .PeasPot => 9,
+        .HollowWelcome => 10,
+        .TrueBlue => 11,
+        .HollowInk => 12,
+        .HollowPaint => 13,
     }
 }
 
@@ -83,6 +92,10 @@ pub fn Quest.key(quest: Quest) -> str {
         .WaterMorning => "water-morning",
         .BetterCan => "better-can",
         .PeasPot => "peas-pot",
+        .HollowWelcome => "hollow-welcome",
+        .TrueBlue => "true-blue",
+        .HollowInk => "hollow-ink",
+        .HollowPaint => "hollow-paint",
     }
 }
 
@@ -91,6 +104,7 @@ pub fn Quest.giver(quest: Quest) -> Who {
     match quest {
         .FirstLines | .MeadowGives | .SteadyHand | .InkSurvey | .ColourReturns | .PosyDesk => .Maren,
         .SeedsRemember | .WaterMorning | .BetterCan | .PeasPot => .Bram,
+        .HollowWelcome | .TrueBlue | .HollowInk | .HollowPaint => .Sidonie,
     }
 }
 
@@ -107,6 +121,11 @@ pub fn Quest.after(quest: Quest) -> Vec<Quest> {
         // The rose needs twine, which Maren teaches.
         .BetterCan => [.WaterMorning, .MeadowGives],
         .PeasPot => [.BetterCan],
+        // Hollow opens once the Meadow is whole again.
+        .HollowWelcome => [.ColourReturns],
+        .TrueBlue => [.HollowWelcome],
+        .HollowInk => [.TrueBlue],
+        .HollowPaint => [.HollowInk],
     }
 }
 
@@ -145,6 +164,10 @@ pub fn Quest.asks(quest: Quest) -> Vec<Ask> {
         .WaterMorning => [.Bring { item: .Radish, count: 2u32 }],
         .BetterCan => [.RoseOnCan],
         .PeasPot => [.Bring { item: .Peas, count: 3u32 }],
+        .HollowWelcome => [],
+        .TrueBlue => [.Bring { item: .Woad, count: 3u32 }],
+        .HollowInk => [.Drawn { place: .Hollow, stage: .Ink }],
+        .HollowPaint => [.Drawn { place: .Hollow, stage: .Paint }],
     }
 }
 
@@ -171,6 +194,10 @@ pub fn Quest.rewards(quest: Quest) -> Vec<Grant> {
         .WaterMorning => [.Items { item: .PeaSeed, count: 3u32 }, .Friendship(5u32)],
         .BetterCan => [.Friendship(10u32)],
         .PeasPot => [.Items { item: .RadishSeed, count: 3u32 }, .Friendship(15u32)],
+        .HollowWelcome => [.Friendship(5u32)],
+        .TrueBlue => [.Teach(.BluePigment), .Friendship(5u32)],
+        .HollowInk => [.Friendship(10u32)],
+        .HollowPaint => [.Friendship(20u32)],
     }
 }
 

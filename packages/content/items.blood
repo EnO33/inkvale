@@ -19,12 +19,14 @@ pub enum Item {
     GreenPigment
     RedPigment
     Posy
+    Woad
+    BluePigment
 }
 
 /// Every item, in the order inventories and saves count them.
-pub const ITEMS: [Item; 16] = [
+pub const ITEMS: [Item; 18] = [
     .Twig, .Pebble, .Reed, .Berry, .Mint, .Sunbell, .RadishSeed, .PeaSeed, .Radish, .Peas,
-    .Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy,
+    .Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .Woad, .BluePigment,
 ]
 
 /// Where an item comes from, which is how an inventory groups it.
@@ -63,23 +65,25 @@ pub fn Item.index(item: Item) -> u64 {
         .GreenPigment => 13,
         .RedPigment => 14,
         .Posy => 15,
+        .Woad => 16,
+        .BluePigment => 17,
     }
 }
 
 pub fn Item.kind(item: Item) -> ItemKind {
     match item {
-        .Twig | .Pebble | .Reed | .Berry | .Mint | .Sunbell => .Foraged,
+        .Twig | .Pebble | .Reed | .Berry | .Mint | .Sunbell | .Woad => .Foraged,
         .RadishSeed | .PeaSeed => .Seed,
         .Radish | .Peas => .Crop,
-        .Twine | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .Posy => .Made,
+        .Twine | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .Posy => .Made,
     }
 }
 
 pub fn Item.rarity(item: Item) -> Rarity {
     match item {
         .Twig | .Pebble | .Reed | .Berry | .RadishSeed | .Radish | .Twine => .Common,
-        .Mint | .Sunbell | .PeaSeed | .Peas | .Ink => .Uncommon,
-        .YellowPigment | .GreenPigment | .RedPigment | .Posy => .Rare,
+        .Mint | .Sunbell | .PeaSeed | .Peas | .Ink | .Woad => .Uncommon,
+        .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .Posy => .Rare,
     }
 }
 
@@ -102,6 +106,8 @@ pub fn Item.key(item: Item) -> str {
         .GreenPigment => "green-pigment",
         .RedPigment => "red-pigment",
         .Posy => "posy",
+        .Woad => "woad",
+        .BluePigment => "blue-pigment",
     }
 }
 

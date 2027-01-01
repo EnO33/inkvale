@@ -13,6 +13,31 @@ priv fn french_title(quest: inkvale.content.Quest) -> str {
         .WaterMorning => "De l'eau, chaque matin",
         .BetterCan => "Un meilleur arrosoir",
         .PeasPot => "Des pois pour la marmite",
+        .HollowWelcome => "Du monde sur la place",
+        .TrueBlue => "Un vrai bleu",
+        .HollowInk => "Des traits pour le Creux",
+        .HollowPaint => "Jour de lessive",
+    }
+}
+
+/// What a quest asks, as the journal lists it.
+priv fn french_ask(quest: inkvale.content.Quest) -> str {
+    let asks = quest.asks()
+    let who = name(quest.giver())
+    if asks.is_empty() { return "Rencontrer ${who}" }
+    let brought: Vec<inkvale.content.Need> = []
+    for ask in asks {
+        if ask is .Bring { item, count } { brought.push(inkvale.content.Need { item, count }) }
+    }
+    match asks[0] {
+        .Bring { .. } => "Apporter à ${who} ${french_needs(brought)}",
+        .Planted(plots) => "Semer ${plots} parcelles du jardin",
+        .Drawn { place, stage } => match stage {
+            .Pencil => "Esquisser ${french_place_in_sentence(place)} à son chevalet",
+            .Ink => "Encrer ${french_place_in_sentence(place)} à son chevalet, avec ${french_needs(place.cost(stage))}",
+            .Paint => "Peindre ${french_place_in_sentence(place)} à son chevalet, avec ${french_needs(place.cost(stage))}",
+        },
+        .RoseOnCan => "Monter une pomme sur votre arrosoir, à l'établi",
     }
 }
 
@@ -67,6 +92,25 @@ priv fn french_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.Be
             .Ask => "J'ai une marmite à la maison qui est vide depuis trop longtemps. Trois portions de petits pois la rempliraient bien.",
             .Remind => "Trois portions de petits pois. Ça prend son temps, les pois.",
             .Thanks => "Voilà le souper, et un bon. Le jardin est en de meilleures mains que les miennes, je crois.",
+        },
+        .HollowWelcome => match beat {
+            .Ask | .Remind => "Approchez, que je vous regarde.",
+            .Thanks => "Alors c'est vous qui avez remis la Prairie d'aplomb. Le Creux en aurait bien besoin, et j'ai justement un bleu en tête.",
+        },
+        .TrueBlue => match beat {
+            .Ask => "Toutes les couleurs du Creux ont viré au même gris. Commençons par la plus difficile à trouver. Apportez-moi 3 feuilles de guède\u{00a0}: elle pousse autour de la place, en rosette de longues feuilles.",
+            .Remind => "Trois feuilles de guède. Longues, d'un vert bleuté, au ras du sol. Vous les reconnaîtrez.",
+            .Thanks => "Nous y voilà. On les broie, on les laisse tremper, et regardez\u{00a0}: vert, puis jaune, puis bleu dès que l'air s'en mêle. Vous savez maintenant faire le bleu guède. Ma table est la vôtre.",
+        },
+        .HollowInk => match beat {
+            .Ask => "Maren a laissé un chevalet près du chemin. Le Creux est tout au crayon, et le crayon, ça bave. Trois flacons d'encre devraient fixer ses traits.",
+            .Remind => "Trois flacons d'encre de mûre, puis le chevalet. Les mûres sont restées à la Prairie.",
+            .Thanks => "Regardez ces vieux murs. Tous de travers, et tous à leur place. Passons à ce qui m'occupe.",
+        },
+        .HollowPaint => match beat {
+            .Ask => "La couleur, enfin. Deux godets de bleu guède, un de jaune clochette, un de rouge mûre, et le chevalet fera le reste.",
+            .Remind => "Deux bleus, un jaune, un rouge. Mes séchoirs ont assez attendu.",
+            .Thanks => "Oh, mes étoffes\u{00a0}! Bleues comme au premier jour. Vous avez rendu au Creux son jour de lessive. Merci, du fond du cœur.",
         },
     }
 }

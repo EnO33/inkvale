@@ -127,6 +127,26 @@ priv fn sunbells() -> PlantMesh {
     PlantMesh { stand, pick }
 }
 
+/// A rosette of long blue-green leaves lying outwards, the inner ones upright and
+/// ready to pick.
+priv fn woad() -> PlantMesh {
+    let stand = Mesh.new()
+    let pick = Mesh.new()
+    let outer = Paint { color: rgb(0.42, 0.60, 0.56), ink: INK_PLANT }
+    for i in 0..7u32 {
+        let turn = i.to_f32() * 0.9
+        let lie = math.Mat4.from_rotation_y(turn).mul(at(0.0, 0.03, 0.16)).mul(math.Mat4.from_rotation_x(1.25))
+        stand.blob(Blob { centre: lie.transform_point3(rgb(0.0, 0.0, 0.0)), radii: rgb(0.06, 0.02, 0.17), bands: 3u32, sides: 6u32 }, outer)
+    }
+    let inner = Paint { color: rgb(0.50, 0.70, 0.66), ink: INK_PICK, sway: 0.08 }
+    for i in 0..4u32 {
+        let turn = i.to_f32() * 1.6 + 0.4
+        let place = stem(mut pick, 0.05 * std.f32.cos(turn), 0.05 * std.f32.sin(turn), 0.2, 0.01, 0.3, turn, inner)
+        pick.blob(Blob { centre: place.transform_point3(rgb(0.0, 0.2, 0.0)), radii: rgb(0.045, 0.11, 0.02), bands: 4u32, sides: 6u32 }, inner)
+    }
+    PlantMesh { stand, pick }
+}
+
 /// The meshes of a wild plant.
 pub fn plant_mesh(plant: inkvale.content.Plant) -> PlantMesh {
     match plant {
@@ -136,5 +156,6 @@ pub fn plant_mesh(plant: inkvale.content.Plant) -> PlantMesh {
         .Bramble => bramble(),
         .MintPatch => mint_patch(),
         .Sunbells => sunbells(),
+        .Woad => woad(),
     }
 }

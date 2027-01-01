@@ -42,12 +42,13 @@ test "the bag counts what goes in and refuses to give what it lacks" {
 test "the meadow grows every plant it asks for, the same number of each kind" {
     let world = valley()
     assert world.nodes.len() == inkvale.content.Place.Meadow.zone().plants.to_u64()
+    let kinds = world.zone.plant_kinds
     for plant in inkvale.content.PLANTS {
-        let count = 0u32
+        let count: u64 = 0
         for i in 0..world.nodes.len() {
-            if world.nodes[i].plant == plant { count += 1u32 }
+            if world.nodes[i].plant == plant { count += 1 }
         }
-        assert count == inkvale.content.Place.Meadow.zone().plants / 6u32
+        assert count == if kinds.contains(plant) { world.nodes.len() / kinds.len() } else { 0 }
     }
 }
 

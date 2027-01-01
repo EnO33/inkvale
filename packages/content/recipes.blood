@@ -10,9 +10,10 @@ pub enum Recipe {
     RedPigment
     Posy
     CanRose
+    BluePigment
 }
 
-pub const RECIPES: [Recipe; 7] = [.Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .CanRose]
+pub const RECIPES: [Recipe; 8] = [.Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .CanRose, .BluePigment]
 
 /// A number of one item that a recipe uses up.
 @derive(Copy, Eq, Show)
@@ -39,6 +40,7 @@ pub fn Recipe.index(recipe: Recipe) -> u64 {
         .RedPigment => 4,
         .Posy => 5,
         .CanRose => 6,
+        .BluePigment => 7,
     }
 }
 
@@ -51,6 +53,7 @@ pub fn Recipe.makes(recipe: Recipe) -> Product {
         .RedPigment => .Made(.RedPigment),
         .Posy => .Made(.Posy),
         .CanRose => .CanRose,
+        .BluePigment => .Made(.BluePigment),
     }
 }
 
@@ -63,6 +66,7 @@ pub fn Recipe.needs(recipe: Recipe) -> Vec<Need> {
         .RedPigment => [Need { item: .Berry, count: 3u32 }],
         .Posy => [Need { item: .Sunbell, count: 3u32 }, Need { item: .Twine, count: 1u32 }],
         .CanRose => [Need { item: .Pebble, count: 3u32 }, Need { item: .Twine, count: 1u32 }],
+        .BluePigment => [Need { item: .Woad, count: 3u32 }],
     }
 }
 
@@ -76,6 +80,7 @@ pub fn Recipe.key(recipe: Recipe) -> str {
         .RedPigment => "red-pigment",
         .Posy => "posy",
         .CanRose => "can-rose",
+        .BluePigment => "blue-pigment",
     }
 }
 

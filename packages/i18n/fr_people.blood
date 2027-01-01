@@ -35,5 +35,20 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
             },
             .Enough | .Quest { .. } => "Gardez-le pour demain. On me gâte assez comme ça.",
         },
+        .Sidonie => match line {
+            .Hello => "Un visage qui a des couleurs\u{00a0}! Je suis Sidonie. Je teins les étoffes, du moins je les teignais, tant qu'il restait des couleurs. Bienvenue au Creux, tel qu'il est.",
+            .Chat(turn) => match turn {
+                0u32 => "Le gris n'est pas une couleur. C'est une couleur qui a renoncé.",
+                1u32 => "La guède empeste dans la cuve, je vous préviens. Le bleu en vaut la peine.",
+                _ => "Maren trace le trait. Moi, j'aime mieux le remplir.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Ça, c'est une couleur. Regardez-moi ça\u{00a0}! J'en pleurerais.",
+                .Likes => "Il y a une teinture là-dedans. Merci.",
+                .Neutral => "C'est gentil. Je le mets de côté.",
+                .Dislikes => "Hum. Ça fera un beau gris, je suppose.",
+            },
+            .Enough | .Quest { .. } => "Demain, voulez-vous. Mes étagères ne sont pas sans fin.",
+        },
     }
 }

@@ -20,6 +20,30 @@ pub enum Ground {
     Village
 }
 
+/// Something large that stands in a place for good.
+@derive(Copy, Eq, Show)
+pub enum Fixture {
+    /// The traveller's house.
+    House
+    /// The dyer's drying racks.
+    Racks
+}
+
+/// The radius of the circle a fixture keeps clear of feet.
+pub fn Fixture.radius_mm(fixture: Fixture) -> i32 {
+    match fixture {
+        .House => 2700i32,
+        .Racks => 1000i32,
+    }
+}
+
+/// A fixture and where it stands.
+@derive(Copy, Eq, Show)
+pub struct Fixed {
+    pub what: Fixture
+    pub at: Spot
+}
+
 /// A signpost where one place leads to another.
 @derive(Copy, Eq, Show)
 pub struct Exit {
@@ -62,6 +86,8 @@ pub struct Zone {
     pub garden: Option<Spot>
     /// The signposts to the neighbouring places.
     pub exits: Vec<Exit>
+    /// What else stands here for good.
+    pub fixtures: Vec<Fixed>
 }
 
 pub const PLOT_ROWS: u32 = 2u32
@@ -86,6 +112,7 @@ pub fn Zone.props(z: Zone) -> Vec<Spot> {
     let placed: Vec<Spot> = [z.easel]
     if z.bench is .Some(bench) { placed.push(bench) }
     for exit in z.exits { placed.push(exit.at) }
+    for fixed in z.fixtures { placed.push(fixed.at) }
     placed
 }
 
