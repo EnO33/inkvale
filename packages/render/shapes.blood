@@ -1,0 +1,106 @@
+/// The solids everything in the valley is built from: turned shapes and lumpy blobs.
+namespace inkvale.render
+
+/// One ring of a turned shape: a circle of `radius` at height `y` around the y axis.
+@derive(Copy, Eq)
+pub struct Ring {
+    pub y: f32
+    pub radius: f32
+}
+
+/// A point on the unit circle in the ground plane, `step` of `steps` around it.
+priv fn around(step: u32, steps: u32) -> (f32, f32) {
+    let (sin, cos) = std.f32.sin_cos(std.f32.TAU * step.to_f32() / steps.to_f32())
+    (cos, sin)
+}
+
+/// Adds a shape turned around the y axis through `rings`, bottom to top, then moved by
+/// `place`. Ends with a radius are closed by a flat cap; ends without one are a point.
+pub fn Mesh.lathe(mut m: Mesh, rings: [Ring], sides: u32, place: math.Mat4, paint: Paint) {
+    for i in 1..rings.len() {
+        let low = rings[i - 1]
+        let high = rings[i]
+        let rise = high.y - low.y
+        let lean = low.radius - high.radius
+        for side in 0..sides {
+            let (ax, az) = around(side, sides)
+            let (bx, bz) = around(side + 1u32, sides)
+            let from = math.Vec3 { x: ax * rise, y: lean, z: az * rise }.normalize_or_zero()
+            let to = math.Vec3 { x: bx * rise, y: lean, z: bz * rise }.normalize_or_zero()
+            m.patch(
+                placed(place, ax * low.radius, low.y, az * low.radius, from),
+                placed(place, ax * high.radius, high.y, az * high.radius, from),
+                placed(place, bx * high.radius, high.y, bz * high.radius, to),
+                placed(place, bx * low.radius, low.y, bz * low.radius, to),
+                paint,
+            )
+        }
+    }
+    m.cap(rings[0], sides, place, paint, math.Vec3.NEG_Y)
+    m.cap(rings[rings.len() - 1], sides, place, paint, math.Vec3.Y)
+}
+
+priv fn placed(place: math.Mat4, x: f32, y: f32, z: f32, normal: math.Vec3) -> Corner {
+    Corner {
+        at: place.transform_point3(math.Vec3 { x, y, z }),
+        normal: place.transform_vector3(normal).normalize_or_zero(),
+    }
+}
+
+/// Closes the end of a turned shape with a flat disc facing `facing`.
+priv fn Mesh.cap(mut m: Mesh, ring: Ring, sides: u32, place: math.Mat4, paint: Paint, facing: math.Vec3) {
+    if ring.radius <= 0.0 { return }
+    let centre = placed(place, 0.0, ring.y, 0.0, facing)
+    for side in 0..sides {
+        let (ax, az) = around(side, sides)
+        let (bx, bz) = around(side + 1u32, sides)
+        m.triangle(
+            centre,
+            placed(place, ax * ring.radius, ring.y, az * ring.radius, facing),
+            placed(place, bx * ring.radius, ring.y, bz * ring.radius, facing),
+            paint,
+        )
+    }
+}
+
+/// A rounded mass: an ellipsoid whose surface is pushed in and out at random, which is
+/// what keeps foliage from looking like balloons.
+@derive(Copy, Eq)
+pub struct Blob {
+    pub centre: math.Vec3
+    pub radii: math.Vec3
+    /// How far the surface strays from the ellipsoid, as a fraction of its radius.
+    pub lumps: f32 = 0.0
+    pub seed: u32 = 0u32
+    pub bands: u32 = 6u32
+    pub sides: u32 = 10u32
+}
+
+/// The corner of a blob at `band` (0 at the bottom pole) and `side` around it.
+priv fn Blob.corner(b: Blob, band: u32, side: u32) -> Corner {
+    let (sin_lat, cos_lat) = std.f32.sin_cos(std.f32.PI * band.to_f32() / b.bands.to_f32())
+    let (cx, cz) = around(side % b.sides, b.sides)
+    let out = math.Vec3 { x: cx * sin_lat, y: -cos_lat, z: cz * sin_lat }
+    // Both poles are one point each, whatever the side.
+    let column = if band == 0u32 || band == b.bands { 0u32 } else { side % b.sides }
+    let stray = 1.0 + b.lumps * noise.cell_hash01(b.seed * 977u32 + band * 61u32 + column, 0u32) * 2.0 - b.lumps
+    Corner {
+        at: b.centre.add(out.mul(b.radii).scale(stray)),
+        normal: out.div(b.radii).normalize_or_zero(),
+    }
+}
+
+/// Adds a blob.
+pub fn Mesh.blob(mut m: Mesh, b: Blob, paint: Paint) {
+    for band in 0..b.bands {
+        for side in 0..b.sides {
+            m.patch(
+                b.corner(band, side),
+                b.corner(band + 1u32, side),
+                b.corner(band + 1u32, side + 1u32),
+                b.corner(band, side + 1u32),
+                paint,
+            )
+        }
+    }
+}

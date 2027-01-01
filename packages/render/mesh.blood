@@ -1,0 +1,73 @@
+/// Triangle lists in the vertex layout every scene shader reads.
+namespace inkvale.render
+
+/// Floats per vertex: position, normal, colour, then outline group and sway.
+pub const VERTEX_FLOATS: u32 = 11u32
+pub const VERTEX_BYTES: u32 = 44u32
+
+/// How a surface is painted and outlined.
+@derive(Copy, Eq)
+pub struct Paint {
+    pub color: math.Vec3
+    /// Outline group: the ink pass draws a line where two groups meet.
+    pub ink: u32
+    /// How far a gust carries the surface sideways, per metre of height above the
+    /// model's origin. Zero for anything rigid.
+    pub sway: f32 = 0.0
+}
+
+/// A colour from its red, green and blue parts.
+pub fn rgb(r: f32, g: f32, b: f32) -> math.Vec3 {
+    math.Vec3 { x: r, y: g, z: b }
+}
+
+/// A growing list of triangles, three vertices each.
+pub struct Mesh {
+    priv bytes: std.bytes.Bytes
+    pub vertices: u32
+}
+
+pub fn Mesh.new() -> Mesh {
+    Mesh { bytes: std.bytes.Bytes.new(), vertices: 0u32 }
+}
+
+/// The vertex data as the GPU takes it.
+pub fn Mesh.data(m: Mesh) -> [u8] {
+    m.bytes.view_of()
+}
+
+priv fn push_vec3(mut bytes: std.bytes.Bytes, v: math.Vec3) {
+    bytes.push_u32_le(std.f32.to_bits(v.x))
+    bytes.push_u32_le(std.f32.to_bits(v.y))
+    bytes.push_u32_le(std.f32.to_bits(v.z))
+}
+
+/// Adds one vertex; every third one completes a triangle.
+pub fn Mesh.vertex(mut m: Mesh, at: math.Vec3, normal: math.Vec3, paint: Paint) {
+    push_vec3(mut m.bytes, at)
+    push_vec3(mut m.bytes, normal)
+    push_vec3(mut m.bytes, paint.color)
+    m.bytes.push_u32_le(std.f32.to_bits(paint.ink.to_f32()))
+    m.bytes.push_u32_le(std.f32.to_bits(paint.sway * std.f32.max(at.y, 0.0)))
+    m.vertices += 1u32
+}
+
+/// A corner of a smooth surface: where it is and which way the surface faces there.
+@derive(Copy, Eq)
+pub struct Corner {
+    pub at: math.Vec3
+    pub normal: math.Vec3
+}
+
+/// Adds a triangle shaded smoothly between its corners.
+pub fn Mesh.triangle(mut m: Mesh, a: Corner, b: Corner, c: Corner, paint: Paint) {
+    m.vertex(a.at, a.normal, paint)
+    m.vertex(b.at, b.normal, paint)
+    m.vertex(c.at, c.normal, paint)
+}
+
+/// Adds the two triangles of a four-cornered patch, corners given in order around it.
+pub fn Mesh.patch(mut m: Mesh, a: Corner, b: Corner, c: Corner, d: Corner, paint: Paint) {
+    m.triangle(a, b, c, paint)
+    m.triangle(a, c, d, paint)
+}

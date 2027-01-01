@@ -1,0 +1,192 @@
+namespace inkvale.render
+
+priv fn meadow() -> inkvale.sim.World {
+    inkvale.sim.World.new(inkvale.content.MEADOW)
+}
+
+priv fn close(a: f32, b: f32) -> bool {
+    std.f32.abs(a - b) < 0.001
+}
+
+/// A float read back from vertex data.
+priv fn float_at(bytes: [u8], index: u64) -> f32 {
+    let at = index * 4
+    let bits = bytes[at].to_u32() | (bytes[at + 1].to_u32() << 8u32) | (bytes[at + 2].to_u32() << 16u32) | (bytes[at + 3].to_u32() << 24u32)
+    std.f32.from_bits(bits)
+}
+
+test "a mesh stores eleven floats per vertex" {
+    let m = Mesh.new()
+    m.vertex(rgb(1.0, 2.0, 3.0), math.Vec3.Y, Paint { color: rgb(0.1, 0.2, 0.3), ink: 7u32, sway: 0.5 })
+    assert m.vertices == 1u32
+    assert m.data().len() == VERTEX_BYTES.to_u64()
+    assert VERTEX_BYTES == VERTEX_FLOATS * 4u32
+    assert float_at(m.data(), 0) == 1.0 && float_at(m.data(), 2) == 3.0
+    assert float_at(m.data(), 4) == 1.0
+    assert close(float_at(m.data(), 8), 0.3)
+    assert float_at(m.data(), 9) == 7.0
+    // Sway grows with height: half a unit per metre, two metres up.
+    assert float_at(m.data(), 10) == 1.0
+}
+
+test "nothing sways below the ground" {
+    let m = Mesh.new()
+    m.vertex(rgb(0.0, -2.0, 0.0), math.Vec3.Y, Paint { color: rgb(0.0, 0.0, 0.0), ink: 1u32, sway: 0.5 })
+    assert float_at(m.data(), 10) == 0.0
+}
+
+test "every mesh is whole triangles" {
+    for kind in inkvale.content.TREE_KINDS {
+        let tree = tree_mesh(kind)
+        assert tree.vertices > 0u32 && tree.vertices % 3u32 == 0u32
+    }
+    let (figure, _) = figure_mesh()
+    assert figure.vertices % 3u32 == 0u32
+}
+
+test "a lathe has two triangles per side and segment, plus its caps" {
+    let m = Mesh.new()
+    m.lathe([Ring { y: 0.0, radius: 1.0 }, Ring { y: 1.0, radius: 1.0 }, Ring { y: 2.0, radius: 0.0 }], 8u32, math.Mat4.IDENTITY, Paint { color: rgb(1.0, 1.0, 1.0), ink: 1u32 })
+    // Two segments of eight sides, and one cap at the bottom: the top is a point.
+    assert m.vertices == (2u32 * 8u32 * 2u32 + 8u32) * 3u32
+}
+
+test "the figure's parts fill its buffer exactly" {
+    let (figure, parts) = figure_mesh()
+    assert parts.body.first == 0u32
+    assert parts.leg.first == parts.body.count
+    assert parts.arm.first == parts.body.count + parts.leg.count
+    assert parts.arm.first + parts.arm.count == figure.vertices
+}
+
+test "the ground mesh has two triangles per cell and meets the simulation's heights" {
+    let world = meadow()
+    let ground = ground_mesh(world)
+    let cells = world.terrain.cells
+    assert ground.vertices == cells * cells * 6u32
+    // The first vertex is the corner of least x and z.
+    let half = metres(world.terrain.half_mm())
+    assert float_at(ground.data(), 0) == -half && float_at(ground.data(), 2) == -half
+    assert close(float_at(ground.data(), 1), metres(world.terrain.corner(0u32, 0u32)))
+}
+
+test "a standing figure keeps its legs straight and a walking one swings them apart" {
+    let (_, parts) = figure_mesh()
+    let still = Pose { at: math.Vec3.ZERO, yaw: 0.0, walked: 0.65, gait: 0.0 }
+    let foot = rgb(0.0, -0.8, 0.0)
+    let left = still.limbs(parts)[1].place.transform_point3(foot)
+    let right = still.limbs(parts)[2].place.transform_point3(foot)
+    assert close(left.z, 0.0) && close(right.z, 0.0)
+    let walking = Pose { gait: 1.0, ..still }
+    let ahead = walking.limbs(parts)[1].place.transform_point3(foot)
+    let behind = walking.limbs(parts)[2].place.transform_point3(foot)
+    assert std.f32.abs(ahead.z - behind.z) > 0.5
+    assert close(ahead.z, -behind.z)
+}
+
+test "the figure stands where its pose says, turned the way it faces" {
+    let (_, parts) = figure_mesh()
+    let pose = Pose { at: rgb(3.0, 1.0, -2.0), yaw: std.f32.HALF_PI, walked: 0.0, gait: 0.0 }
+    let nose = pose.limbs(parts)[0].place.transform_point3(rgb(0.0, 0.0, 1.0))
+    // Facing +x: a point one metre ahead of the body is one metre further along x.
+    assert close(nose.x, 4.0) && close(nose.y, 1.0) && close(nose.z, -2.0)
+}
+
+test "the camera looks at its focus from behind" {
+    let camera = Camera { focus: rgb(1.0, 2.0, 3.0), yaw: 0.0, pitch: 0.0, distance: 5.0 }
+    let eye = camera.eye()
+    assert close(eye.x, 1.0) && close(eye.y, 2.0) && close(eye.z, -2.0)
+    let raised = Camera { pitch: std.f32.HALF_PI, ..camera }.eye()
+    assert close(raised.y, 7.0) && close(raised.z, 3.0)
+}
+
+test "pushing the stick up walks away from the camera, right walks to its right" {
+    let north = Camera { focus: math.Vec3.ZERO, yaw: 0.0, pitch: 0.3, distance: 8.0 }
+    let (ahead_x, ahead_z) = north.ground_push(0.0, 1.0)
+    assert close(ahead_x, 0.0) && close(ahead_z, 1.0)
+    // Seen from behind, looking along +z, screen right is -x.
+    let (right_x, right_z) = north.ground_push(1.0, 0.0)
+    assert close(right_x, -1.0) && close(right_z, 0.0)
+    let east = Camera { yaw: std.f32.HALF_PI, ..north }
+    let (turned_x, turned_z) = east.ground_push(0.0, 1.0)
+    assert close(turned_x, 1.0) && close(turned_z, 0.0)
+}
+
+test "the focus projects to the middle of the screen, in front of the camera" {
+    let camera = Camera { focus: rgb(4.0, 1.0, -7.0), yaw: 0.7, pitch: 0.3, distance: 8.0 }
+    let clip = camera.view_proj(0.5).mul_vec4(math.Vec4 { x: 4.0, y: 1.0, z: -7.0, w: 1.0 })
+    assert close(clip.x / clip.w, 0.0) && close(clip.y / clip.w, 0.0)
+    assert close(clip.w, 8.0)
+}
+
+test "the paper is a full sheet that is neither flat nor clipped" {
+    let paper = paint_paper()
+    assert paper.len() == (PAPER_PX * PAPER_PX * 4u32).to_u64()
+    let darkest = 255u8
+    let lightest = 0u8
+    let i: u64 = 0
+    while i < paper.len() {
+        darkest = std.num.min(darkest, paper[i])
+        lightest = std.num.max(lightest, paper[i])
+        i += 4
+    }
+    assert lightest - darkest > 100u8
+}
+
+priv fn test_view(detail: Detail) -> View {
+    View {
+        css_w: 390.0,
+        css_h: 844.0,
+        detail,
+        time_s: 1.0,
+        camera: Camera { focus: rgb(0.0, 2.0, 0.0), yaw: 0.0, pitch: 0.3, distance: 8.5 },
+        pose: Pose { at: math.Vec3.ZERO, yaw: 0.0, walked: 0.0, gait: 0.0 },
+        stage: 2.0,
+        stick: .None,
+    }
+}
+
+test "the first frame uploads the world and later frames do not" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 2.0, shadow_px: 1024u32, directions: 8u32 }
+    let first = renderer.draw(world, test_view(detail))
+    let second = renderer.draw(world, test_view(detail))
+    // The ground alone is over a megabyte of vertices; a steady frame is a few kilobytes.
+    assert first.len() > 1000000
+    assert second.len() < 8000
+    assert renderer.draw(world, test_view(detail)) == second
+}
+
+test "a lost context uploads everything again" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let first = renderer.draw(world, test_view(detail))
+    renderer.reset()
+    assert renderer.draw(world, test_view(detail)) == first
+}
+
+test "changing the detail rebuilds the targets without uploading the world again" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let low = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let high = Detail { scale: 2.0, shadow_px: 2048u32, directions: 8u32 }
+    let _ = renderer.draw(world, test_view(low))
+    let steady = renderer.draw(world, test_view(low))
+    let switched = renderer.draw(world, test_view(high))
+    assert switched.len() > steady.len()
+    assert switched.len() < 8000
+}
+
+test "every tree of the zone is drawn once" {
+    let world = meadow()
+    let total = 0u32
+    for kind in inkvale.content.TREE_KINDS {
+        let stands = std.bytes.Bytes.new()
+        let count = push_stands(mut stands, world, kind)
+        assert stands.len() == (count * INSTANCE_BYTES).to_u64()
+        total += count
+    }
+    assert total.to_u64() == world.trees.len()
+}

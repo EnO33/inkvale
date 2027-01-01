@@ -1,0 +1,47 @@
+/// The camera that follows the character from behind and above.
+namespace inkvale.render
+
+pub const NEAR_M: f32 = 0.3
+pub const FAR_M: f32 = 170.0
+
+/// An orbit camera: it looks at `focus` from `distance` metres away.
+@derive(Copy, Eq)
+pub struct Camera {
+    pub focus: math.Vec3
+    /// The way it looks over the ground: 0 along +z, turning towards +x.
+    pub yaw: f32
+    /// How far it looks down, in radians below the horizon.
+    pub pitch: f32
+    pub distance: f32
+}
+
+/// The direction the camera looks over the ground, as a unit vector `(x, z)`.
+pub fn Camera.ahead(c: Camera) -> (f32, f32) {
+    let (sin, cos) = std.f32.sin_cos(c.yaw)
+    (sin, cos)
+}
+
+/// The ground direction for a stick pushed `right` and `up` on the screen: up walks away
+/// from the camera.
+pub fn Camera.ground_push(c: Camera, right: f32, up: f32) -> (f32, f32) {
+    let (ahead_x, ahead_z) = c.ahead()
+    (ahead_x * up - ahead_z * right, ahead_z * up + ahead_x * right)
+}
+
+pub fn Camera.eye(c: Camera) -> math.Vec3 {
+    let (ahead_x, ahead_z) = c.ahead()
+    let (sin, cos) = std.f32.sin_cos(c.pitch)
+    let back = c.distance * cos
+    math.Vec3 { x: c.focus.x - ahead_x * back, y: c.focus.y + c.distance * sin, z: c.focus.z - ahead_z * back }
+}
+
+/// Vertical field of view: wider on a tall screen, so the sides are not cropped away.
+priv fn field_of_view(aspect: f32) -> f32 {
+    if aspect < 1.0 { 1.0 } else { 0.75 }
+}
+
+/// World space to clip space for a target `aspect` times as wide as it is tall.
+pub fn Camera.view_proj(c: Camera, aspect: f32) -> math.Mat4 {
+    let view = math.Mat4.look_at_rh(c.eye(), c.focus, math.Vec3.Y)
+    math.Mat4.perspective_rh_no(field_of_view(aspect), aspect, NEAR_M, FAR_M).mul(view)
+}

@@ -1,0 +1,295 @@
+/// `BWGL` v1 command buffers with Inkvale's depth extension.
+///
+/// blood-web's `web.GpuBuffer` encodes the same format, but its adapter has no depth
+/// testing and its byte buffers are private, so the extra opcodes cannot be appended to
+/// it. `Frame` encodes the subset of `BWGL` the renderer uses plus the four depth opcodes
+/// understood by the patched adapter in `vendor/blood-web` (docs/adr/0002-depth-testing.md).
+/// A test checks that the shared opcodes stay byte-identical to `web.GpuBuffer`.
+namespace inkvale.render
+
+priv const OP_RESIZE: u8 = 1u8
+priv const OP_CREATE_PROGRAM: u8 = 2u8
+priv const OP_CREATE_FRAG_PROGRAM: u8 = 3u8
+priv const OP_USE_PROGRAM: u8 = 4u8
+priv const OP_CREATE_BUFFER: u8 = 5u8
+priv const OP_CREATE_TEXTURE_RGBA: u8 = 7u8
+priv const OP_BIND_FBO: u8 = 10u8
+priv const OP_VIEWPORT: u8 = 11u8
+priv const OP_CLEAR: u8 = 12u8
+priv const OP_UNIFORM_1F: u8 = 14u8
+priv const OP_UNIFORM_2F: u8 = 15u8
+priv const OP_UNIFORM_3F: u8 = 16u8
+priv const OP_UNIFORM_4F: u8 = 17u8
+priv const OP_UNIFORM_MAT4: u8 = 19u8
+priv const OP_BIND_TEXTURE: u8 = 20u8
+priv const OP_BIND_ATTRIB_INSTANCED: u8 = 29u8
+priv const OP_DRAW_ARRAYS_INSTANCED: u8 = 30u8
+priv const OP_DRAW_FULLSCREEN: u8 = 23u8
+priv const OP_DELETE_TEXTURE: u8 = 26u8
+
+priv const OP_SET_DEPTH: u8 = 0xd0u8
+priv const OP_CLEAR_DEPTH: u8 = 0xd1u8
+priv const OP_CREATE_TEXTURE_DEPTH: u8 = 0xd2u8
+priv const OP_CREATE_FBO_DEPTH: u8 = 0xd3u8
+
+priv const MODE_TRIANGLES: u8 = 0u8
+
+/// How fragments are compared with the depth buffer.
+@derive(Copy, Eq)
+pub enum Depth {
+    /// No test: the last draw wins.
+    Off
+    /// Test and write: opaque geometry.
+    TestWrite
+}
+
+priv fn Depth.wire(d: Depth) -> u8 {
+    match d {
+        .Off => 0u8,
+        .TestWrite => 2u8,
+    }
+}
+
+/// How a texture is sampled between texels and outside `[0, 1]`.
+@derive(Copy, Eq)
+pub struct Sampling {
+    pub linear: bool = true
+    pub repeat: bool = false
+}
+
+/// One batch of WebGL2 commands, replayed in order by the adapter.
+pub struct Frame {
+    priv ops: std.bytes.Bytes
+    priv data: std.bytes.Bytes
+}
+
+pub fn Frame.new() -> Frame {
+    Frame { ops: std.bytes.Bytes.new(), data: std.bytes.Bytes.new() }
+}
+
+/// The framed batch: header, opcodes, then the data arena the opcodes point into.
+pub fn Frame.to_vec(f: Frame) -> Vec<u8> {
+    let out = std.bytes.Bytes.with_capacity(16 + f.ops.len() + f.data.len())
+    out.push_bytes(b"BWGL")
+    out.push_u16_le(1u16)
+    out.push_u16_le(0u16)
+    out.push_u32_le(f.ops.len().to_u32())
+    out.push_u32_le(f.data.len().to_u32())
+    out.push_bytes(f.ops.view_of())
+    out.push_bytes(f.data.view_of())
+    std.bytes.Bytes.into_vec(move out)
+}
+
+priv fn push_var(mut f: Frame, value: u32) {
+    let v = value
+    while v >= 128u32 {
+        f.ops.push_byte(((v & 127u32) | 128u32).to_u8())
+        v = v >> 7u32
+    }
+    f.ops.push_byte(v.to_u8())
+}
+
+priv fn push_f32(mut f: Frame, x: f32) {
+    f.ops.push_u32_le(std.f32.to_bits(x))
+}
+
+priv fn push_text(mut f: Frame, s: str) {
+    push_var(mut f, f.data.len().to_u32())
+    push_var(mut f, s.len().to_u32())
+    f.data.push_str(s)
+}
+
+priv fn push_blob(mut f: Frame, bytes: [u8]) {
+    push_var(mut f, f.data.len().to_u32())
+    push_var(mut f, bytes.len().to_u32())
+    f.data.push_bytes(bytes)
+}
+
+priv fn push_flag(mut f: Frame, on: bool) {
+    f.ops.push_byte(if on { 1u8 } else { 0u8 })
+}
+
+/// Sizes the canvas backing store to `css_w * scale` by `css_h * scale` pixels.
+pub fn Frame.resize(mut f: Frame, css_w: f32, css_h: f32, scale: f32) {
+    f.ops.push_byte(OP_RESIZE)
+    push_f32(mut f, css_w)
+    push_f32(mut f, css_h)
+    push_f32(mut f, scale)
+}
+
+pub fn Frame.create_program(mut f: Frame, id: u32, vert_glsl: str, frag_glsl: str) {
+    f.ops.push_byte(OP_CREATE_PROGRAM)
+    push_var(mut f, id)
+    push_text(mut f, vert_glsl)
+    push_text(mut f, frag_glsl)
+}
+
+/// A program over the adapter's full-screen triangle, which provides `in vec2 v_uv`.
+pub fn Frame.create_frag_program(mut f: Frame, id: u32, frag_glsl: str) {
+    f.ops.push_byte(OP_CREATE_FRAG_PROGRAM)
+    push_var(mut f, id)
+    push_text(mut f, frag_glsl)
+}
+
+pub fn Frame.use_program(mut f: Frame, id: u32) {
+    f.ops.push_byte(OP_USE_PROGRAM)
+    push_var(mut f, id)
+}
+
+/// Uploads a vertex buffer that is written once and drawn many times.
+pub fn Frame.create_buffer(mut f: Frame, id: u32, bytes: [u8]) {
+    f.ops.push_byte(OP_CREATE_BUFFER)
+    push_var(mut f, id)
+    push_blob(mut f, bytes)
+    push_flag(mut f, false)
+}
+
+/// Creates an RGBA texture; an empty `rgba` allocates it without pixels (a render target).
+pub fn Frame.create_texture_rgba(mut f: Frame, id: u32, w: u32, h: u32, rgba: [u8], sampling: Sampling) {
+    f.ops.push_byte(OP_CREATE_TEXTURE_RGBA)
+    push_var(mut f, id)
+    push_var(mut f, w)
+    push_var(mut f, h)
+    push_blob(mut f, rgba)
+    push_flag(mut f, sampling.linear)
+    push_flag(mut f, sampling.repeat)
+}
+
+/// Creates a 24-bit depth texture, usable as a depth attachment and as a sampler.
+pub fn Frame.create_texture_depth(mut f: Frame, id: u32, w: u32, h: u32) {
+    f.ops.push_byte(OP_CREATE_TEXTURE_DEPTH)
+    push_var(mut f, id)
+    push_var(mut f, w)
+    push_var(mut f, h)
+}
+
+pub fn Frame.delete_texture(mut f: Frame, id: u32) {
+    f.ops.push_byte(OP_DELETE_TEXTURE)
+    push_var(mut f, id)
+}
+
+/// Creates a render target with a depth attachment. A `color_tex` of 0 makes it
+/// depth-only, which is what a shadow map needs.
+pub fn Frame.create_target(mut f: Frame, id: u32, color_tex: u32, depth_tex: u32) {
+    f.ops.push_byte(OP_CREATE_FBO_DEPTH)
+    push_var(mut f, id)
+    push_var(mut f, color_tex)
+    push_var(mut f, depth_tex)
+}
+
+/// Draws into a render target, or into the canvas when `id` is 0.
+pub fn Frame.bind_target(mut f: Frame, id: u32) {
+    f.ops.push_byte(OP_BIND_FBO)
+    push_var(mut f, id)
+}
+
+pub fn Frame.viewport(mut f: Frame, w: u32, h: u32) {
+    f.ops.push_byte(OP_VIEWPORT)
+    push_var(mut f, 0u32)
+    push_var(mut f, 0u32)
+    push_var(mut f, w)
+    push_var(mut f, h)
+}
+
+pub fn Frame.clear_color(mut f: Frame, r: f32, g: f32, b: f32, a: f32) {
+    f.ops.push_byte(OP_CLEAR)
+    push_f32(mut f, r)
+    push_f32(mut f, g)
+    push_f32(mut f, b)
+    push_f32(mut f, a)
+}
+
+pub fn Frame.clear_depth(mut f: Frame) {
+    f.ops.push_byte(OP_CLEAR_DEPTH)
+}
+
+pub fn Frame.set_depth(mut f: Frame, depth: Depth) {
+    f.ops.push_byte(OP_SET_DEPTH)
+    f.ops.push_byte(depth.wire())
+}
+
+pub fn Frame.uniform_1f(mut f: Frame, name: str, x: f32) {
+    f.ops.push_byte(OP_UNIFORM_1F)
+    push_text(mut f, name)
+    push_f32(mut f, x)
+}
+
+pub fn Frame.uniform_2f(mut f: Frame, name: str, x: f32, y: f32) {
+    f.ops.push_byte(OP_UNIFORM_2F)
+    push_text(mut f, name)
+    push_f32(mut f, x)
+    push_f32(mut f, y)
+}
+
+pub fn Frame.uniform_3f(mut f: Frame, name: str, v: math.Vec3) {
+    f.ops.push_byte(OP_UNIFORM_3F)
+    push_text(mut f, name)
+    push_f32(mut f, v.x)
+    push_f32(mut f, v.y)
+    push_f32(mut f, v.z)
+}
+
+pub fn Frame.uniform_4f(mut f: Frame, name: str, v: math.Vec4) {
+    f.ops.push_byte(OP_UNIFORM_4F)
+    push_text(mut f, name)
+    push_vec4(mut f, v)
+}
+
+pub fn Frame.uniform_mat4(mut f: Frame, name: str, m: math.Mat4) {
+    f.ops.push_byte(OP_UNIFORM_MAT4)
+    push_text(mut f, name)
+    push_vec4(mut f, m.x_axis)
+    push_vec4(mut f, m.y_axis)
+    push_vec4(mut f, m.z_axis)
+    push_vec4(mut f, m.w_axis)
+}
+
+priv fn push_vec4(mut f: Frame, v: math.Vec4) {
+    push_f32(mut f, v.x)
+    push_f32(mut f, v.y)
+    push_f32(mut f, v.z)
+    push_f32(mut f, v.w)
+}
+
+/// Binds a texture to a unit and points the sampler uniform `name` at it.
+pub fn Frame.bind_texture(mut f: Frame, unit: u32, tex: u32, name: str) {
+    f.ops.push_byte(OP_BIND_TEXTURE)
+    push_var(mut f, unit)
+    push_var(mut f, tex)
+    push_text(mut f, name)
+}
+
+/// Where a float attribute lives inside a vertex buffer, in bytes.
+@derive(Copy, Eq)
+pub struct Attrib {
+    pub loc: u32
+    pub floats: u32
+    pub stride: u32
+    pub offset: u32
+    /// 0 advances per vertex, 1 per instance.
+    pub divisor: u32 = 0u32
+}
+
+pub fn Frame.bind_attrib(mut f: Frame, buffer: u32, a: Attrib) {
+    f.ops.push_byte(OP_BIND_ATTRIB_INSTANCED)
+    push_var(mut f, buffer)
+    push_var(mut f, a.loc)
+    push_var(mut f, a.floats)
+    push_var(mut f, a.stride)
+    push_var(mut f, a.offset)
+    push_var(mut f, a.divisor)
+}
+
+/// Draws `count` vertices from `first` as triangles, once per instance.
+pub fn Frame.draw(mut f: Frame, first: u32, count: u32, instances: u32) {
+    f.ops.push_byte(OP_DRAW_ARRAYS_INSTANCED)
+    f.ops.push_byte(MODE_TRIANGLES)
+    push_var(mut f, first)
+    push_var(mut f, count)
+    push_var(mut f, instances)
+}
+
+/// Draws one triangle covering the whole target with the current program.
+pub fn Frame.draw_fullscreen(mut f: Frame) {
+    f.ops.push_byte(OP_DRAW_FULLSCREEN)
+}

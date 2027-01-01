@@ -1,0 +1,18 @@
+/// Turns world state into WebGL2 command buffers: meshes, shaders and textures are all
+/// generated here. It only builds bytes, so it has no capabilities and is tested natively.
+Package {
+    name: "inkvale.render"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: [
+        Dep { name: "inkvale.content" }
+        Dep { name: "inkvale.sim" }
+        Dep { name: "math", source: .Blood }
+        Dep { name: "noise", source: .Blood }
+    ]
+    // Tests compare `Frame` with blood-web's own encoder, byte for byte.
+    test_deps: [
+        Dep { name: "web", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "8c85c3e72a82c64792a0ede1a312526b9948f596", path: "pkg/web" } }
+    ]
+}

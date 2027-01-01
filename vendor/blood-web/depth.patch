@@ -1,0 +1,75 @@
+--- a/js/blood-gpu.js
++++ b/js/blood-gpu.js
+@@ -34,12 +34,20 @@
+ const OP_DRAW_ARRAYS_INSTANCED = 30;
+ const OP_CREATE_TEXTURE_3D_R8 = 31;
+ const OP_BIND_TEXTURE_3D = 32;
++// Inkvale depth extension (docs/adr/0002-depth-testing.md). Not part of upstream BWGL v1.
++const OP_SET_DEPTH = 0xd0;
++const OP_CLEAR_DEPTH = 0xd1;
++const OP_CREATE_TEXTURE_DEPTH = 0xd2;
++const OP_CREATE_FBO_DEPTH = 0xd3;
+ 
+ const BLEND_NONE = 0;
+ const BLEND_ALPHA = 1;
+ const BLEND_ADD = 2;
+ const BLEND_PREMUL = 3;
+ 
++const DEPTH_NONE = 0;
++const DEPTH_TEST_WRITE = 2;
++
+ const MODES = [0x0004, 0x0005, 0x0000, 0x0001]; // TRIANGLES, TRIANGLE_STRIP, POINTS, LINES
+ 
+ const FULLSCREEN_VERT = `#version 300 es
+@@ -468,6 +476,51 @@
+       for (let k = 0; k < n; k++) vals[k] = f();
+       const e = currentEntry(st);
+       if (e) gl.uniform4fv(uniformLoc(e, name), vals);
++    } else if (op === OP_SET_DEPTH) {
++      const mode = bytes[p++];
++      if (mode === DEPTH_NONE) gl.disable(gl.DEPTH_TEST); else gl.enable(gl.DEPTH_TEST);
++      st.depthWrite = mode === DEPTH_TEST_WRITE;
++      gl.depthMask(st.depthWrite);
++    } else if (op === OP_CLEAR_DEPTH) {
++      // WebGL skips depth clears while depth writes are off.
++      gl.depthMask(true);
++      gl.clear(gl.DEPTH_BUFFER_BIT);
++      gl.depthMask(st.depthWrite !== false);
++    } else if (op === OP_CREATE_TEXTURE_DEPTH) {
++      const id = u(), w = u(), h = u();
++      const tex = st.textures.get(id)?.tex ?? gl.createTexture();
++      withTexture(gl, gl.TEXTURE_2D, tex, () => {
++        gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
++        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
++        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
++        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
++        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
++      });
++      st.textures.set(id, { tex, w, h });
++    } else if (op === OP_CREATE_FBO_DEPTH) {
++      // Color texture id 0 means a depth-only target (a shadow map).
++      const id = u(), colorId = u(), depthId = u();
++      const old = st.fbos.get(id);
++      if (old) gl.deleteFramebuffer(old.fbo);
++      const color = st.textures.get(colorId);
++      const depth = st.textures.get(depthId);
++      const fbo = gl.createFramebuffer();
++      const prev = st.currentFbo ? (st.fbos.get(st.currentFbo)?.fbo ?? null) : null;
++      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
++      if (color) {
++        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color.tex, 0);
++      } else {
++        gl.drawBuffers([gl.NONE]);
++        gl.readBuffer(gl.NONE);
++      }
++      if (depth) {
++        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth.tex, 0);
++      }
++      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
++        console.error("blood-gpu: framebuffer " + id + " incomplete");
++      }
++      gl.bindFramebuffer(gl.FRAMEBUFFER, prev);
++      st.fbos.set(id, { fbo, texId: colorId });
+     } else {
+       throw new Error("blood-gpu: unknown BWGL op " + op);
+     }

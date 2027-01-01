@@ -1,0 +1,65 @@
+/// The ground of a zone as a mesh, painted in meadow washes.
+namespace inkvale.render
+
+pub const INK_GROUND: u32 = 2u32
+
+priv const GRASS: math.Vec3 = math.Vec3 { x: 0.62, y: 0.74, z: 0.40 }
+priv const DRY_GRASS: math.Vec3 = math.Vec3 { x: 0.75, y: 0.73, z: 0.43 }
+priv const DEEP_GRASS: math.Vec3 = math.Vec3 { x: 0.44, y: 0.63, z: 0.41 }
+priv const EARTH: math.Vec3 = math.Vec3 { x: 0.80, y: 0.69, z: 0.52 }
+
+/// Millimetres of the simulation as metres of the scene.
+pub fn metres(mm: i32) -> f32 {
+    mm.to_f32() / 1000.0
+}
+
+/// The wash at a point of the ground: broad patches of dry and deep grass, bare earth
+/// where feet have worn the clearing, and earth showing through on slopes.
+priv fn ground_color(zone: inkvale.content.Zone, x: f32, z: f32, steepness: f32) -> math.Vec3 {
+    let field = noise.Noise { seed: zone.seed.to_u32() }
+    let dry = std.f32.smoothstep(-0.25, 0.45, field.perlin2(x * 0.045, z * 0.045).value)
+    let deep = std.f32.smoothstep(0.0, 0.5, field.perlin2(x * 0.17 + 40.0, z * 0.17 - 15.0).value)
+    let grass = GRASS.lerp(DRY_GRASS, dry).lerp(DEEP_GRASS, deep * 0.8)
+    let worn = 1.0 - std.f32.smoothstep(1.2, metres(zone.clearing_mm) * 0.7, std.f32.hypot(x, z))
+    let bare = std.f32.max(worn * 0.85, std.f32.smoothstep(0.32, 0.52, steepness))
+    grass.lerp(EARTH, bare)
+}
+
+/// One corner of the ground grid with the slope and the wash there.
+priv fn ground_vertex(mut m: Mesh, world: inkvale.sim.World, ix: u32, iz: u32) {
+    let terrain = world.terrain
+    let cell = metres(terrain.cell_mm)
+    let half = metres(terrain.half_mm())
+    let west = terrain.corner(if ix == 0u32 { 0u32 } else { ix - 1u32 }, iz)
+    let east = terrain.corner(std.num.min(ix + 1u32, terrain.cells), iz)
+    let north = terrain.corner(ix, if iz == 0u32 { 0u32 } else { iz - 1u32 })
+    let south = terrain.corner(ix, std.num.min(iz + 1u32, terrain.cells))
+    let slope_x = metres(east - west) / (2.0 * cell)
+    let slope_z = metres(south - north) / (2.0 * cell)
+    let x = ix.to_f32() * cell - half
+    let z = iz.to_f32() * cell - half
+    let color = ground_color(world.zone, x, z, std.f32.hypot(slope_x, slope_z))
+    m.vertex(
+        math.Vec3 { x, y: metres(terrain.corner(ix, iz)), z },
+        math.Vec3 { x: -slope_x, y: 1.0, z: -slope_z }.normalize_or_zero(),
+        Paint { color, ink: INK_GROUND },
+    )
+}
+
+/// The ground as triangles. Each cell is split along the diagonal from its +x corner to
+/// its +z corner, the split `inkvale.sim.Terrain.height_at` assumes.
+pub fn ground_mesh(world: inkvale.sim.World) -> Mesh {
+    let m = Mesh.new()
+    let cells = world.terrain.cells
+    for iz in 0..cells {
+        for ix in 0..cells {
+            ground_vertex(mut m, world, ix, iz)
+            ground_vertex(mut m, world, ix, iz + 1u32)
+            ground_vertex(mut m, world, ix + 1u32, iz)
+            ground_vertex(mut m, world, ix + 1u32, iz + 1u32)
+            ground_vertex(mut m, world, ix + 1u32, iz)
+            ground_vertex(mut m, world, ix, iz + 1u32)
+        }
+    }
+    m
+}

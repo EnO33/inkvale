@@ -1,0 +1,100 @@
+/// GLSL of the geometry passes: the flat washes of the scene and the shadow map.
+namespace inkvale.render
+
+/// Shared by the scene and the shadow pass. Places a vertex of an instanced mesh, lets
+/// the wind carry whatever sways, and hands the fragment its light-space position.
+pub const SCENE_VERT: str = """
+#version 300 es
+precision highp float;
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec3 a_normal;
+layout(location = 2) in vec3 a_color;
+layout(location = 3) in vec2 a_style;
+layout(location = 4) in vec4 i_place;
+layout(location = 5) in vec4 i_look;
+uniform mat4 u_view_proj;
+uniform mat4 u_model;
+uniform mat4 u_light;
+uniform vec3 u_wind;
+out vec3 v_world;
+out vec3 v_normal;
+out vec3 v_color;
+out vec3 v_light;
+flat out float v_ink;
+void main() {
+  vec4 local = u_model * vec4(a_pos, 1.0);
+  float c = cos(i_look.x);
+  float s = sin(i_look.x);
+  mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
+  vec3 world = turn * (local.xyz * i_place.w) + i_place.xyz;
+  float phase = i_look.w + world.x * 0.35 + world.z * 0.27;
+  float gust = sin(u_wind.z * 1.1 + phase) + 0.45 * sin(u_wind.z * 2.7 + phase * 1.9);
+  world.xz += u_wind.xy * (a_style.y * i_place.w * gust);
+  v_world = world;
+  v_normal = turn * (mat3(u_model) * a_normal);
+  v_color = a_color * (1.0 + i_look.y * vec3(0.09, 0.05, -0.08));
+  v_ink = a_style.x + i_look.z;
+  v_light = (u_light * vec4(world, 1.0)).xyz * 0.5 + 0.5;
+  gl_Position = u_view_proj * vec4(world, 1.0);
+}
+"""
+
+/// The shadow pass only needs depth.
+pub const SHADOW_FRAG: str = """
+#version 300 es
+precision highp float;
+void main() {
+}
+"""
+
+/// Writes the wash of each surface: a lit tone and a cooler shaded tone, with no
+/// gradient between them. Trees that would hide the character are cut away. Alpha carries what the ink pass needs: the outline group in
+/// its upper six bits and how densely to hatch in its lower two.
+pub const SCENE_FRAG: str = """
+#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec3 v_world;
+in vec3 v_normal;
+in vec3 v_color;
+in vec3 v_light;
+flat in float v_ink;
+uniform sampler2D u_shadow;
+uniform vec3 u_sun;
+uniform vec3 u_fade;
+uniform vec3 u_paper;
+uniform vec4 u_cut;
+uniform float u_cuttable;
+out vec4 o_color;
+
+float sunlight(vec3 at, float bias) {
+  if (at.x <= 0.0 || at.x >= 1.0 || at.y <= 0.0 || at.y >= 1.0 || at.z >= 1.0) return 1.0;
+  float lit = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 tap = vec2(float(i & 1), float(i >> 1)) - 0.5;
+    lit += at.z - bias > texture(u_shadow, at.xy + tap * u_fade.z).r ? 0.0 : 0.25;
+  }
+  return lit;
+}
+
+void main() {
+  // Whatever stands between the camera and the character is cut away: entirely in the
+  // near half of the way, and beyond it in a window around the character.
+  float eye = 1.0 / gl_FragCoord.w;
+  if (u_cuttable > 0.5 && eye < u_cut.w) {
+    vec2 off = (gl_FragCoord.xy - u_cut.xy) * vec2(1.0, 0.75);
+    if (eye < 0.5 * u_cut.w || length(off) < u_cut.z * mix(3.0, 1.0, eye / u_cut.w)) discard;
+  }
+  float facing = dot(normalize(v_normal), u_sun);
+  float lit = min(smoothstep(0.0, 0.2, facing), sunlight(v_light, 0.0008 + 0.003 * (1.0 - facing)));
+  float tone = 0.5 * smoothstep(0.2, 0.3, lit) + 0.5 * smoothstep(0.6, 0.7, lit);
+  vec3 wash = mix(v_color * vec3(0.60, 0.64, 0.82), v_color * vec3(1.03, 1.01, 0.95), tone);
+  float hatch = lit > 0.65 ? 0.0 : (lit > 0.25 ? 1.0 : (facing > -0.55 ? 2.0 : 3.0));
+  // Towards the edge of the zone the drawing gives way to blank paper.
+  float blank = smoothstep(u_fade.x, u_fade.y, length(v_world.xz));
+  wash = mix(wash, u_paper, blank);
+  float group = blank > 0.55 ? 0.0 : floor(v_ink + 0.5);
+  if (blank > 0.3) hatch = 0.0;
+  o_color = vec4(wash, (group * 4.0 + hatch) / 255.0);
+}
+"""

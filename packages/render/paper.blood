@@ -1,0 +1,27 @@
+/// The sheet everything is drawn on: a tiling texture the ink pass reads for the grain
+/// of the paper, the pooling of pigment and the tremor of the pen.
+namespace inkvale.render
+
+pub const PAPER_PX: u32 = 256u32
+
+/// Tiling noise in `0..=255` with `period` repeats across the sheet.
+priv fn weave(x: u32, y: u32, period: i32, octaves: u32, seed: u32) -> u8 {
+    let scale = period.to_f32() / PAPER_PX.to_f32()
+    let value = noise.periodic_fbm2(x.to_f32() * scale, y.to_f32() * scale, period, period, octaves, 0.55, seed)
+    (std.f32.clamp(0.5 + value * 0.85, 0.0, 1.0) * 255.0).to_u8()
+}
+
+/// Paints the sheet as RGBA pixels: red is the fine grain of the paper, green the broad
+/// blotches where pigment pools, blue and alpha the two axes of the pen's tremor.
+pub fn paint_paper() -> Vec<u8> {
+    let pixels = std.bytes.Bytes.with_capacity((PAPER_PX * PAPER_PX * 4u32).to_u64())
+    for y in 0..PAPER_PX {
+        for x in 0..PAPER_PX {
+            pixels.push_byte(weave(x, y, 96i32, 2u32, 1u32))
+            pixels.push_byte(weave(x, y, 6i32, 3u32, 2u32))
+            pixels.push_byte(weave(x, y, 5i32, 2u32, 3u32))
+            pixels.push_byte(weave(x, y, 5i32, 2u32, 4u32))
+        }
+    }
+    std.bytes.Bytes.into_vec(move pixels)
+}

@@ -1,0 +1,312 @@
+/// Draws the world: a shadow pass and a wash pass into off-screen targets, then the ink
+/// pass onto the canvas.
+namespace inkvale.render
+
+priv const PROGRAM_SCENE: u32 = 1u32
+priv const PROGRAM_SHADOW: u32 = 2u32
+priv const PROGRAM_INK: u32 = 3u32
+
+priv const BUFFER_GROUND: u32 = 1u32
+priv const BUFFER_FIGURE: u32 = 2u32
+priv const BUFFER_ONE: u32 = 3u32
+/// A species' mesh is at `BUFFER_TREES + index`, its instances at `BUFFER_STANDS + index`.
+priv const BUFFER_TREES: u32 = 10u32
+priv const BUFFER_STANDS: u32 = 20u32
+
+priv const TEXTURE_SHADOW: u32 = 1u32
+priv const TEXTURE_WASH: u32 = 2u32
+priv const TEXTURE_DEPTH: u32 = 3u32
+priv const TEXTURE_PAPER: u32 = 4u32
+
+priv const TARGET_WASH: u32 = 1u32
+priv const TARGET_SHADOW: u32 = 2u32
+
+priv const INSTANCE_BYTES: u32 = 32u32
+
+/// The way to the sun.
+priv const SUN: math.Vec3 = math.Vec3 { x: -0.5, y: 0.72, z: -0.45 }
+/// Half the side of the square of ground the shadow map covers, and its depth.
+priv const SHADOW_REACH_M: f32 = 26.0
+priv const SHADOW_DEPTH_M: f32 = 90.0
+/// How far ahead of the camera's focus the shadow map is centred.
+priv const SHADOW_LEAD_M: f32 = 8.0
+priv const PAPER: math.Vec3 = math.Vec3 { x: 0.965, y: 0.945, z: 0.895 }
+/// Beyond the walkable radius the drawing fades to blank paper over this distance.
+priv const FADE_START_M: f32 = 1.5
+priv const FADE_LENGTH_M: f32 = 5.0
+/// The cutaway is centred this high above the character's feet, is this fraction of the
+/// screen's height across at the character, and spares what is this close in front of it.
+priv const CUT_HEIGHT_M: f32 = 1.0
+priv const CUT_RADIUS: f32 = 0.12
+priv const CUT_MARGIN_M: f32 = 0.6
+/// The outline group the wash target is cleared to: sky.
+priv const SKY_TAG: f32 = 4.0 / 255.0
+
+/// How much the device is asked to do.
+@derive(Copy, Eq)
+pub struct Detail {
+    /// Target pixels per CSS pixel.
+    pub scale: f32
+    /// Side of the shadow map in pixels.
+    pub shadow_px: u32
+    /// Directions the ink pass looks in for an outline: 4 or 8.
+    pub directions: u32
+}
+
+/// The on-screen stick, in CSS pixels from the top left of the canvas.
+@derive(Copy, Eq)
+pub struct Stick {
+    pub x: f32
+    pub y: f32
+    pub knob_x: f32
+    pub knob_y: f32
+}
+
+/// Everything about one frame that is not the world itself.
+pub struct View {
+    pub css_w: f32
+    pub css_h: f32
+    pub detail: Detail
+    pub time_s: f32
+    pub camera: Camera
+    pub pose: Pose
+    /// 0 pencil sketch, 1 inked, 2 painted.
+    pub stage: f32
+    pub stick: Option<Stick>
+}
+
+/// What the renderer remembers between frames: what the GPU already holds.
+pub struct Renderer {
+    priv loaded: bool = false
+    priv target_w: u32 = 0u32
+    priv target_h: u32 = 0u32
+    priv shadow_px: u32 = 0u32
+    priv ground_vertices: u32 = 0u32
+    priv figure: FigureParts = FigureParts { body: Span { first: 0u32, count: 0u32 }, leg: Span { first: 0u32, count: 0u32 }, arm: Span { first: 0u32, count: 0u32 } }
+    /// Vertices of each species' mesh and how many trees of it stand in the zone.
+    priv tree_vertices: [u32; 3] = [0u32; 3]
+    priv tree_stands: [u32; 3] = [0u32; 3]
+}
+
+pub fn Renderer.new() -> Renderer {
+    Renderer {}
+}
+
+/// Forgets what the GPU held: call after the WebGL context was lost.
+pub fn Renderer.reset(mut r: Renderer) {
+    r = Renderer {}
+}
+
+/// Target pixels along a side of `css` CSS pixels, rounded as the adapter rounds.
+priv fn pixels(css: f32, scale: f32) -> u32 {
+    std.num.max(std.f32.floor(css * scale + 0.5).to_u32(), 1u32)
+}
+
+/// The commands that draw one frame of `world`.
+pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> Vec<u8> {
+    let f = Frame.new()
+    if !r.loaded { r.load(mut f, world) }
+    let w = pixels(view.css_w, view.detail.scale)
+    let h = pixels(view.css_h, view.detail.scale)
+    f.resize(view.css_w, view.css_h, view.detail.scale)
+    r.fit_targets(mut f, w, h, view.detail.shadow_px)
+
+    let light = light_matrix(view.camera, view.detail.shadow_px)
+    let wind = math.Vec3 { x: 0.8, y: 0.6, z: view.time_s }
+
+    f.bind_target(TARGET_SHADOW)
+    f.viewport(r.shadow_px, r.shadow_px)
+    f.set_depth(.TestWrite)
+    f.clear_depth()
+    f.use_program(PROGRAM_SHADOW)
+    f.uniform_mat4("u_view_proj", light)
+    f.uniform_3f("u_wind", wind)
+    r.draw_world(mut f, view.pose)
+
+    f.bind_target(TARGET_WASH)
+    f.viewport(w, h)
+    f.clear_color(PAPER.x, PAPER.y, PAPER.z, SKY_TAG)
+    f.clear_depth()
+    f.use_program(PROGRAM_SCENE)
+    let view_proj = view.camera.view_proj(w.to_f32() / h.to_f32())
+    f.uniform_mat4("u_view_proj", view_proj)
+    f.uniform_4f("u_cut", cutaway(view_proj, view.pose, w, h))
+    f.uniform_mat4("u_light", light)
+    f.uniform_3f("u_wind", wind)
+    f.uniform_3f("u_sun", SUN.normalize_or_zero())
+    let fade_start = metres(world.zone.walk_mm) + FADE_START_M
+    f.uniform_3f("u_fade", math.Vec3 { x: fade_start, y: fade_start + FADE_LENGTH_M, z: 1.0 / r.shadow_px.to_f32() })
+    f.uniform_3f("u_paper", PAPER)
+    f.bind_texture(0u32, TEXTURE_SHADOW, "u_shadow")
+    r.draw_world(mut f, view.pose)
+
+    f.bind_target(0u32)
+    f.viewport(w, h)
+    f.set_depth(.Off)
+    f.use_program(PROGRAM_INK)
+    f.bind_texture(1u32, TEXTURE_WASH, "u_scene")
+    f.bind_texture(2u32, TEXTURE_DEPTH, "u_depth")
+    f.bind_texture(3u32, TEXTURE_PAPER, "u_paper")
+    f.uniform_2f("u_size", w.to_f32(), h.to_f32())
+    f.uniform_4f("u_lens", math.Vec4 { x: NEAR_M, y: FAR_M, z: view.detail.scale, w: view.detail.directions.to_f32() })
+    f.uniform_2f("u_look", view.camera.yaw * 0.35, view.stage)
+    ink_stick(mut f, view)
+    f.draw_fullscreen()
+    f.to_vec()
+}
+
+/// The window cut into whatever hides the character: its centre and radius in target
+/// pixels, and how far from the eye a surface must be to be left alone.
+priv fn cutaway(view_proj: math.Mat4, pose: Pose, w: u32, h: u32) -> math.Vec4 {
+    let chest = view_proj.mul_vec4(math.Vec4 { x: pose.at.x, y: pose.at.y + CUT_HEIGHT_M, z: pose.at.z, w: 1.0 })
+    math.Vec4 {
+        x: (chest.x / chest.w * 0.5 + 0.5) * w.to_f32(),
+        y: (chest.y / chest.w * 0.5 + 0.5) * h.to_f32(),
+        z: CUT_RADIUS * h.to_f32(),
+        w: chest.w - CUT_MARGIN_M,
+    }
+}
+
+/// Tells the ink pass where the on-screen stick is, in target pixels from the bottom left.
+priv fn ink_stick(mut f: Frame, view: View) {
+    let scale = view.detail.scale
+    let .Some(stick) = view.stick else {
+        f.uniform_1f("u_stick_on", 0.0)
+        return
+    }
+    f.uniform_1f("u_stick_on", 1.0)
+    f.uniform_4f("u_stick", math.Vec4 {
+        x: stick.x * scale,
+        y: (view.css_h - stick.y) * scale,
+        z: stick.knob_x * scale,
+        w: -stick.knob_y * scale,
+    })
+}
+
+/// Uploads everything that never changes: programs, meshes, tree instances and paper.
+priv fn Renderer.load(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    f.create_program(PROGRAM_SCENE, SCENE_VERT, SCENE_FRAG)
+    f.create_program(PROGRAM_SHADOW, SCENE_VERT, SHADOW_FRAG)
+    f.create_frag_program(PROGRAM_INK, INK_FRAG)
+    f.create_texture_rgba(TEXTURE_PAPER, PAPER_PX, PAPER_PX, paint_paper(), Sampling { repeat: true })
+
+    let ground = ground_mesh(world)
+    f.create_buffer(BUFFER_GROUND, ground.data())
+    r.ground_vertices = ground.vertices
+
+    let (figure, parts) = figure_mesh()
+    f.create_buffer(BUFFER_FIGURE, figure.data())
+    r.figure = parts
+
+    let one = std.bytes.Bytes.new()
+    push_instance(mut one, math.Vec3.ZERO, 1.0, [0.0; 4])
+    f.create_buffer(BUFFER_ONE, one.view_of())
+
+    let kinds = inkvale.content.TREE_KINDS
+    for k in 0..kinds.len() {
+        let mesh = tree_mesh(kinds[k])
+        f.create_buffer(BUFFER_TREES + k.to_u32(), mesh.data())
+        r.tree_vertices[k] = mesh.vertices
+        let stands = std.bytes.Bytes.new()
+        r.tree_stands[k] = push_stands(mut stands, world, kinds[k])
+        f.create_buffer(BUFFER_STANDS + k.to_u32(), stands.view_of())
+    }
+    r.loaded = true
+}
+
+/// One instance: where it stands, its size, and its turn, tint, outline group and the
+/// phase of its sway.
+priv fn push_instance(mut bytes: std.bytes.Bytes, at: math.Vec3, size: f32, look: [f32; 4]) {
+    let floats: [f32; 8] = [at.x, at.y, at.z, size, look[0], look[1], look[2], look[3]]
+    for i in 0..floats.len() { bytes.push_u32_le(std.f32.to_bits(floats[i])) }
+}
+
+/// Writes one instance per tree of `kind` and returns how many there are. Each tree is
+/// sunk a little so its flared foot meets sloping ground.
+priv fn push_stands(mut bytes: std.bytes.Bytes, world: inkvale.sim.World, kind: inkvale.content.TreeKind) -> u32 {
+    let count = 0u32
+    for i in 0..world.trees.len() {
+        let tree = world.trees[i]
+        if tree.kind != kind { continue }
+        let size = tree.size.to_f32() / inkvale.sim.FULL.to_f32()
+        let at = math.Vec3 {
+            x: metres(tree.x),
+            y: metres(world.terrain.height_at(tree.x, tree.z)) - 0.12 * size,
+            z: metres(tree.z),
+        }
+        let turn = tree.turn.to_f32() / 1024.0
+        let look: [f32; 4] = [
+            turn * std.f32.TAU,
+            noise.cell_hash01(i.to_u32(), 7u32) * 2.0 - 1.0,
+            ((i.to_u32() % INK_TREE_GROUPS) * 2u32).to_f32(),
+            turn * 40.0,
+        ]
+        push_instance(mut bytes, at, size, look)
+        count += 1u32
+    }
+    count
+}
+
+/// Creates the off-screen targets again when the canvas or the shadow detail changed.
+priv fn Renderer.fit_targets(mut r: Renderer, mut f: Frame, w: u32, h: u32, shadow_px: u32) {
+    if r.target_w != w || r.target_h != h {
+        f.create_texture_rgba(TEXTURE_WASH, w, h, [], Sampling { linear: false })
+        f.create_texture_depth(TEXTURE_DEPTH, w, h)
+        f.create_target(TARGET_WASH, TEXTURE_WASH, TEXTURE_DEPTH)
+        r.target_w = w
+        r.target_h = h
+    }
+    if r.shadow_px != shadow_px {
+        f.create_texture_depth(TEXTURE_SHADOW, shadow_px, shadow_px)
+        f.create_target(TARGET_SHADOW, 0u32, TEXTURE_SHADOW)
+        r.shadow_px = shadow_px
+    }
+}
+
+/// World space to the shadow map: an orthographic view along the sun's rays, centred a
+/// little ahead of the camera's focus and moved in whole texels so shadows do not crawl.
+priv fn light_matrix(camera: Camera, shadow_px: u32) -> math.Mat4 {
+    let rays = SUN.normalize_or_zero().neg()
+    let right = rays.cross(math.Vec3.Y).normalize_or_zero()
+    let up = right.cross(rays)
+    let (ahead_x, ahead_z) = camera.ahead()
+    let focus = camera.focus.add(math.Vec3 { x: ahead_x * SHADOW_LEAD_M, y: 0.0, z: ahead_z * SHADOW_LEAD_M })
+    let texel = 2.0 * SHADOW_REACH_M / shadow_px.to_f32()
+    let centre = right.scale(std.f32.floor(focus.dot(right) / texel) * texel)
+        .add(up.scale(std.f32.floor(focus.dot(up) / texel) * texel))
+        .add(rays.scale(focus.dot(rays)))
+    let eye = centre.sub(rays.scale(SHADOW_DEPTH_M * 0.5))
+    math.Mat4.orthographic_rh_no(-SHADOW_REACH_M, SHADOW_REACH_M, -SHADOW_REACH_M, SHADOW_REACH_M, 0.1, SHADOW_DEPTH_M)
+        .mul(math.Mat4.look_at_rh(eye, centre, math.Vec3.Y))
+}
+
+/// Points the scene shader's attributes at a mesh and at its instances.
+priv fn bind_mesh(mut f: Frame, mesh: u32, instances: u32) {
+    f.bind_attrib(mesh, Attrib { loc: 0u32, floats: 3u32, stride: VERTEX_BYTES, offset: 0u32 })
+    f.bind_attrib(mesh, Attrib { loc: 1u32, floats: 3u32, stride: VERTEX_BYTES, offset: 12u32 })
+    f.bind_attrib(mesh, Attrib { loc: 2u32, floats: 3u32, stride: VERTEX_BYTES, offset: 24u32 })
+    f.bind_attrib(mesh, Attrib { loc: 3u32, floats: 2u32, stride: VERTEX_BYTES, offset: 36u32 })
+    f.bind_attrib(instances, Attrib { loc: 4u32, floats: 4u32, stride: INSTANCE_BYTES, offset: 0u32, divisor: 1u32 })
+    f.bind_attrib(instances, Attrib { loc: 5u32, floats: 4u32, stride: INSTANCE_BYTES, offset: 16u32, divisor: 1u32 })
+}
+
+/// Draws the ground, the trees and the figure with the program in use.
+priv fn Renderer.draw_world(r: Renderer, mut f: Frame, pose: Pose) {
+    f.uniform_mat4("u_model", math.Mat4.IDENTITY)
+    f.uniform_1f("u_cuttable", 0.0)
+    bind_mesh(mut f, BUFFER_GROUND, BUFFER_ONE)
+    f.draw(0u32, r.ground_vertices, 1u32)
+    f.uniform_1f("u_cuttable", 1.0)
+    for k in 0..r.tree_vertices.len() {
+        if r.tree_stands[k] == 0u32 { continue }
+        bind_mesh(mut f, BUFFER_TREES + k.to_u32(), BUFFER_STANDS + k.to_u32())
+        f.draw(0u32, r.tree_vertices[k], r.tree_stands[k])
+    }
+    f.uniform_1f("u_cuttable", 0.0)
+    bind_mesh(mut f, BUFFER_FIGURE, BUFFER_ONE)
+    let limbs = pose.limbs(r.figure)
+    for i in 0..limbs.len() {
+        f.uniform_mat4("u_model", limbs[i].place)
+        f.draw(limbs[i].span.first, limbs[i].span.count, 1u32)
+    }
+}
