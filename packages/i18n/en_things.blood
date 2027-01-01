@@ -1,0 +1,61 @@
+/// English names of things: items, places and skills.
+namespace inkvale.i18n
+
+/// A place's name as a title, and as it reads inside a sentence.
+priv fn english_place(place: inkvale.content.Place) -> str {
+    match place {
+        .Meadow => "The Meadow",
+        .Hollow => "Hollow",
+    }
+}
+
+priv fn english_place_in_sentence(place: inkvale.content.Place) -> str {
+    match place {
+        .Meadow => "the Meadow",
+        .Hollow => "Hollow",
+    }
+}
+
+priv fn english_skill(skill: inkvale.content.Skill) -> str {
+    match skill {
+        .Foraging => "Foraging",
+        .Farming => "Farming",
+        .Crafting => "Crafting",
+    }
+}
+
+/// What a level of a skill brings, as the end of a sentence; empty for a level that
+/// brings nothing new.
+priv fn english_bonus(skill: inkvale.content.Skill, level: u32) -> str {
+    match (skill, level) {
+        (.Foraging, 2u32) => ": brambles now give two berries",
+        (.Foraging, 3u32) => ": plants grow back sooner",
+        (.Farming, 2u32) => ": your crops grow faster",
+        (.Farming, 3u32) => ": every harvest gives one more",
+        (.Crafting, 2u32) => ": twine comes by the pair",
+        (.Crafting, 3u32) => ": ink comes by the pair",
+        _ => "",
+    }
+}
+
+/// An item's name. English counts exactly one as singular.
+priv fn english_item(item: inkvale.content.Item, plural: bool) -> str {
+    match item {
+        .Twig => if plural { "twigs" } else { "twig" },
+        .Pebble => if plural { "pebbles" } else { "pebble" },
+        .Reed => if plural { "reeds" } else { "reed" },
+        .Berry => if plural { "bramble berries" } else { "bramble berry" },
+        .Mint => if plural { "sprigs of mint" } else { "sprig of mint" },
+        .Sunbell => if plural { "sunbells" } else { "sunbell" },
+        .RadishSeed => if plural { "radish seeds" } else { "radish seed" },
+        .PeaSeed => if plural { "pea seeds" } else { "pea seed" },
+        .Radish => if plural { "radishes" } else { "radish" },
+        .Peas => if plural { "servings of peas" } else { "serving of peas" },
+        .Twine => if plural { "lengths of twine" } else { "length of twine" },
+        .Ink => if plural { "bottles of bramble ink" } else { "bottle of bramble ink" },
+        .YellowPigment => if plural { "pans of sunbell yellow" } else { "pan of sunbell yellow" },
+        .GreenPigment => if plural { "pans of mint green" } else { "pan of mint green" },
+        .RedPigment => if plural { "pans of berry red" } else { "pan of berry red" },
+        .Posy => if plural { "posies" } else { "posy" },
+    }
+}

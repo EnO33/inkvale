@@ -1,0 +1,38 @@
+/// What each villager says in English, apart from their quests.
+namespace inkvale.i18n
+
+priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str {
+    if line is .Quest { quest, beat } { return english_quest_line(quest, beat) }
+    match who {
+        .Maren => match line {
+            .Hello => "Oh! A traveller. I'm Maren. I was mapping this valley when it faded, and I mean to map it back.",
+            .Chat(turn) => match turn {
+                0u32 => "A map is a promise that a place exists. I intend to keep mine.",
+                1u32 => "Look at that pine. Three strokes and you know it. Good drawing is mostly leaving things out.",
+                _ => "Bram says I walk too fast. I say the valley is large and the day is short.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "For me? Oh, this is exactly what my desk was missing.",
+                .Likes => "How thoughtful. Thank you.",
+                .Neutral => "Thank you. I'll find a use for it.",
+                .Dislikes => "Ah. Well, it's the thought that counts.",
+            },
+            .Enough | .Quest { .. } => "One gift a day is plenty, truly.",
+        },
+        .Bram => match line {
+            .Hello => "Well now, a new face! I'm Bram. I keep the seeds, what's left of them. Mind the beds, won't you.",
+            .Chat(turn) => match turn {
+                0u32 => "A seed remembers the whole plant. I like to think the valley remembers too.",
+                1u32 => "Water in the morning, patience in the afternoon. That's all of gardening.",
+                _ => "Maren draws the hills. I'd rather grow something on them.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Now that's a proper vegetable. You've a gardener's hands.",
+                .Likes => "Kind of you. That'll do nicely.",
+                .Neutral => "Thank you kindly.",
+                .Dislikes => "Hm. I'll put it... somewhere.",
+            },
+            .Enough | .Quest { .. } => "Keep it for tomorrow. I'm spoiled enough as it is.",
+        },
+    }
+}

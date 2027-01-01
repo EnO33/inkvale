@@ -1,0 +1,39 @@
+/// What each villager says in French, apart from their quests.
+namespace inkvale.i18n
+
+/// What a villager says. Nothing here assumes whether the traveller is a man or a woman.
+priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str {
+    if line is .Quest { quest, beat } { return french_quest_line(quest, beat) }
+    match who {
+        .Maren => match line {
+            .Hello => "Oh\u{00a0}! Quelqu'un de passage. Moi, c'est Maren. Je cartographiais cette vallée quand elle s'est effacée, et je compte bien la redessiner.",
+            .Chat(turn) => match turn {
+                0u32 => "Une carte, c'est la promesse qu'un lieu existe. Je tiens les miennes.",
+                1u32 => "Regardez ce pin. Trois traits, et on le reconnaît. Bien dessiner, c'est surtout savoir quoi laisser de côté.",
+                _ => "Bram trouve que je marche trop vite. Je trouve que la vallée est grande et la journée courte.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Pour moi\u{00a0}? Oh, c'est exactement ce qui manquait à ma table.",
+                .Likes => "Quelle attention. Merci.",
+                .Neutral => "Merci. Je lui trouverai bien un usage.",
+                .Dislikes => "Ah. Enfin, c'est l'intention qui compte.",
+            },
+            .Enough | .Quest { .. } => "Un cadeau par jour, c'est déjà beaucoup, vraiment.",
+        },
+        .Bram => match line {
+            .Hello => "Ça alors, une nouvelle tête\u{00a0}! Moi, c'est Bram. Je garde les graines, enfin ce qu'il en reste. Attention aux plates-bandes, hein.",
+            .Chat(turn) => match turn {
+                0u32 => "Une graine se souvient de toute la plante. J'aime croire que la vallée se souvient, elle aussi.",
+                1u32 => "De l'eau le matin, de la patience l'après-midi. Tout le jardinage tient là-dedans.",
+                _ => "Maren dessine les collines. Moi, j'aime mieux y faire pousser quelque chose.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Ça, c'est un vrai légume. Vous avez la main verte.",
+                .Likes => "C'est gentil. Ça fera très bien l'affaire.",
+                .Neutral => "Merci bien.",
+                .Dislikes => "Hum. Je vais le poser... quelque part.",
+            },
+            .Enough | .Quest { .. } => "Gardez-le pour demain. On me gâte assez comme ça.",
+        },
+    }
+}
