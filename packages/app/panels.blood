@@ -87,8 +87,30 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         clock: clock(s.world),
         furniture: furniture(s),
         can_undo_yard: s.world.yard_undo.is_some(),
+        sketch: sketch(s),
         goal: s.pointer,
         journal: journal(s),
         map: map(s),
+    }
+}
+
+/// The sketchbook as the HUD shows it. Its entries are only filled in while it is
+/// open: the bag's button needs no more than the count.
+priv fn sketch(s: State) -> inkvale.ui.Sketch {
+    let entries: Vec<inkvale.ui.Sketched> = []
+    if s.panel == .Some(.Sketchbook) {
+        for item in inkvale.content.ITEMS { entries.push(inkvale.ui.Sketched { item, found: s.world.has_found(item) }) }
+    }
+    let all = s.world.sketched()
+    let met = s.world.met()
+    let painted = s.world.painted()
+    inkvale.ui.Sketch {
+        entries,
+        found: all.found,
+        total: all.total,
+        met: met.found,
+        villagers: met.total,
+        painted: painted.found,
+        places: painted.total,
     }
 }

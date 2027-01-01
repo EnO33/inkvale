@@ -216,7 +216,7 @@ villagers, the end of the story, then free play.
 | 4. The Old Orchard, fruit, and Pell | done |
 | 5a. Corvina and the inn | done |
 | 5b. Old Wren and the bell: the end of the story | done |
-| 6. The sketchbook: collections of everything found and everyone met | to do |
+| 6. The sketchbook: collections of everything found and everyone met | done |
 | 7. Daily and weekly requests, generated | to do |
 | 8. Pictures, documents, measurements, budgets | to do |
 

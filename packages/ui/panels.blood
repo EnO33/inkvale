@@ -210,6 +210,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
         .Journal => hud.lang.say(.Journal),
         .Map => hud.lang.say(.Map),
         .Ending => hud.lang.say(.EndingTitle),
+        .Sketchbook => hud.lang.say(.Sketchbook),
     }
     v.el("section", key: "panel", class: "panel", label: title) { v =>
         v.cls("header", "panel__head") { v =>
@@ -227,6 +228,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
             .Journal => draw_journal(hud, mut v),
             .Map => draw_map(hud, mut v),
             .Ending => draw_ending(hud, mut v),
+            .Sketchbook => draw_sketchbook(hud, mut v),
         }
     }
 }

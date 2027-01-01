@@ -96,6 +96,7 @@ test "reaching a level of friendship is announced once and brings its keepsake" 
         Event.Said { who: .Bram, line: .Hello },
         Event.Friendlier { who: .Bram, level: 1u32 },
         Event.Gained { item: .RadishSeed, count: 2u32 },
+        Event.Discovered(.RadishSeed),
     ]
     assert bram.bag.count(.RadishSeed) == 2u32
 }

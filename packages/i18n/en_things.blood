@@ -171,3 +171,17 @@ priv fn english_volume(volume: Volume) -> str {
         .High => "high",
     }
 }
+
+/// A kind of item, as the heading of its page in the sketchbook.
+priv fn english_kind(kind: inkvale.content.ItemKind) -> str {
+    match kind {
+        .Foraged => "Gathered",
+        .Seed => "Seeds",
+        .Crop => "Grown",
+        .Fish => "Fish",
+        .Mined => "Mined",
+        .Made => "Made",
+        .Dish => "Dishes",
+        .Furniture => "Furniture",
+    }
+}

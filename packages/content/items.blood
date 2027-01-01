@@ -82,6 +82,9 @@ pub enum ItemKind {
     Furniture
 }
 
+/// Every kind, in the order an inventory and the sketchbook list them.
+pub const ITEM_KINDS: [ItemKind; 8] = [.Foraged, .Seed, .Crop, .Fish, .Mined, .Made, .Dish, .Furniture]
+
 /// How hard an item is to come by.
 @derive(Copy, Eq, Show)
 pub enum Rarity {

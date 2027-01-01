@@ -26,7 +26,25 @@ priv fn offered(world: inkvale.sim.World, target: Option<inkvale.sim.Target>) ->
 
 /// Gives the simulation a command, tells the player what came of it and has the game saved.
 priv fn carry_out(mut s: State, command: inkvale.sim.Command) {
-    for event in s.world.apply(command) {
+    let events = s.world.apply(command)
+    // A first find is told with the gain it came with, not as a notice of its own.
+    let fresh: Vec<inkvale.content.Item> = []
+    for event in events {
+        if event is .Discovered { item } { fresh.push(item) }
+    }
+    let told: Vec<inkvale.content.Item> = []
+    for event in events {
+        if event is .Gained { item, count } {
+            if fresh.contains(item) && !told.contains(item) {
+                told.push(item)
+                if sound_of(event) is .Some(sound) { s.mixer.play(sound) }
+                s.notices.push(.GainedNew { item, count })
+                continue
+            }
+        }
+        if event is .Discovered { item } {
+            if told.contains(item) { continue }
+        }
         // What a villager says is shown in the conversation, not as a passing notice.
         if event is .Said { who, line } {
             s.said = .Some(line)
@@ -84,6 +102,8 @@ priv fn notice_of(event: inkvale.sim.Event) -> Option<inkvale.i18n.Text> {
         .ReeledEmpty => .Some(.ReeledEmpty),
         .QuestBegun(quest) => .Some(.QuestBegun(quest)),
         .QuestDone(quest) => .Some(.QuestDone(quest)),
+        .Discovered(item) => .Some(.Discovered(item)),
+        .PageFilled(kind) => .Some(.PageFilled(kind)),
         .Restored { place, stage } => .Some(.Restored { place, stage }),
         .Travelled(to) => .Some(.Place(to)),
         .Refused(why) => match why {
@@ -179,6 +199,7 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
         .UndoYard => carry_out(mut s, .UndoYard),
         .Make(recipe) => carry_out(mut s, .Craft(recipe)),
         .OpenGift => if s.panel is .Some(.Talk(who)) { s.panel = .Some(.Gift(who)) },
+        .OpenSketchbook => s.panel = .Some(.Sketchbook),
         .Give(item) => if s.panel is .Some(.Gift(who)) { carry_out(mut s, .Give { who, item }) },
     }
 }

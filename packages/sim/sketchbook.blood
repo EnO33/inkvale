@@ -1,0 +1,79 @@
+/// The sketchbook: a record of everything the traveller has ever held, kept for good.
+namespace inkvale.sim
+
+/// How many of something there are and how many of them are in the sketchbook.
+@derive(Copy, Eq, Show)
+pub struct Tally {
+    pub found: u32
+    pub total: u32
+}
+
+pub fn Tally.full(t: Tally) -> bool {
+    t.found == t.total
+}
+
+/// Whether the traveller has ever held `item`.
+pub fn World.has_found(w: World, item: inkvale.content.Item) -> bool {
+    w.found[item.index()]
+}
+
+/// How much of the sketchbook's page for a kind of item is filled.
+pub fn World.page_tally(w: World, kind: inkvale.content.ItemKind) -> Tally {
+    let tally = Tally { found: 0u32, total: 0u32 }
+    for item in inkvale.content.ITEMS {
+        if item.kind() != kind { continue }
+        tally.total += 1u32
+        if w.found[item.index()] { tally.found += 1u32 }
+    }
+    tally
+}
+
+/// How much of the whole sketchbook is filled.
+pub fn World.sketched(w: World) -> Tally {
+    let tally = Tally { found: 0u32, total: inkvale.content.ITEMS.len().to_u32() }
+    for i in 0..w.found.len() {
+        if w.found[i] { tally.found += 1u32 }
+    }
+    tally
+}
+
+/// How many villagers the traveller has met.
+pub fn World.met(w: World) -> Tally {
+    let tally = Tally { found: 0u32, total: w.villagers.len().to_u32() }
+    for i in 0..w.villagers.len() {
+        if w.villagers[i].met { tally.found += 1u32 }
+    }
+    tally
+}
+
+/// How many places have their colours back.
+pub fn World.painted(w: World) -> Tally {
+    let tally = Tally { found: 0u32, total: inkvale.content.PLACES.len().to_u32() }
+    for place in inkvale.content.PLACES {
+        if w.stage_of(place) == .Paint { tally.found += 1u32 }
+    }
+    tally
+}
+
+/// Enters in the sketchbook whatever the bag or the yard holds that it has not seen,
+/// without a word: for a game that is loaded, not played.
+pub fn World.sketch_what_is_held(mut w: World) {
+    for item in inkvale.content.ITEMS {
+        if w.bag.count(item) > 0u32 { w.found[item.index()] = true }
+    }
+    for i in 0..w.yard.len() {
+        if w.yard[i] is .Some(item) { w.found[item.index()] = true }
+    }
+}
+
+/// Puts `count` of an item in the bag and says so. The first time an item is gained
+/// it is entered in the sketchbook, which is said too, along with the page of the
+/// sketchbook that the find completes, if it does.
+priv fn gain(mut w: World, item: inkvale.content.Item, count: u32, mut events: Vec<Event>) {
+    w.bag.add(item, count)
+    events.push(Event.Gained { item, count })
+    if w.found[item.index()] { return }
+    w.found[item.index()] = true
+    events.push(Event.Discovered(item))
+    if w.page_tally(item.kind()).full() { events.push(Event.PageFilled(item.kind())) }
+}

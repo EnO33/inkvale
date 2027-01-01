@@ -34,6 +34,7 @@ pub enum Press {
     Make { recipe: inkvale.content.Recipe }
     /// The gift button of a conversation, and the gift chosen.
     OpenGift
+    OpenSketchbook
     Give { item: inkvale.content.Item }
 }
 
@@ -58,6 +59,8 @@ pub enum Panel {
     Map
     /// The end of the story.
     Ending
+    /// Everything ever found, page by page.
+    Sketchbook
 }
 
 /// What the HUD shows.
@@ -102,6 +105,8 @@ pub struct Hud {
     pub furniture: Vec<Held>
     /// The last change to the yard can still be undone.
     pub can_undo_yard: bool
+    /// Everything ever found.
+    pub sketch: Sketch
     /// The time of day, to the ten minutes, and the day of the game.
     pub clock: Clock
     /// What to do next and where, while there is a quest to follow.
@@ -224,4 +229,23 @@ pub fn draw_hud(hud: Hud, mut v: web.View<Press>) {
         v.button("act", lang.say(offer), .Act, class: "act")
     }
     draw_panel(hud, mut v)
+}
+
+/// An item of the sketchbook and whether it has been found.
+@derive(Copy, Eq, Show)
+pub struct Sketched {
+    pub item: inkvale.content.Item
+    pub found: bool
+}
+
+/// The sketchbook as the HUD shows it.
+pub struct Sketch {
+    /// Every item in the game's order, while the sketchbook is open; else nothing.
+    pub entries: Vec<Sketched>
+    pub found: u32
+    pub total: u32
+    pub met: u32
+    pub villagers: u32
+    pub painted: u32
+    pub places: u32
 }

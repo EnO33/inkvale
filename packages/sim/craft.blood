@@ -60,8 +60,7 @@ priv fn craft(mut w: World, recipe: inkvale.content.Recipe) -> Vec<Event> {
     match recipe.makes() {
         .Made(item) => {
             let count = batch(w, recipe)
-            w.bag.add(item, count)
-            events.push(Event.Gained { item, count })
+            gain(mut w, item, count, mut events)
         }
         .CanRose => {
             w.can = .Rose

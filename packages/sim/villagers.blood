@@ -93,10 +93,7 @@ priv fn befriend(mut w: World, index: u64, points: u32, mut events: Vec<Event>) 
     for level in (before + 1u32)..=w.villagers[index].level() {
         events.push(Event.Friendlier { who, level })
         match who.keepsake(level) {
-            .Items { item, count } => {
-                w.bag.add(item, count)
-                events.push(Event.Gained { item, count })
-            }
+            .Items { item, count } => gain(mut w, item, count, mut events),
             .Teaches(recipe) => if w.learn(recipe) { events.push(Event.Learned(recipe)) },
         }
     }
@@ -124,9 +121,7 @@ priv fn talk(mut w: World, who: inkvale.content.Who) -> Vec<Event> {
         befriend(mut w, index, inkvale.content.TALK_POINTS, mut events)
         // An open inn has a dish put aside for the traveller every day.
         if who == .Corvina && w.inn_open() {
-            let item = inkvale.content.dish_of_day(w.day())
-            w.bag.add(item, 1u32)
-            events.push(Event.Gained { item, count: 1u32 })
+            gain(mut w, inkvale.content.dish_of_day(w.day()), 1u32, mut events)
         }
     }
     events

@@ -144,8 +144,8 @@ priv fn reel(mut w: World) -> Vec<Event> {
     let fish = w.shoals[line.shoal].swims(w.tick)
     let hours = if w.skills.level(.Fishing) >= 3u32 { WARY_HOURS - 1 } else { WARY_HOURS }
     w.shoals[line.shoal].ready_at = w.tick + hours * TICKS_PER_HOUR
-    w.bag.add(fish, 1u32)
-    let events: Vec<Event> = [Event.Gained { item: fish, count: 1u32 }]
+    let events: Vec<Event> = []
+    gain(mut w, fish, 1u32, mut events)
     earn(mut w, .Fishing, FISH_XP, mut events)
     events
 }

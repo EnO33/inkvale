@@ -79,7 +79,7 @@ test "a radish watered at each stage is ripe after three, and is harvested by ha
     assert planting_at(world, 0).ripe()
     assert world.offer(.Plot(0)) == .Some(.Harvest(.Radish))
     assert world.apply(.Water(0)) == [Event.Refused(.NothingToWater)]
-    assert world.apply(.Harvest(0)) == [Event.Gained { item: .Radish, count: 1u32 }]
+    assert plainly(world.apply(.Harvest(0))) == [Event.Gained { item: .Radish, count: 1u32 }]
     assert world.plots[0].planting.is_none() && world.bag.count(.Radish) == 1u32
 }
 
@@ -91,7 +91,7 @@ test "peas take four stages of three hours and give two servings" {
         let _ = world.apply(.Water(1))
         wait(mut world, 3)
     }
-    assert world.apply(.Harvest(1)) == [Event.Gained { item: .Peas, count: 2u32 }]
+    assert plainly(world.apply(.Harvest(1))) == [Event.Gained { item: .Peas, count: 2u32 }]
 }
 
 test "without a can nothing is watered, and a thirsty crop is not offered" {

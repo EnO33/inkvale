@@ -55,10 +55,7 @@ pub fn World.quest_ready(w: World, quest: inkvale.content.Quest) -> bool {
 /// Gives the traveller something from a quest of `who`.
 priv fn grant(mut w: World, who: inkvale.content.Who, given: inkvale.content.Grant, mut events: Vec<Event>) {
     match given {
-        .Items { item, count } => {
-            w.bag.add(item, count)
-            events.push(Event.Gained { item, count })
-        }
+        .Items { item, count } => gain(mut w, item, count, mut events),
         .Teach(recipe) => if w.learn(recipe) { events.push(Event.Learned(recipe)) },
         .Tool(tool) => if equip(mut w, tool) { events.push(Event.ToolGiven(tool)) },
         .House => if !w.house_repaired {

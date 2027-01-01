@@ -37,7 +37,7 @@ test "making uses up what the recipe needs and gives what it makes" {
     world.bag.add(.Berry, 3u32)
     world.bag.add(.Twig, 1u32)
     assert world.can_make(.Ink)
-    assert world.apply(.Craft(.Ink)) == [Event.Gained { item: .Ink, count: 1u32 }]
+    assert plainly(world.apply(.Craft(.Ink))) == [Event.Gained { item: .Ink, count: 1u32 }]
     assert world.bag.count(.Berry) == 1u32 && world.bag.count(.Twig) == 0u32 && world.bag.count(.Ink) == 1u32
     assert !world.can_make(.Ink)
     assert world.apply(.Craft(.Ink)) == [Event.Refused(.Lacking)]
@@ -71,10 +71,10 @@ test "the third thing made raises crafting to level two, and twine then comes by
     let world = at_the_bench()
     let _ = world.learn(.Twine)
     world.bag.add(.Reed, 8u32)
-    assert world.apply(.Craft(.Twine)) == [Event.Gained { item: .Twine, count: 1u32 }]
-    assert world.apply(.Craft(.Twine)) == [Event.Gained { item: .Twine, count: 1u32 }]
-    assert world.apply(.Craft(.Twine)) == [Event.Gained { item: .Twine, count: 1u32 }, Event.SkillUp { skill: .Crafting, level: 2u32 }]
-    assert world.apply(.Craft(.Twine)) == [Event.Gained { item: .Twine, count: 2u32 }]
+    assert plainly(world.apply(.Craft(.Twine))) == [Event.Gained { item: .Twine, count: 1u32 }]
+    assert plainly(world.apply(.Craft(.Twine))) == [Event.Gained { item: .Twine, count: 1u32 }]
+    assert plainly(world.apply(.Craft(.Twine))) == [Event.Gained { item: .Twine, count: 1u32 }, Event.SkillUp { skill: .Crafting, level: 2u32 }]
+    assert plainly(world.apply(.Craft(.Twine))) == [Event.Gained { item: .Twine, count: 2u32 }]
     assert world.bag.count(.Twine) == 5u32
 }
 
@@ -86,7 +86,7 @@ test "a practised forager finds two berries on a bramble and plants grow back so
     }
     world.player = Player { x: world.nodes[bramble].x + 300i32, z: world.nodes[bramble].z }
     world.skills.set(.Foraging, 6u32)
-    assert world.apply(.Forage(bramble)) == [Event.Gained { item: .Berry, count: 2u32 }]
+    assert plainly(world.apply(.Forage(bramble))) == [Event.Gained { item: .Berry, count: 2u32 }]
     assert world.nodes[bramble].ripe_at == 24 * TICKS_PER_HOUR
     world.skills.set(.Foraging, 18u32)
     world.tick = world.nodes[bramble].ripe_at
@@ -104,7 +104,7 @@ test "a practised gardener's crops grow a quarter faster and a seasoned one harv
     assert (world.plots[0].planting ?? Planting { crop: .Peas, stage: 0u32, watered: false, grows_at: 0 }).grows_at == 2 * TICKS_PER_HOUR * 3 / 4
     world.skills.set(.Farming, 18u32)
     world.plots[0].planting = .Some(Planting { crop: .Radish, stage: 3u32, watered: false, grows_at: 0 })
-    assert world.apply(.Harvest(0)) == [Event.Gained { item: .Radish, count: 2u32 }]
+    assert plainly(world.apply(.Harvest(0))) == [Event.Gained { item: .Radish, count: 2u32 }]
 }
 
 test "experience only ever adds up, and a level is announced once" {
