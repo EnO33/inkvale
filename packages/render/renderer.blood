@@ -59,6 +59,8 @@ priv const CUT_MARGIN_M: f32 = 0.6
 /// The mark under a target floats this far above the ground and swells this much.
 priv const MARK_LIFT_M: f32 = 0.07
 priv const MARK_PULSE: f32 = 0.08
+/// Width of the front of a restoration's wave, over which one stage gives way to the next.
+priv const WAVE_FRONT_M: f32 = 3.0
 /// How high above the ground the goal's beacon floats.
 priv const BEACON_HEIGHT_M: f32 = 2.7
 /// The outline group the wash target is cleared to: sky.
@@ -84,6 +86,17 @@ pub struct Stick {
     pub knob_y: f32
 }
 
+/// How far the drawing has come across the zone. The picture is at stage `to` within
+/// `radius` metres of `centre` on the ground, and at stage `from` beyond: 0 is a pencil
+/// sketch, 1 inked, 2 painted.
+@derive(Copy, Eq)
+pub struct Drawing {
+    pub from: f32
+    pub to: f32
+    pub centre: math.Vec3
+    pub radius: f32
+}
+
 /// Everything about one frame that is not the world itself.
 pub struct View {
     pub css_w: f32
@@ -92,8 +105,7 @@ pub struct View {
     pub time_s: f32
     pub camera: Camera
     pub pose: Pose
-    /// 0 pencil sketch, 1 inked, 2 painted.
-    pub stage: f32
+    pub drawing: Drawing
     pub stick: Option<Stick>
     /// Where on the ground to draw the mark of what can be acted on, if anything.
     pub mark: Option<math.Vec3>
@@ -195,7 +207,11 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.bind_texture(3u32, TEXTURE_PAPER, "u_paper")
     f.uniform_2f("u_size", w.to_f32(), h.to_f32())
     f.uniform_4f("u_lens", math.Vec4 { x: NEAR_M, y: FAR_M, z: view.detail.scale, w: view.detail.directions.to_f32() })
-    f.uniform_2f("u_look", view.camera.yaw * 0.35, view.stage)
+    f.uniform_1f("u_sky", view.camera.yaw * 0.35)
+    f.uniform_mat4("u_unproject", view_proj.try_inverse() ?? math.Mat4.IDENTITY)
+    let drawing = view.drawing
+    f.uniform_4f("u_wave", math.Vec4 { x: drawing.centre.x, y: drawing.centre.z, z: drawing.radius, w: WAVE_FRONT_M })
+    f.uniform_2f("u_stages", drawing.from, drawing.to)
     ink_stick(mut f, view)
     f.draw_fullscreen()
     f.to_vec()

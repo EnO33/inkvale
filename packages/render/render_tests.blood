@@ -141,7 +141,7 @@ priv fn test_view(detail: Detail) -> View {
         time_s: 1.0,
         camera: Camera { focus: rgb(0.0, 2.0, 0.0), yaw: 0.0, pitch: 0.3, distance: 8.5 },
         pose: Pose { at: math.Vec3.ZERO, yaw: 0.0, walked: 0.0, gait: 0.0 },
-        stage: 2.0,
+        drawing: Drawing { from: 2.0, to: 2.0, centre: math.Vec3.ZERO, radius: 0.0 },
         stick: .None,
         mark: .None,
         beacon: .None,
@@ -292,4 +292,27 @@ test "villagers are drawn when the view has them" {
     let pose = Pose { at: rgb(2.0, 0.0, 2.0), yaw: 0.0, walked: 0.0, gait: 0.0 }
     let peopled = View { cast: [pose, pose], ..test_view(detail) }
     assert renderer.draw(world, peopled).len() > alone
+}
+
+test "the ink pass can find where a pixel is in the world" {
+    let camera = Camera { focus: rgb(4.0, 1.0, -7.0), yaw: 0.7, pitch: 0.3, distance: 8.0 }
+    let view_proj = camera.view_proj(0.5)
+    let .Some(unproject) = view_proj.try_inverse() else { assert false; return }
+    let at = rgb(2.0, 0.5, -3.0)
+    let clip = view_proj.mul_vec4(math.Vec4 { x: at.x, y: at.y, z: at.z, w: 1.0 })
+    let back = unproject.mul_vec4(math.Vec4 { x: clip.x / clip.w, y: clip.y / clip.w, z: clip.z / clip.w, w: 1.0 })
+    assert std.f32.abs(back.x / back.w - at.x) < 0.01
+    assert std.f32.abs(back.y / back.w - at.y) < 0.01
+    assert std.f32.abs(back.z / back.w - at.z) < 0.01
+}
+
+test "a spreading restoration changes what the ink pass is told" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let _ = renderer.draw(world, test_view(detail))
+    let still = renderer.draw(world, test_view(detail))
+    let spreading = View { drawing: Drawing { from: 0.0, to: 1.0, centre: rgb(0.3, 0.0, 5.2), radius: 12.0 }, ..test_view(detail) }
+    let wave = renderer.draw(world, spreading)
+    assert wave.len() == still.len() && wave != still
 }

@@ -25,9 +25,9 @@ priv fn played() -> inkvale.sim.World {
     w.villagers[1].chats = 2u32
     w.quests[inkvale.content.Quest.FirstLines.index()] = .Done
     w.quests[inkvale.content.Quest.MeadowGives.index()] = .Begun
+    w.tick += 12345
     w.stage = .Ink
     w.restored_at = 4242
-    w.tick += 12345
     w
 }
 
@@ -115,10 +115,15 @@ test "a save of the fourth version is read as it was written, and villagers are 
 }
 
 test "a save of the fifth version is read as it was written" {
-    let text = "{\"version\":5,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[],\"can\":\"none\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"stage\":\"ink\",\"restored_at\":99,\"quests\":{\"first-lines\":\"done\",\"meadow-gives\":\"begun\",\"from-later\":\"done\"}}"
+    let text = "{\"version\":5,\"seed\":20270101,\"tick\":500,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[],\"can\":\"none\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"stage\":\"ink\",\"restored_at\":99,\"quests\":{\"first-lines\":\"done\",\"meadow-gives\":\"begun\",\"from-later\":\"done\"}}"
     let w = restore(text, inkvale.content.MEADOW)?
     assert w.stage == .Ink && w.restored_at == 99
     assert w.progress(.FirstLines) == .Done && w.progress(.MeadowGives) == .Begun && w.progress(.PeasPot) == .Waiting
+}
+
+test "a restoration dated after the save itself is brought back to the save's time" {
+    let text = "{\"version\":5,\"seed\":20270101,\"tick\":50,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[],\"can\":\"none\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"stage\":\"ink\",\"restored_at\":9000,\"quests\":{}}"
+    assert restore(text, inkvale.content.MEADOW)?.restored_at == 50
 }
 
 test "a fifth-version save with a stage or a progress the game does not know is refused" {

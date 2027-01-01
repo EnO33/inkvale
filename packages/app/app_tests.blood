@@ -398,14 +398,32 @@ test "the goal is worded as the action it leads to" {
     assert doing_text(.Restore(.Ink)) == .GoalRestore(.Ink)
 }
 
-test "a loaded game is shown at the stage it was left at" {
-    let s = init(())
-    let cmds = web.Cmds.new<Msg>()
-    assert s.drawn == 0.0
+test "a new game is a pencil sketch everywhere" {
+    let sketch = drawing(meadow(), 0.0)
+    assert sketch.from == 0.0 && sketch.to == 0.0
+}
+
+test "a restoration spreads from the easel at seven metres a second" {
+    let world = meadow()
+    world.stage = .Ink
+    world.tick = 900
+    world.restored_at = 900
+    let start = drawing(world, 0.0)
+    assert start.from == 0.0 && start.to == 1.0 && start.radius == 0.0
+    assert close(start.centre.x, 0.3) && close(start.centre.z, 5.2)
+    world.tick += 30
+    assert close(drawing(world, 0.0).radius, 7.0)
+    assert close(drawing(world, 0.5).radius, 7.0 + 7.0 / 60.0)
+    world.stage = .Paint
+    assert drawing(world, 0.0).from == 1.0 && drawing(world, 0.0).to == 2.0
+}
+
+test "a meadow restored long ago is at its stage as far as the eye can see" {
     let world = meadow()
     world.stage = .Paint
-    on_stored_game(mut s, .Some(inkvale.persistence.encode_world(world)), mut cmds)
-    assert s.drawn == 2.0
+    world.tick = 20000
+    world.restored_at = 100
+    assert drawing(world, 0.0).radius > inkvale.render.FAR_M
 }
 
 test "the quests a talk begins and finishes are told as notices" {

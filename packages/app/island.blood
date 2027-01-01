@@ -7,8 +7,8 @@ priv const IMPORT_KEY: str = "import"
 priv const EXPORT_NAME: str = "inkvale-save.json"
 /// Where the game an import replaced is kept, so a reload does not lose it.
 priv const BEFORE_IMPORT_KEY: str = "inkvale.save.before-import"
-/// The drawing moves this many stages per second when the zone is restored.
-priv const STAGE_RATE: f32 = 0.6
+/// A restoration spreads from the easel at this speed, in metres per second.
+priv const WAVE_SPEED_M: f32 = 7.0
 /// A goal this close is at hand: the HUD shows no way to go.
 priv const AT_HAND_M: f32 = 2.0
 
@@ -34,9 +34,6 @@ pub struct State {
     pub may_save: bool
     /// The language the browser asks for, used until the player chooses one.
     pub browser_lang: inkvale.i18n.Lang
-    /// How far the picture has come towards the stage of the zone's drawing: 0 pencil,
-    /// 1 ink, 2 paint. It follows the zone's stage, so a restoration is seen happening.
-    pub drawn: f32
     /// The goal as the HUD last showed it.
     pub pointer: Option<inkvale.ui.Pointer>
     pub time_s: f32
@@ -93,7 +90,6 @@ priv fn init(move _props: ()) -> State {
         settings: inkvale.persistence.Settings {},
         may_save: false,
         browser_lang: .En,
-        drawn: 0.0,
         pointer: .None,
         time_s: 0.0,
         meter: Meter {},
@@ -219,8 +215,6 @@ priv fn adopt(mut s: State, move world: inkvale.sim.World) {
     s.camera = inkvale.render.Camera { yaw: s.pose.yaw, ..opening_camera(s.pose.at) }
     s.said = .None
     s.panel = .None
-    // A loaded game is shown as it was left, not restored again before the player's eyes.
-    s.drawn = s.world.stage.index().to_f32()
     s.target = .None
     s.stale = true
 }
@@ -467,7 +461,6 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     }
     key_turn(mut s.camera, s.keys.turn(), dt_s)
     follow(mut s.camera, s.pose, dt_s)
-    s.drawn = s.drawn + std.f32.clamp(s.world.stage.index().to_f32() - s.drawn, -STAGE_RATE * dt_s, STAGE_RATE * dt_s)
     let pointer = pointer(s)
     if pointer != s.pointer {
         s.pointer = pointer
@@ -486,7 +479,7 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
             time_s: s.time_s,
             camera: s.camera,
             pose: s.pose,
-            stage: s.drawn,
+            drawing: drawing(s.world, s.pace.blend()),
             stick,
             mark: mark(s),
             beacon: match s.world.goal() {
@@ -501,6 +494,20 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     if s.meter.frame(e.dt_ms) { s.stale = true }
     if !s.stale { cmds.skip_draw() }
     s.stale = false
+}
+
+/// How far the drawing has come across the zone: the stage the zone has reached spreads
+/// from the easel as a wave that started when the zone was restored. `blend` is how far
+/// the current tick has advanced, so the wave moves smoothly between ticks.
+pub fn drawing(world: inkvale.sim.World, blend: f32) -> inkvale.render.Drawing {
+    let stage = world.stage.index().to_f32()
+    let seconds = ((world.tick - world.restored_at).to_f32() + blend) / inkvale.sim.TICKS_PER_SECOND.to_f32()
+    inkvale.render.Drawing {
+        from: std.f32.max(stage - 1.0, 0.0),
+        to: stage,
+        centre: on_ground(world, world.zone.easel),
+        radius: seconds * WAVE_SPEED_M,
+    }
 }
 
 /// A spot of the ground as a point of the scene.
