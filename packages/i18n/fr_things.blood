@@ -112,14 +112,22 @@ priv fn french_item(item: inkvale.content.Item, plural: bool) -> str {
         .FlowerPot => if plural { "pots de fleurs" } else { "pot de fleurs" },
         .Rug => "tapis",
         .Lantern => if plural { "lanternes" } else { "lanterne" },
+        .WildGarlic => if plural { "bottes d'ail des ours" } else { "botte d'ail des ours" },
+        .Chamomile => if plural { "fleurs de camomille" } else { "fleur de camomille" },
+        .Chestnut => if plural { "châtaignes" } else { "châtaigne" },
+        .Rosehip => if plural { "baies d'églantier" } else { "baie d'églantier" },
+        .Dace => if plural { "vandoises de printemps" } else { "vandoise de printemps" },
+        .Perch => if plural { "perches soleil" } else { "perche soleil" },
+        .Tench => if plural { "tanches ambrées" } else { "tanche ambrée" },
+        .Pike => if plural { "brochets des glaces" } else { "brochet des glaces" },
     }
 }
 
 /// Whether an item's name is feminine, which decides "un" or "une".
 priv fn french_feminine(item: inkvale.content.Item) -> bool {
     match item {
-        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad | .Trout | .Carp | .Stone | .Clay | .Copper | .Plank | .MintTea | .RadishSalad | .GrilledTrout | .Table | .Shelf | .Lantern => true,
-        .Pebble | .Reed | .Mint | .Radish | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Minnow | .Quartz | .BerryJam | .PeaSoup | .CarpStew | .Stool | .FlowerPot | .Rug => false,
+        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad | .Trout | .Carp | .Stone | .Clay | .Copper | .Plank | .MintTea | .RadishSalad | .GrilledTrout | .Table | .Shelf | .Lantern | .WildGarlic | .Chamomile | .Chestnut | .Rosehip | .Dace | .Perch | .Tench => true,
+        .Pebble | .Reed | .Mint | .Radish | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Minnow | .Quartz | .BerryJam | .PeaSoup | .CarpStew | .Stool | .FlowerPot | .Rug | .Pike => false,
     }
 }
 

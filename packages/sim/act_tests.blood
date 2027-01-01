@@ -145,3 +145,46 @@ test "foraging at random gives what each pick announced, and only from ripe plan
     for item in inkvale.content.ITEMS { carried += world.bag.count(item) }
     assert carried == announced
 }
+
+/// The first tick of the first day of a season.
+priv fn first_tick_of(season: inkvale.content.Season) -> u64 {
+    for day in 1..40 {
+        if inkvale.content.season_on(day) == season { return if day == 1 { 0 } else { (day - 1) * 24 * TICKS_PER_HOUR - 8 * TICKS_PER_HOUR } }
+    }
+    0
+}
+
+test "the seasons turn every four days, and the world knows which it is" {
+    let world = valley()
+    assert world.season() == .Spring
+    world.tick = first_tick_of(.Summer)
+    assert world.season() == .Summer && world.day() == 5 && world.hour() == 0u32
+    world.tick -= 1
+    assert world.season() == .Spring
+    world.tick = first_tick_of(.Winter)
+    assert world.season() == .Winter
+}
+
+test "a plant of a season is only there to pick in its season" {
+    let world = valley()
+    let garlic = 0
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].plant == .WildGarlic {
+            garlic = i
+            break
+        }
+    }
+    assert world.nodes[garlic].plant == .WildGarlic
+    world.put_player(Player { x: world.nodes[garlic].x + 400i32, z: world.nodes[garlic].z })
+    // Spring: it is picked like any plant.
+    assert world.target() == .Some(.Node(garlic))
+    assert world.apply(.Forage(garlic)).contains(.Gained { item: .WildGarlic, count: 1u32 })
+    // Summer: grown back or not, it is not there.
+    world.tick = first_tick_of(.Summer) + 30 * TICKS_PER_HOUR
+    assert world.tick >= world.nodes[garlic].ripe_at && !world.nodes[garlic].ripe(world.tick)
+    assert world.target() != .Some(.Node(garlic))
+    assert world.apply(.Forage(garlic)) == [Event.Refused(.NotRipe)]
+    // Next spring it is back.
+    world.tick = first_tick_of(.Summer) + 12 * 24 * TICKS_PER_HOUR
+    assert world.season() == .Spring && world.nodes[garlic].ripe(world.tick)
+}

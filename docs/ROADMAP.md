@@ -212,7 +212,7 @@ villagers, the end of the story, then free play.
 | --- | --- |
 | 1. Day and night: the light of the hour, shadows that turn, a sky with stars, a clock | done |
 | 2. Weather: rain that waters the garden, mist, their sound | done |
-| 3. Seasons: the look of each, and what only grows or bites then | to do |
+| 3. Seasons: the look of each, and what only grows or bites then | done |
 | 4. The Old Orchard, fruit, and Pell | to do |
 | 5. Corvina and the inn, Old Wren and the bell: the end of the story | to do |
 | 6. The sketchbook: collections of everything found and everyone met | to do |

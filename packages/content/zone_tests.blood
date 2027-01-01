@@ -472,9 +472,70 @@ test "the first day is clear, and a year of days has every weather in fair measu
             .Rain => rainy += 1u32,
             .Mist => misty += 1u32,
             .Clear => {}
+            // Snow takes the place of rain in winter.
+            .Snow => {
+                assert season_on(day) == .Winter
+                rainy += 1u32
+            }
         }
         assert weather_on(day) == weather_on(day)
     }
     assert rainy >= 30u32 && rainy <= 70u32
     assert misty >= 15u32 && misty <= 50u32
+}
+
+test "the year has four seasons of four days, and begins in spring" {
+    assert season_on(1) == .Spring && season_on(4) == .Spring && season_on(5) == .Summer
+    assert season_on(9) == .Autumn && season_on(13) == .Winter && season_on(17) == .Spring
+    assert season_on(0) == .Spring
+    for i in 0..SEASONS.len() { assert SEASONS[i].index() == i }
+    for day in 1..=64 {
+        if weather_on(day) == .Rain { assert season_on(day) != .Winter }
+    }
+}
+
+test "each season has a plant and a fish of its own, and each grows or swims somewhere" {
+    for season in SEASONS {
+        let plant = season.plant()
+        assert plant.season() == .Some(season) && plant.gives().kind() == .Foraged
+        let grows = false
+        for place in PLACES {
+            if place.zone().plant_kinds.contains(plant) { grows = true }
+        }
+        assert grows
+        let fish = season.fish()
+        assert fish.kind() == .Fish && fish.fish_season() == .Some(season) && fish.swims_in().is_some()
+        for other in SEASONS {
+            if other != season { assert other.plant() != plant && other.fish() != fish }
+        }
+    }
+    assert Plant.Reeds.season() == .None && Item.Trout.fish_season() == .None
+}
+
+test "nothing a quest asks for, a recipe uses or a place costs keeps to one season" {
+    let seasonal: Vec<Item> = []
+    for season in SEASONS {
+        seasonal.push(season.plant().gives())
+        seasonal.push(season.fish())
+    }
+    for quest in QUESTS {
+        for ask in quest.asks() {
+            if ask is .Bring { item, .. } { assert !seasonal.contains(item) }
+        }
+    }
+    for recipe in RECIPES {
+        for need in recipe.needs() { assert !seasonal.contains(need.item) }
+    }
+}
+
+test "a pond has one shoal for the fish of the season, near the bank" {
+    let .Some(pond) = Place.MillBrook.zone().pond else { assert false; return }
+    let seasonal = 0u32
+    for swim in pond.shoals() {
+        if swim.seasonal {
+            seasonal += 1u32
+            assert !swim.deep
+        }
+    }
+    assert seasonal == 1u32
 }

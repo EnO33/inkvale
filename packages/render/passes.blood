@@ -61,7 +61,7 @@ priv fn draw_pond(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: Vie
     for i in 0..world.shoals.len() {
         let shoal = world.shoals[i]
         if !shoal.ready(world.tick) { continue }
-        let size = shoal_size(shoal.fish)
+        let size = shoal_size(shoal.swims(world.tick))
         let swim = math.Mat4.from_translation(rgb(metres(shoal.x), level + SHADOW_LIFT_M, metres(shoal.z)))
             .mul(math.Mat4.from_rotation_y(time * 0.5 + i.to_f32() * 1.7))
             .mul(math.Mat4.from_scale(rgb(size, 1.0, size)))

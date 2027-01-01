@@ -71,6 +71,7 @@ pub fn Daylight.under(day: Daylight, weather: inkvale.content.Weather) -> Daylig
         .Clear => return day,
         .Rain => (0.75, 0.25),
         .Mist => (0.5, 0.45),
+        .Snow => (0.6, 0.35),
     }
     let overcast = rgb(0.80, 0.82, 0.86).lerp(rgb(0.30, 0.33, 0.45), day.night)
     Daylight {

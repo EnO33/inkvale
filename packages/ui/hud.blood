@@ -129,6 +129,7 @@ pub struct Clock {
     /// The minute, rounded down to ten, so the HUD is not redrawn every second.
     pub minute: u32
     pub weather: inkvale.content.Weather
+    pub season: inkvale.content.Season
 }
 
 /// The goal as the HUD shows it: which way, how far, and what to do there.

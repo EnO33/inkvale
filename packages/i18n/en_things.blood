@@ -93,6 +93,14 @@ priv fn english_item(item: inkvale.content.Item, plural: bool) -> str {
         .FlowerPot => if plural { "flower pots" } else { "flower pot" },
         .Rug => if plural { "rugs" } else { "rug" },
         .Lantern => if plural { "lanterns" } else { "lantern" },
+        .WildGarlic => if plural { "bunches of wild garlic" } else { "bunch of wild garlic" },
+        .Chamomile => if plural { "chamomile flowers" } else { "chamomile flower" },
+        .Chestnut => if plural { "chestnuts" } else { "chestnut" },
+        .Rosehip => if plural { "rosehips" } else { "rosehip" },
+        .Dace => "spring dace",
+        .Perch => "sun perch",
+        .Tench => "amber tench",
+        .Pike => "ice pike",
     }
 }
 

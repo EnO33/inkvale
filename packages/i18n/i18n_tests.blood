@@ -71,6 +71,11 @@ priv fn every_text() -> Vec<Text> {
     for tool in [inkvale.content.Tool.Can, inkvale.content.Tool.Rod, inkvale.content.Tool.Pick, inkvale.content.Tool.LongRod, inkvale.content.Tool.TemperedPick] {
         texts.push(.ToolGiven(tool))
     }
+    for season in inkvale.content.SEASONS {
+        texts.push(.Season(season))
+        texts.push(.SeasonBegins(season))
+    }
+    for plant in inkvale.content.PLANTS { texts.push(.Gather(plant)) }
     for weather in inkvale.content.WEATHERS {
         texts.push(.Weather(weather))
         texts.push(.WeatherToday(weather))
@@ -180,7 +185,8 @@ test "every item has a singular and a plural name in english, the same only for 
     for item in inkvale.content.ITEMS {
         let same = Lang.En.say(.ItemName { item, count: 1u32 }) == Lang.En.say(.ItemName { item, count: 2u32 })
         // One trout, two trout; one carp, two carp.
-        assert same == (item == .Trout || item == .Carp || item == .GrilledTrout)
+        let unchanging: Vec<inkvale.content.Item> = [.Trout, .Carp, .GrilledTrout, .Dace, .Perch, .Tench, .Pike]
+        assert same == unchanging.contains(item)
     }
 }
 

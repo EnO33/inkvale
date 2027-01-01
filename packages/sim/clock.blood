@@ -35,3 +35,18 @@ pub fn World.daytime(w: World) -> bool {
 pub fn World.weather(w: World) -> inkvale.content.Weather {
     inkvale.content.weather_on(w.day())
 }
+
+/// The day of the game that `tick` falls in, counted from 1.
+priv fn day_at(tick: u64) -> u64 {
+    1 + (FIRST_HOUR + tick / TICKS_PER_HOUR) / HOURS_PER_DAY
+}
+
+/// The season at `tick`.
+pub fn season_at(tick: u64) -> inkvale.content.Season {
+    inkvale.content.season_on(day_at(tick))
+}
+
+/// The season now.
+pub fn World.season(w: World) -> inkvale.content.Season {
+    season_at(w.tick)
+}

@@ -125,7 +125,7 @@ priv fn towards_fish(w: World, fish: inkvale.content.Item, place: inkvale.conten
     for ready_only in [true, false] {
         for i in 0..w.shoals.len() {
             let shoal = w.shoals[i]
-            if shoal.fish != fish || (ready_only && !shoal.ready(w.tick)) { continue }
+            if shoal.swims(w.tick) != fish || (ready_only && !shoal.ready(w.tick)) { continue }
             if shoal.deep && w.rod != .Long { continue }
             let bank = w.bank(i)
             let apart = distance((w.player.x - bank.x).to_i64(), (w.player.z - bank.z).to_i64())

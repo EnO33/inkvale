@@ -195,7 +195,10 @@ test "fishing at random never loses a fish that was landed, and a line is only e
         } else {
             assert world.line == .None
         }
-        let held = world.bag.count(.Minnow) + world.bag.count(.Trout) + world.bag.count(.Carp)
+        let held = 0u32
+        for item in inkvale.content.ITEMS {
+            if item.kind() == .Fish { held += world.bag.count(item) }
+        }
         assert held == landed
     }
 }
@@ -220,4 +223,25 @@ test "fish bite sooner in the rain" {
         wet += next_bite(world, 0, world.tick) - world.tick
     }
     assert wet * 3 < dry * 2
+}
+
+test "one shoal near the bank is of the fish of the season, whatever the season" {
+    let world = on_the_bank()
+    let seasonal = 0
+    for i in 0..world.shoals.len() {
+        if world.shoals[i].seasonal { seasonal = i }
+    }
+    assert world.shoals[seasonal].seasonal && !world.shoals[seasonal].deep
+    for season in inkvale.content.SEASONS {
+        world.tick = first_tick_of(season) + 12 * TICKS_PER_HOUR
+        assert world.shoals[seasonal].swims(world.tick) == season.fish()
+        let bank = world.bank(seasonal)
+        world.put_player(Player { x: bank.x, z: bank.z })
+        assert world.offer(.Shoal(seasonal)) == .Some(.Cast(season.fish()))
+        let _ = world.apply(.Cast(seasonal))
+        assert wait_for_bite(mut world)
+        assert world.apply(.Reel).contains(.Gained { item: season.fish(), count: 1u32 })
+        // Every other shoal is of its own fish.
+        assert world.shoals[0].swims(world.tick) == world.shoals[0].fish
+    }
 }

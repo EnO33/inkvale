@@ -78,6 +78,8 @@ pub struct Swim {
     pub fish: Item
     /// Out in the deep water, where only a long rod reaches.
     pub deep: bool
+    /// The fish of the season swims here instead of `fish`.
+    pub seasonal: bool
 }
 
 /// The sine of `step` twelfths of a turn, in thousandths.
@@ -97,17 +99,17 @@ priv fn Pond.round(pond: Pond, from_middle: i32, step: u32) -> Spot {
     }
 }
 
-/// The shoals of a pond: six near the bank, minnows and a couple of trout, and three out
-/// in the deep water, carp and a trout.
+/// The shoals of a pond: six near the bank, minnows and a couple of trout and the fish
+/// of the season, and three out in the deep water, carp and a trout.
 pub fn Pond.shoals(pond: Pond) -> Vec<Swim> {
     let shoals: Vec<Swim> = []
     for k in 0..6u32 {
         let fish: Item = if k % 3u32 == 2u32 { .Trout } else { .Minnow }
-        shoals.push(Swim { at: pond.round(pond.wade_mm - SHALLOW_SHOAL_MM, k * 2u32), fish, deep: false })
+        shoals.push(Swim { at: pond.round(pond.wade_mm - SHALLOW_SHOAL_MM, k * 2u32), fish, deep: false, seasonal: k == 4u32 })
     }
     for k in 0..3u32 {
         let fish: Item = if k == 1u32 { .Trout } else { .Carp }
-        shoals.push(Swim { at: pond.round(pond.wade_mm - DEEP_SHOAL_MM, k * 4u32 + 1u32), fish, deep: true })
+        shoals.push(Swim { at: pond.round(pond.wade_mm - DEEP_SHOAL_MM, k * 4u32 + 1u32), fish, deep: true, seasonal: false })
     }
     shoals
 }

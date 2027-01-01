@@ -5,6 +5,11 @@ pub const INK_TRUNK: u32 = 9u32
 pub const INK_FOLIAGE: u32 = 10u32
 /// Neighbouring trees get different outline groups so their crowns are inked apart.
 pub const INK_TREE_GROUPS: u32 = 12u32
+/// Conifers have outline groups of their own, so that the seasons, which repaint what
+/// sheds its leaves, can leave them green.
+pub const INK_PINE_TRUNK: u32 = 52u32
+pub const INK_PINE_NEEDLES: u32 = 53u32
+pub const INK_PINE_GROUPS: u32 = 6u32
 
 priv const TRUNK_SIDES: u32 = 7u32
 
@@ -35,11 +40,11 @@ priv fn oak() -> Mesh {
 /// Stacked skirts of needles narrowing to a point.
 priv fn pine() -> Mesh {
     let m = Mesh.new()
-    let bark = Paint { color: rgb(0.50, 0.37, 0.31), ink: INK_TRUNK }
+    let bark = Paint { color: rgb(0.50, 0.37, 0.31), ink: INK_PINE_TRUNK }
     m.lathe([Ring { y: 0.0, radius: 0.34 }, Ring { y: 0.3, radius: 0.24 }, Ring { y: 2.0, radius: 0.18 }], TRUNK_SIDES, math.Mat4.IDENTITY, bark)
     let sway = 0.01
-    let shaded = foliage(rgb(0.25, 0.44, 0.40), sway)
-    let needles = foliage(rgb(0.30, 0.50, 0.43), sway)
+    let shaded = Paint { color: rgb(0.25, 0.44, 0.40), ink: INK_PINE_NEEDLES, sway }
+    let needles = Paint { color: rgb(0.30, 0.50, 0.43), ink: INK_PINE_NEEDLES, sway }
     m.lathe([Ring { y: 1.4, radius: 1.9 }, Ring { y: 3.8, radius: 0.45 }], 9u32, math.Mat4.IDENTITY, shaded)
     m.lathe([Ring { y: 3.0, radius: 1.5 }, Ring { y: 5.2, radius: 0.35 }], 9u32, math.Mat4.from_rotation_y(0.4), needles)
     m.lathe([Ring { y: 4.5, radius: 1.1 }, Ring { y: 6.5, radius: 0.25 }], 9u32, math.Mat4.from_rotation_y(0.9), needles)
