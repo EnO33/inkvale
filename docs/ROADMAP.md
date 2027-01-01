@@ -157,7 +157,7 @@ described in `GAME_DESIGN.md`, "The milestone 2 slice".
 | Cooking | done | a stove, six dishes: simulation and content tests; a browser suite makes tea |
 | The house and decorating | done | repaired by a quest; six kinds of furniture placed in a yard, taken back, undone: unit and property tests; a browser suite places and undoes |
 | Every place restored | done | each has its easel and its costs; the ink and paint of each use what grows in places open by then (content test) |
-| The story can be finished | done | the test player follows the goal alone through all 32 quests and paints the four places, in about 39 minutes of play |
+| The story can be finished | done | the test player follows the goal alone through all 32 quests and paints the four places, in about 42 minutes of play |
 | Sound | done | 23 effects and a wind, made by code, two volumes: unit tests on the samples and the mixer; the browser suite sees a press send something to the audio adapter |
 | Help with colours | done | a setting for red-green blindness: the browser suite sees the coat's red change |
 | Saves | done | game saves at version 9 and settings at version 4, every earlier version still read, each with a stored example |
@@ -179,7 +179,7 @@ viewport. **None of milestone 2 has been seen in Safari, on a phone, or by a per
   comfortable, and whether the float's dip is readable on a small screen, is untested.
 - **The help with colours** is a general red-green aid built from a published
   approximation. No colour-blind person has looked at it.
-- **Length and pace for a person.** The test player needs about 39 minutes for
+- **Length and pace for a person.** The test player needs about 42 minutes for
   everything, walking straight to each goal. How long a person takes, and whether the
   trips between places feel like a walk or a chore, is not known.
 - **The French** of three new villagers and 22 new quests was written with care and is
@@ -203,8 +203,21 @@ viewport. **None of milestone 2 has been seen in Safari, on a phone, or by a per
 
 ## Milestone 3
 
+**Status: in progress.**
+
 Seasons, weather, day and night, collections, generated daily and weekly requests, 8
 villagers, the end of the story, then free play.
+
+| Step | State |
+| --- | --- |
+| 1. Day and night: the light of the hour, shadows that turn, a sky with stars, a clock | done |
+| 2. Weather: rain that waters the garden, mist, their sound | to do |
+| 3. Seasons: the look of each, and what only grows or bites then | to do |
+| 4. The Old Orchard, fruit, and Pell | to do |
+| 5. Corvina and the inn, Old Wren and the bell: the end of the story | to do |
+| 6. The sketchbook: collections of everything found and everyone met | to do |
+| 7. Daily and weekly requests, generated | to do |
+| 8. Pictures, documents, measurements, budgets | to do |
 
 ## Kept up to date
 

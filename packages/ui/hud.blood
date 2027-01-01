@@ -100,6 +100,8 @@ pub struct Hud {
     pub furniture: Vec<Held>
     /// The last change to the yard can still be undone.
     pub can_undo_yard: bool
+    /// The time of day, to the ten minutes, and the day of the game.
+    pub clock: Clock
     /// What to do next and where, while there is a quest to follow.
     pub goal: Option<Pointer>
     /// Every quest that has begun, in the game's order.
@@ -117,6 +119,15 @@ pub struct Mapped {
     pub here: bool
     /// What the goal is about is there.
     pub goal: bool
+}
+
+/// The valley's time as the HUD shows it.
+@derive(Copy, Eq, Show)
+pub struct Clock {
+    pub day: u32
+    pub hour: u32
+    /// The minute, rounded down to ten, so the HUD is not redrawn every second.
+    pub minute: u32
 }
 
 /// The goal as the HUD shows it: which way, how far, and what to do there.
@@ -177,6 +188,7 @@ pub fn draw_hud(hud: Hud, mut v: web.View<Press>) {
     // below it down instead of covering it.
     v.cls("div", "top") { v =>
         v.cls("div", "hud") { v =>
+            v.cls_text("span", "hud__clock", lang.say(.Clock { hour: hud.clock.hour, minute: hud.clock.minute }))
             v.cls("div", "hud__buttons") { v =>
                 v.button("journal", lang.say(.Journal), .OpenJournal, class: "hud__button open-journal")
                 v.button("map", lang.say(.Map), .OpenMap, class: "hud__button open-map")

@@ -31,6 +31,8 @@ pub struct State {
     pub browser_calm: bool
     /// What has been sent to the browser's audio, and the effects waiting to be.
     pub mixer: Mixer
+    /// The time the HUD last showed.
+    pub clock: inkvale.ui.Clock
     /// What the action button last offered for the target.
     pub offered: Option<inkvale.sim.Offer>
     /// The goal as the HUD last showed it.
@@ -93,6 +95,7 @@ priv fn init(move _props: ()) -> State {
         browser_lang: .En,
         browser_calm: false,
         mixer: Mixer.new(),
+        clock: inkvale.ui.Clock { day: 1u32, hour: 8u32, minute: 0u32 },
         offered: .None,
         pointer: .None,
         turn: 0.0,
@@ -158,7 +161,8 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
         _ => 0.0,
     }
     handle(mut s, move msg, mut cmds)
-    let air = Air { effects: s.settings.effects, ambience: s.settings.ambience, painted: s.world.stage == .Paint, dt_s }
+    // Birds sing by day, where the colours are back.
+    let air = Air { effects: s.settings.effects, ambience: s.settings.ambience, painted: s.world.stage == .Paint && s.world.daytime(), dt_s }
     if s.mixer.mix(air) is .Some(batch) { cmds.audio(move batch) }
 }
 
@@ -255,6 +259,11 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
         s.stale = true
     }
     if s.notices.age(dt_ms) { s.stale = true }
+    let now = clock(s.world)
+    if now != s.clock {
+        s.clock = now
+        s.stale = true
+    }
     if s.saving.due(dt_ms) { write_game(s, mut cmds) }
 
     s.pose = next_pose(s.pose, s.world, Step { before: s.before, now: s.world.player }, s.pace.blend(), dt_s)

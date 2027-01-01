@@ -132,6 +132,8 @@ priv fn english(text: Text) -> str {
         .Travel(to) => "Go to ${english_place_in_sentence(to)}",
         .WayClosed(needs) => "The way is only sketched. Ink ${english_place_in_sentence(needs)} first.",
         .InPlace(place) => "in ${english_place_in_sentence(place)}",
+        .Clock { hour, minute } => "${hour}:${two_digits(minute)}",
+        .Day(day) => "Day ${day}",
         .Map => "Map",
         .StageOf(stage) => match stage {
             .Pencil => "in pencil",

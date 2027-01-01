@@ -539,3 +539,48 @@ test "the help with colours is one more thing the ink pass is told, and changes 
     // One float.
     assert differing <= 4u32
 }
+
+test "the light is white at noon, warm towards sunset and blue at night, and never jumps" {
+    let noon = daylight(13.0)
+    assert noon.night == 0.0 && noon.tint == rgb(1.0, 1.0, 1.0)
+    // An hour before sunset the light is warm; at sunset the night is already half come.
+    let evening = daylight(19.0)
+    assert evening.night == 0.0 && evening.tint.x > evening.tint.z + 0.1
+    assert daylight(20.0).night > 0.4 && daylight(20.0).night < 0.6
+    let midnight = daylight(0.0)
+    assert midnight.night == 1.0 && midnight.tint.z > midnight.tint.x
+    // Through a whole day in steps of a minute, the tint and the sky change a little at a time.
+    let before = daylight(0.0)
+    for minute in 1..=1440u32 {
+        let now = daylight(minute.to_f32() / 60.0 % 24.0)
+        assert std.f32.abs(now.tint.x - before.tint.x) < 0.02 && std.f32.abs(now.tint.z - before.tint.z) < 0.02
+        assert std.f32.abs(now.sky_top.z - before.sky_top.z) < 0.02 && std.f32.abs(now.night - before.night) < 0.02
+        before = now
+    }
+}
+
+test "the sun and the moon stay well above the horizon, and cross the sky from one side to the other" {
+    for half_hour in 0..48u32 {
+        let light = daylight(half_hour.to_f32() / 2.0).light
+        assert light.y > 0.2 && std.f32.abs(light.length() - 1.0) < 0.001
+    }
+    assert daylight(6.5).light.x < -0.5 && daylight(19.5).light.x > 0.5
+    assert daylight(13.0).light.y > daylight(7.0).light.y
+    // The light jumps from west to east when the sun hands over to the moon, and back
+    // at sunrise; at those two moments, and only then, nothing casts a shadow.
+    assert daylight(20.0).shade < 0.01 && daylight(6.0).shade < 0.01
+    assert daylight(13.0).shade == 1.0 && daylight(0.0).shade == 1.0
+}
+
+test "the hour changes what the picture is lit by, and nothing else about the frame" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let _ = renderer.draw(world, test_view(detail))
+    let morning = renderer.draw(world, test_view(detail))
+    // Nine hours later: half past five in the afternoon.
+    world.tick += 9 * inkvale.sim.TICKS_PER_HOUR + inkvale.sim.TICKS_PER_HOUR / 2
+    assert std.f32.abs(hour_of(world) - 17.5) < 0.01
+    let evening = renderer.draw(world, test_view(detail))
+    assert evening.len() == morning.len() && evening != morning
+}

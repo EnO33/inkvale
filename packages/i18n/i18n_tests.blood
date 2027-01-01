@@ -4,7 +4,7 @@ namespace inkvale.i18n
 priv fn every_text() -> Vec<Text> {
     let texts: Vec<Text> = [
         .Title, .Tagline, .SceneLabel, .FrameRate(60u32), .Graphics(true), .Graphics(false),
-        .WalkHint, .ContextLost, .Journal, .UnderWay, .Finished, .NoQuests, .AllDone, .GoalWater, .Away(12u32), .Map, .YouAreHere, .GoalIsHere,
+        .WalkHint, .ContextLost, .Journal, .UnderWay, .Finished, .NoQuests, .AllDone, .GoalWater, .Away(12u32), .Map, .YouAreHere, .GoalIsHere, .Clock { hour: 8u32, minute: 0u32 }, .Day(3u32),
         .Mind, .Pull, .LineCast, .NoPick, .Bite, .ReeledEmpty, .NoRod, .OutOfCast,
         .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
         .Sow, .Water, .Watered(1u32), .Watered(3u32), .NoCan, .NothingToWater, .SeedChoice,
@@ -312,4 +312,11 @@ test "a volume agrees in French with what it is the volume of" {
     assert Lang.Fr.say(.Ambience(.Medium)) == "Ambiance\u{00a0}: moyenne"
     assert Lang.Fr.say(.Ambience(.High)) == "Ambiance\u{00a0}: forte"
     assert Lang.En.say(.Ambience(.Medium)) == "Ambience: medium"
+}
+
+test "the clock is written as each language writes the time" {
+    assert Lang.En.say(.Clock { hour: 8u32, minute: 0u32 }) == "8:00"
+    assert Lang.En.say(.Clock { hour: 14u32, minute: 20u32 }) == "14:20"
+    assert Lang.Fr.say(.Clock { hour: 8u32, minute: 0u32 }) == "8\u{00a0}h\u{00a0}00"
+    assert Lang.Fr.say(.Day(12u32)) == "Jour 12"
 }

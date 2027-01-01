@@ -140,3 +140,14 @@ test "the facing is never longer than a full push" (seed: u64, mut random: std.T
 priv fn bench_spot(w: World) -> inkvale.content.Spot {
     w.zone.bench ?? w.zone.easel
 }
+
+test "the clock starts at eight in the morning and counts minutes, hours and days" {
+    let world = World.new()
+    assert world.hour() == 8u32 && world.minute() == 0u32 && world.day() == 1 && world.daytime()
+    world.tick = TICKS_PER_HOUR / 2
+    assert world.hour() == 8u32 && world.minute() == 30u32
+    world.tick = 12 * TICKS_PER_HOUR
+    assert world.hour() == 20u32 && !world.daytime()
+    world.tick = 16 * TICKS_PER_HOUR + TICKS_PER_HOUR - 1
+    assert world.hour() == 0u32 && world.minute() == 59u32 && world.day() == 2
+}

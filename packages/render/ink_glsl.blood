@@ -23,6 +23,10 @@ uniform vec4 u_wave;
 uniform vec2 u_stages;
 uniform float u_turn;
 uniform float u_help;
+uniform vec3 u_tint;
+uniform vec3 u_sky_top;
+uniform vec3 u_sky_low;
+uniform float u_night;
 uniform float u_time;
 uniform vec4 u_stick;
 uniform float u_stick_on;
@@ -104,10 +108,29 @@ float glint(vec2 ground) {
   return smoothstep(0.86, 0.97, across * along);
 }
 
+// A value in 0..1 that is the same for the same cell of a grid and unlike its neighbours'.
+float scatter(vec2 cell) {
+  return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// Stars: in one cell in five of a grid laid over the sky, a speck somewhere in the cell.
+float starlight(vec2 at) {
+  vec2 grid = at * 26.0;
+  vec2 cell = floor(grid);
+  if (scatter(cell) < 0.8) return 0.0;
+  vec2 spot = 0.2 + 0.6 * vec2(scatter(cell + 17.0), scatter(cell + 43.0));
+  float size = 0.05 + 0.07 * scatter(cell + 71.0);
+  return 1.0 - smoothstep(size, size * 1.6, length(fract(grid) - spot));
+}
+
 vec3 sky(vec2 uv, float px) {
-  vec3 wash = mix(vec3(0.95, 0.93, 0.88), vec3(0.60, 0.77, 0.90), smoothstep(0.45, 1.05, uv.y));
+  vec3 wash = mix(u_sky_low, u_sky_top, smoothstep(0.45, 1.05, uv.y));
   float cloud = texture(u_paper, vec2(uv.x * 0.55 + u_sky, uv.y * 1.1) * vec2(0.9, 0.5)).g;
-  return mix(wash, vec3(1.0), 0.75 * smoothstep(0.5, 0.72, cloud) * smoothstep(0.4, 0.7, uv.y));
+  wash = mix(wash, mix(vec3(1.0), u_sky_low * 1.25, u_night), 0.75 * smoothstep(0.5, 0.72, cloud) * smoothstep(0.4, 0.7, uv.y));
+  // By night: stars left as specks of bare paper, and a moon.
+  float stars = starlight(vec2(uv.x + u_sky * 0.5, uv.y * u_size.y / u_size.x)) * smoothstep(0.5, 0.8, uv.y);
+  float moon = 1.0 - smoothstep(0.045, 0.05, length((uv - vec2(0.72, 0.86)) * vec2(1.0, u_size.y / u_size.x)));
+  return mix(wash, vec3(0.98, 0.97, 0.90), u_night * max(stars, moon));
 }
 
 void main() {
@@ -146,6 +169,8 @@ void main() {
   float tooth = grain.r - 0.5;
   vec3 wash = group == SKY ? sky(v_uv, px) : here.rgb;
   if (group == WATER) wash = mix(wash, vec3(1.0), 0.6 * glint(ground));
+  // The light of the hour colours every wash but the sky's, which has its own.
+  if (group != SKY) wash *= u_tint;
   // Pigment settles into the hollows of the paper and pools where the wash was wettest.
   vec3 pigment = wash * (1.0 - 0.13 * tooth);
   pigment = mix(pigment, pigment * pigment * 1.06, 0.4 * grain.g);
