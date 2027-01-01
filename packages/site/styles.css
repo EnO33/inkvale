@@ -56,18 +56,21 @@ body {
 .hud {
   align-self: stretch;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: flex-end;
 }
 
+/* The frame-rate reading: small, in the corner the thumbs use least. */
 .hud__fps {
-  padding: 4px 9px;
+  position: absolute;
+  left: calc(env(safe-area-inset-left) + 10px);
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  padding: 2px 7px;
   border: 1.5px solid var(--ink);
   border-radius: 9px 12px 10px 13px;
   background: var(--wash);
+  font-size: 0.8em;
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .hud__buttons {
@@ -305,4 +308,13 @@ body {
 :root[data-contrast="high"] .act {
   border-width: 2.5px;
   font-weight: 600;
+}
+
+.goal__place {
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.place--here {
+  background: #fbe2a4;
 }

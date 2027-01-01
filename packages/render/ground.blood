@@ -1,4 +1,4 @@
-/// The ground of a zone as a mesh, painted in meadow washes.
+/// The ground of a zone as a mesh, painted in the washes of its kind of ground.
 namespace inkvale.render
 
 pub const INK_GROUND: u32 = 2u32
@@ -7,6 +7,8 @@ priv const GRASS: math.Vec3 = math.Vec3 { x: 0.62, y: 0.74, z: 0.40 }
 priv const DRY_GRASS: math.Vec3 = math.Vec3 { x: 0.75, y: 0.73, z: 0.43 }
 priv const DEEP_GRASS: math.Vec3 = math.Vec3 { x: 0.44, y: 0.63, z: 0.41 }
 priv const EARTH: math.Vec3 = math.Vec3 { x: 0.80, y: 0.69, z: 0.52 }
+priv const COBBLE: math.Vec3 = math.Vec3 { x: 0.74, y: 0.71, z: 0.66 }
+priv const PALE_COBBLE: math.Vec3 = math.Vec3 { x: 0.84, y: 0.80, z: 0.72 }
 
 /// Millimetres of the simulation as metres of the scene.
 pub fn metres(mm: i32) -> f32 {
@@ -20,9 +22,23 @@ priv fn ground_color(zone: inkvale.content.Zone, x: f32, z: f32, steepness: f32)
     let dry = std.f32.smoothstep(-0.25, 0.45, field.perlin2(x * 0.045, z * 0.045).value)
     let deep = std.f32.smoothstep(0.0, 0.5, field.perlin2(x * 0.17 + 40.0, z * 0.17 - 15.0).value)
     let grass = GRASS.lerp(DRY_GRASS, dry).lerp(DEEP_GRASS, deep * 0.8)
-    let worn = 1.0 - std.f32.smoothstep(1.2, metres(zone.clearing_mm) * 0.7, std.f32.hypot(x, z))
-    let bare = std.f32.max(worn * 0.85, std.f32.smoothstep(0.32, 0.52, steepness))
-    grass.lerp(EARTH, bare)
+    let from_centre = std.f32.hypot(x, z)
+    let clearing = metres(zone.clearing_mm)
+    match zone.ground {
+        .Grass => {
+            let worn = 1.0 - std.f32.smoothstep(1.2, clearing * 0.7, from_centre)
+            let bare = std.f32.max(worn * 0.85, std.f32.smoothstep(0.32, 0.52, steepness))
+            grass.lerp(EARTH, bare)
+        }
+        .Village => {
+            // A green of trodden earth and pale cobbles, with a ragged edge of grass.
+            let ragged = field.perlin2(x * 0.31 - 7.0, z * 0.31 + 3.0).value * 2.2
+            let trodden = 1.0 - std.f32.smoothstep(clearing * 0.75, clearing * 1.05, from_centre + ragged)
+            let stones = std.f32.smoothstep(-0.1, 0.35, field.perlin2(x * 0.55 + 11.0, z * 0.55 - 4.0).value)
+            let paved = EARTH.lerp(COBBLE.lerp(PALE_COBBLE, dry), stones * 0.8)
+            grass.lerp(paved, trodden * 0.9)
+        }
+    }
 }
 
 /// One corner of the ground grid with the slope and the wash there.

@@ -38,7 +38,7 @@ pub fn World.holds(w: World, ask: inkvale.content.Ask) -> bool {
     match ask {
         .Bring { item, count } => w.bag.count(item) >= count,
         .Planted(plots) => planted(w) >= plots,
-        .Drawn(stage) => w.stage.index() >= stage.index(),
+        .Drawn { place, stage } => w.stage_of(place).index() >= stage.index(),
         .RoseOnCan => w.can == .Rose,
     }
 }
@@ -148,11 +148,11 @@ priv fn quest_of_meeting(mut w: World, who: inkvale.content.Who, mut events: Vec
     }
 }
 
-/// The stage the easel would bring the zone to now: the next one, when the bag holds
+/// The stage the easel would bring this place to now: the next one, when the bag holds
 /// what it costs.
 pub fn World.can_restore(w: World) -> Option<inkvale.content.Stage> {
     let .Some(next) = w.stage.next() else { return .None }
-    for need in next.cost() {
+    for need in w.place.cost(next) {
         if w.bag.count(need.item) < need.count { return .None }
     }
     .Some(next)
@@ -162,12 +162,12 @@ priv fn restore(mut w: World) -> Vec<Event> {
     if !reaches(w, w.zone.easel.x, w.zone.easel.z) { return refused(.TooFar) }
     let .Some(next) = w.stage.next() else { return refused(.NothingThere) }
     let .Some(stage) = w.can_restore() else { return refused(.Lacking) }
-    for need in next.cost() {
+    for need in w.place.cost(next) {
         let _ = w.bag.take(need.item, need.count)
     }
     w.stage = stage
     w.restored_at = w.tick
-    [Event.Restored(stage)]
+    [Event.Restored { place: w.place, stage }]
 }
 
 /// The quests that teach the first steps: meeting Maren, gathering, and the workbench.

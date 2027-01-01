@@ -1,7 +1,7 @@
 namespace inkvale.sim
 
 priv fn meadow() -> World {
-    World.new(inkvale.content.MEADOW)
+    World.new()
 }
 
 priv fn east() -> Intent {
@@ -9,7 +9,7 @@ priv fn east() -> Intent {
 }
 
 test "the meadow gets every tree it asks for" {
-    assert meadow().trees.len() == inkvale.content.MEADOW.trees.to_u64()
+    assert meadow().trees.len() == inkvale.content.Place.Meadow.zone().trees.to_u64()
 }
 
 test "trees keep their gap and leave the clearing free" {
@@ -133,4 +133,10 @@ test "the facing is never longer than a full push" (seed: u64, mut random: std.T
     world.step(Intent { dx, dz })
     let length = distance(world.player.face_x.to_i64(), world.player.face_z.to_i64())
     assert length <= FULL.to_i64() && length >= FULL.to_i64() - 2i64
+}
+
+/// Where the workbench of the place the traveller is in stands; the easel where there
+/// is none, so that a test in such a place fails on what it asserts.
+priv fn bench_spot(w: World) -> inkvale.content.Spot {
+    w.zone.bench ?? w.zone.easel
 }

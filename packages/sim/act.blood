@@ -17,6 +17,8 @@ pub enum Target {
     Bench
     Villager { who: inkvale.content.Who }
     Easel
+    /// The signpost to a neighbouring place.
+    Exit { to: inkvale.content.Place }
 }
 
 /// Something the player asks the traveller to do.
@@ -29,8 +31,10 @@ pub enum Command {
     Craft { recipe: inkvale.content.Recipe }
     Talk { who: inkvale.content.Who }
     Give { who: inkvale.content.Who, item: inkvale.content.Item }
-    /// Bring the zone's drawing to its next stage, at the easel.
+    /// Bring the place's drawing to its next stage, at the easel.
     Restore
+    /// Follow the signpost to a neighbouring place.
+    Travel { to: inkvale.content.Place }
     /// Count the introductory quests as done.
     SkipIntroduction
 }
@@ -51,6 +55,8 @@ pub enum Refusal {
     Lacking
     /// The can already has its rose.
     AlreadyFitted
+    /// The way is still only sketched: this place must be inked first.
+    WayClosed { needs: inkvale.content.Place }
 }
 
 /// What a command changed, for whoever shows it to the player.
@@ -73,8 +79,10 @@ pub enum Event {
     CanGiven
     QuestBegun { quest: inkvale.content.Quest }
     QuestDone { quest: inkvale.content.Quest }
-    /// The zone's drawing reached a stage.
-    Restored { stage: inkvale.content.Stage }
+    /// The drawing of a place reached a stage.
+    Restored { place: inkvale.content.Place, stage: inkvale.content.Stage }
+    /// The traveller arrived in another place.
+    Travelled { to: inkvale.content.Place }
     Refused { why: Refusal }
 }
 
@@ -99,13 +107,17 @@ pub fn World.target(w: World) -> Option<Target> {
     for i in 0..w.nodes.len() {
         if w.nodes[i].ripe(w.tick) { near.push(Near { target: .Node(i), x: w.nodes[i].x, z: w.nodes[i].z }) }
     }
-    for i in 0..w.plots.len() {
-        if w.plot_offer(i).is_some() { near.push(Near { target: .Plot(i), x: w.plots[i].x, z: w.plots[i].z }) }
+    if w.place == .Meadow {
+        for i in 0..w.plots.len() {
+            if w.plot_offer(i).is_some() { near.push(Near { target: .Plot(i), x: w.plots[i].x, z: w.plots[i].z }) }
+        }
     }
-    near.push(Near { target: .Bench, x: w.zone.bench.x, z: w.zone.bench.z })
+    if w.zone.bench is .Some(bench) { near.push(Near { target: .Bench, x: bench.x, z: bench.z }) }
     for i in 0..w.villagers.len() {
+        if w.villagers[i].who.home() != w.place { continue }
         near.push(Near { target: .Villager(w.villagers[i].who), x: w.villagers[i].body.x, z: w.villagers[i].body.z })
     }
+    for exit in w.zone.exits { near.push(Near { target: .Exit(exit.to), x: exit.at.x, z: exit.at.z }) }
     if w.can_restore().is_some() { near.push(Near { target: .Easel, x: w.zone.easel.x, z: w.zone.easel.z }) }
     let best: Option<Target> = .None
     let nearest = REACH_MM.to_i64() + 1i64
@@ -129,9 +141,13 @@ pub fn World.spot(w: World, target: Target) -> inkvale.content.Spot {
     match target {
         .Node(index) => inkvale.content.Spot { x: w.nodes[index].x, z: w.nodes[index].z },
         .Plot(index) => inkvale.content.Spot { x: w.plots[index].x, z: w.plots[index].z },
-        .Bench => w.zone.bench,
+        .Bench => w.zone.bench ?? w.zone.easel,
         .Villager(who) => inkvale.content.Spot { x: w.villagers[who.index()].body.x, z: w.villagers[who.index()].body.z },
         .Easel => w.zone.easel,
+        .Exit(to) => match w.place.exit_to(to) {
+            .Some(exit) => exit.at,
+            .None => w.zone.easel,
+        },
     }
 }
 
@@ -145,7 +161,8 @@ pub enum Offer {
     /// Use the workbench: the player chooses what to make.
     Craft
     Talk { who: inkvale.content.Who }
-    Restore { stage: inkvale.content.Stage }
+    Restore { place: inkvale.content.Place, stage: inkvale.content.Stage }
+    Travel { to: inkvale.content.Place }
 }
 
 /// What can be done with a target right now, if anything still can.
@@ -161,9 +178,10 @@ pub fn World.offer(w: World, target: Target) -> Option<Offer> {
         .Bench => .Some(.Craft),
         .Villager(who) => .Some(.Talk(who)),
         .Easel => match w.can_restore() {
-            .Some(stage) => .Some(.Restore(stage)),
+            .Some(stage) => .Some(.Restore { place: w.place, stage }),
             .None => .None,
         },
+        .Exit(to) => .Some(.Travel(to)),
     }
 }
 
@@ -184,6 +202,7 @@ pub fn World.command(w: World, target: Target) -> Option<Command> {
         .Bench => .None,
         .Villager(who) => .Some(.Talk(who)),
         .Easel => .Some(.Restore),
+        .Exit(to) => .Some(.Travel(to)),
     }
 }
 
@@ -199,6 +218,7 @@ pub fn World.apply(mut w: World, command: Command) -> Vec<Event> {
         .Talk(who) => talk(mut w, who),
         .Give { who, item } => give(mut w, who, item),
         .Restore => restore(mut w),
+        .Travel(to) => travel(mut w, to),
         .SkipIntroduction => skip_introduction(mut w),
     }
 }

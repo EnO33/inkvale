@@ -1,7 +1,7 @@
 namespace inkvale.render
 
 priv fn meadow() -> inkvale.sim.World {
-    inkvale.sim.World.new(inkvale.content.MEADOW)
+    inkvale.sim.World.new()
 }
 
 priv fn close(a: f32, b: f32) -> bool {
@@ -143,6 +143,7 @@ priv fn test_view(detail: Detail) -> View {
         pose: Pose { at: math.Vec3.ZERO, yaw: 0.0, walked: 0.0, gait: 0.0 },
         drawing: Drawing { from: 2.0, to: 2.0, centre: math.Vec3.ZERO, radius: 0.0 },
         calm: false,
+        turn: 0.0,
         stick: .None,
         mark: .None,
         beacon: .None,
@@ -336,4 +337,49 @@ test "with reduced motion the picture stops moving with time" {
         if a[i] != b[i] { differing += 1u32 }
     }
     assert a.len() == b.len() && differing <= 8u32
+}
+
+test "arriving in another place sends its ground and props, not the meshes that are the same everywhere" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let first = renderer.draw(world, test_view(detail)).len()
+    let steady = renderer.draw(world, test_view(detail)).len()
+    world.stage = .Ink
+    let .Some(exit) = world.place.exit_to(.Hollow) else { assert false; return }
+    world.put_player(inkvale.sim.Player { x: exit.at.x - 600i32, z: exit.at.z - 600i32 })
+    let _ = world.apply(.Travel(.Hollow))
+    let arrival = renderer.draw(world, test_view(detail)).len()
+    assert arrival > steady * 10 && arrival < first
+    // Once there, frames are small again.
+    assert renderer.draw(world, test_view(detail)).len() < steady * 2
+}
+
+test "people are drawn only in the place they live in" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let cast: Vec<Pose> = []
+    for _ in inkvale.content.VILLAGERS { cast.push(Pose { at: rgb(2.0, 0.0, 2.0), yaw: 0.0, walked: 0.0, gait: 0.0 }) }
+    let with_cast = View { cast, ..test_view(detail) }
+    let _ = renderer.draw(world, with_cast)
+    let at_home = renderer.draw(world, with_cast).len()
+    world.stage = .Ink
+    let .Some(exit) = world.place.exit_to(.Hollow) else { assert false; return }
+    world.put_player(inkvale.sim.Player { x: exit.at.x - 600i32, z: exit.at.z - 600i32 })
+    let _ = world.apply(.Travel(.Hollow))
+    let _ = renderer.draw(world, with_cast)
+    assert renderer.draw(world, with_cast).len() < at_home
+}
+
+test "a place without a garden or a workbench has neither in its meshes" {
+    let world = meadow()
+    let props_here = props_mesh(world).vertices
+    assert garden_mesh(world).vertices > 0u32
+    world.stage = .Ink
+    let .Some(exit) = world.place.exit_to(.Hollow) else { assert false; return }
+    world.put_player(inkvale.sim.Player { x: exit.at.x - 600i32, z: exit.at.z - 600i32 })
+    let _ = world.apply(.Travel(.Hollow))
+    assert garden_mesh(world).vertices == 0u32
+    assert props_mesh(world).vertices < props_here && props_mesh(world).vertices > 0u32
 }

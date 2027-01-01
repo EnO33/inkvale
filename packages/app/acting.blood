@@ -24,6 +24,7 @@ priv fn carry_out(mut s: State, command: inkvale.sim.Command) {
             s.said = .Some(line)
             s.panel = .Some(.Talk(who))
         }
+        if event is .Travelled { .. } { arrive(mut s) }
         if notice_of(event) is .Some(text) { s.notices.push(text) }
     }
     // What was acted on may no longer be there to act on: the button must not outlive it.
@@ -52,9 +53,11 @@ priv fn notice_of(event: inkvale.sim.Event) -> Option<inkvale.i18n.Text> {
         .CanGiven => .Some(.CanGiven),
         .QuestBegun(quest) => .Some(.QuestBegun(quest)),
         .QuestDone(quest) => .Some(.QuestDone(quest)),
-        .Restored(stage) => .Some(.Restored(stage)),
+        .Restored { place, stage } => .Some(.Restored { place, stage }),
+        .Travelled(to) => .Some(.Place(to)),
         .Refused(why) => match why {
             .TooFar => .Some(.TooFar),
+            .WayClosed(needs) => .Some(.WayClosed(needs)),
             .NotRipe => .Some(.NotRipe),
             .NoCan => .Some(.NoCan),
             .NothingToWater => .Some(.NothingToWater),
@@ -74,7 +77,8 @@ priv fn offer_text(offer: inkvale.sim.Offer) -> inkvale.i18n.Text {
         .Harvest(crop) => .Harvest(crop),
         .Craft => .UseBench,
         .Talk(who) => .TalkTo(who),
-        .Restore(stage) => .Restore(stage),
+        .Restore { place, stage } => .Restore { place, stage },
+        .Travel(to) => .Travel(to),
     }
 }
 
@@ -86,6 +90,7 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
         .Close => s.panel = .None,
         .Sort => s.order = inkvale.ui.next_order(s.order),
         .OpenJournal => s.panel = toggled(s.panel, .Journal),
+        .OpenMap => s.panel = toggled(s.panel, .Map),
         .Graphics => {
             s.settings.graphics = match s.settings.graphics {
                 .Low => .High,

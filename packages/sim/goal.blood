@@ -14,27 +14,47 @@ pub enum Doing {
     Harvest { crop: inkvale.content.Crop }
     /// Nothing to do but let a watered crop grow.
     Wait { crop: inkvale.content.Crop }
-    /// Bring the drawing to a stage at the easel.
-    Restore { stage: inkvale.content.Stage }
+    /// Bring the drawing of a place to a stage at its easel.
+    Restore { place: inkvale.content.Place, stage: inkvale.content.Stage }
 }
 
-/// What to do next, where, and for which quest.
+/// What to do next, for which quest, in which place, and where to walk to now: the
+/// spot itself when it is in the place the traveller is in, else the signpost on the
+/// way there.
 @derive(Copy, Eq, Show)
 pub struct Goal {
     pub quest: inkvale.content.Quest
     pub doing: Doing
+    pub place: inkvale.content.Place
     pub at: inkvale.content.Spot
 }
 
-/// A step towards something: what to do and where.
+/// A step towards something: what to do, in which place, and where in that place. The
+/// spot only counts when the traveller is in that place.
 @derive(Copy)
 priv struct Lead {
     doing: Doing
+    place: inkvale.content.Place
     at: inkvale.content.Spot
 }
 
+/// A lead to something in the place the traveller is in.
+priv fn here(w: World, doing: Doing, at: inkvale.content.Spot) -> Lead {
+    Lead { doing, place: w.place, at }
+}
+
+/// A lead to something in `place`: at `at` for a traveller who is there.
+priv fn in_place(place: inkvale.content.Place, doing: Doing, at: inkvale.content.Spot) -> Lead {
+    Lead { doing, place, at }
+}
+
 priv fn to_villager(w: World, who: inkvale.content.Who) -> Lead {
-    Lead { doing: .TalkTo(who), at: w.spot(.Villager(who)) }
+    in_place(who.home(), .TalkTo(who), w.spot(.Villager(who)))
+}
+
+/// A lead to the garden, which is in the Meadow.
+priv fn in_garden_at(doing: Doing, at: inkvale.content.Spot) -> Lead {
+    in_place(.Meadow, doing, at)
 }
 
 /// The plant of a kind nearest to the traveller: a ripe one if there is any, else the
@@ -73,15 +93,15 @@ priv fn towards_crop(w: World, crop: inkvale.content.Crop) -> Lead {
         let .Some(planting) = w.plots[i].planting else { continue }
         if planting.crop != crop { continue }
         let at = inkvale.content.Spot { x: w.plots[i].x, z: w.plots[i].z }
-        if planting.ripe() { return Lead { doing: .Harvest(crop), at } }
-        if !planting.watered && w.can != .Missing { return Lead { doing: .Water, at } }
+        if planting.ripe() { return in_garden_at(.Harvest(crop), at) }
+        if !planting.watered && w.can != .Missing { return in_garden_at(.Water, at) }
         waiting = .Some(at)
     }
     if waiting is .Some(at) {
-        return if w.can == .Missing { to_villager(w, .Bram) } else { Lead { doing: .Wait(crop), at } }
+        return if w.can == .Missing { to_villager(w, .Bram) } else { in_garden_at(.Wait(crop), at) }
     }
     if w.bag.count(crop.seed()) == 0u32 { return to_villager(w, .Bram) }
-    if empty_plot(w) is .Some(at) { return Lead { doing: .Sow(crop.seed()), at } }
+    if empty_plot(w) is .Some(at) { return in_garden_at(.Sow(crop.seed()), at) }
     // Every plot is taken by something else: bring one of those to harvest first.
     for other in inkvale.content.CROPS {
         if other != crop { return towards_crop(w, other) }
@@ -92,7 +112,10 @@ priv fn towards_crop(w: World, crop: inkvale.content.Crop) -> Lead {
 /// How to get more of an item: gather it, grow it, or make it, which may first need
 /// something else gathered.
 priv fn towards_item(w: World, item: inkvale.content.Item) -> Lead {
-    if item.grows_on() is .Some(plant) { return Lead { doing: .Gather(plant), at: nearest_plant(w, plant) } }
+    if item.grows_on() is .Some(plant) {
+        let place = plant.grows_in(w.place) ?? w.place
+        return in_place(place, .Gather(plant), nearest_plant(w, plant))
+    }
     if item.harvested_from() is .Some(crop) { return towards_crop(w, crop) }
     if item.made_by() is .Some(recipe) { return towards_recipe(w, recipe) }
     // Seeds come from Bram.
@@ -105,7 +128,8 @@ priv fn towards_recipe(w: World, recipe: inkvale.content.Recipe) -> Lead {
     for need in recipe.needs() {
         if w.bag.count(need.item) < need.count { return towards_item(w, need.item) }
     }
-    Lead { doing: .Make(recipe), at: w.zone.bench }
+    let place = inkvale.content.bench_place(w.place)
+    in_place(place, .Make(recipe), place.zone().bench ?? w.zone.easel)
 }
 
 /// How to make an ask hold.
@@ -114,20 +138,34 @@ priv fn towards_ask(w: World, ask: inkvale.content.Ask) -> Lead {
         .Bring { item, .. } => towards_item(w, item),
         .Planted(_) => {
             for seed in w.bag.seeds() {
-                if empty_plot(w) is .Some(at) { return Lead { doing: .Sow(seed), at } }
+                if empty_plot(w) is .Some(at) { return in_garden_at(.Sow(seed), at) }
             }
             to_villager(w, .Bram)
         }
-        .Drawn(stage) => {
-            // One stage at a time: the stage after the one the zone is at.
-            let next = w.stage.next() ?? stage
-            for need in next.cost() {
+        .Drawn { place, stage } => {
+            // One stage at a time: the stage after the one the place is at.
+            let next = w.stage_of(place).next() ?? stage
+            for need in place.cost(next) {
                 if w.bag.count(need.item) < need.count { return towards_item(w, need.item) }
             }
-            Lead { doing: .Restore(next), at: w.zone.easel }
+            in_place(place, .Restore { place, stage: next }, place.zone().easel)
         }
         .RoseOnCan => towards_recipe(w, .CanRose),
     }
+}
+
+/// The goal a lead makes for a quest: where the lead is for a traveller in its place,
+/// else the signpost on the way there.
+priv fn goal_of(w: World, quest: inkvale.content.Quest, lead: Lead) -> Goal {
+    let at = if lead.place == w.place {
+        lead.at
+    } else {
+        match w.exit_towards(lead.place) {
+            .Some(exit) => exit.at,
+            .None => lead.at,
+        }
+    }
+    Goal { quest, doing: lead.doing, place: lead.place, at }
 }
 
 /// What to do next: hand in a quest that is ready, else work on the first quest under
@@ -135,23 +173,18 @@ priv fn towards_ask(w: World, ask: inkvale.content.Ask) -> Lead {
 pub fn World.goal(w: World) -> Option<Goal> {
     for quest in inkvale.content.QUESTS {
         if w.progress(quest) == .Begun && w.quest_ready(quest) {
-            let lead = to_villager(w, quest.giver())
-            return .Some(Goal { quest, doing: lead.doing, at: lead.at })
+            return .Some(goal_of(w, quest, to_villager(w, quest.giver())))
         }
     }
     for quest in inkvale.content.QUESTS {
         if w.progress(quest) != .Begun { continue }
         for ask in quest.asks() {
             if w.holds(ask) { continue }
-            let lead = towards_ask(w, ask)
-            return .Some(Goal { quest, doing: lead.doing, at: lead.at })
+            return .Some(goal_of(w, quest, towards_ask(w, ask)))
         }
     }
     for quest in inkvale.content.QUESTS {
-        if offered(w, quest) {
-            let lead = to_villager(w, quest.giver())
-            return .Some(Goal { quest, doing: lead.doing, at: lead.at })
-        }
+        if offered(w, quest) { return .Some(goal_of(w, quest, to_villager(w, quest.giver()))) }
     }
     .None
 }

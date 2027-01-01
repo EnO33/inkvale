@@ -39,7 +39,7 @@ test "the goal is worded as the action it leads to" {
     assert doing_text(.Gather(.Reeds)) == .Gather(.Reeds)
     assert doing_text(.Make(.Twine)) == .GoalMake(.Twine)
     assert doing_text(.Wait(.Peas)) == .GoalWait(.Peas)
-    assert doing_text(.Restore(.Ink)) == .GoalRestore(.Ink)
+    assert doing_text(.Restore { place: .Hollow, stage: .Ink }) == .GoalRestore { place: .Hollow, stage: .Ink }
 }
 
 test "a new game is a pencil sketch everywhere" {
@@ -70,3 +70,61 @@ test "a meadow restored long ago is at its stage as far as the eye can see" {
     assert drawing(world, 0.0).radius > inkvale.render.FAR_M
 }
 
+
+/// A game in which the traveller has just followed the signpost to Hollow.
+priv fn in_hollow() -> State {
+    let s = init(())
+    s.world.stage = .Ink
+    let .Some(exit) = s.world.place.exit_to(.Hollow) else { return s }
+    s.world.put_player(inkvale.sim.Player { x: exit.at.x - 600i32, z: exit.at.z - 600i32 })
+    s.target = s.world.target()
+    act(mut s)
+    s
+}
+
+test "following a signpost turns the page: the place is named and the picture jumps there" {
+    let s = in_hollow()
+    assert s.world.place == .Hollow
+    assert s.notices.texts().contains(.Place(.Hollow))
+    assert s.turn == 1.0
+    assert s.before == s.world.player
+    assert close(s.pose.at.x, inkvale.render.metres(s.world.player.x)) && close(s.camera.yaw, s.pose.yaw)
+    // The way back is a few steps away: nothing is offered that could undo the journey by mistake.
+    assert hud(s).action == .None
+}
+
+test "with reduced motion the page turns at once" {
+    let s = init(())
+    s.settings.calm = .Some(true)
+    s.world.stage = .Ink
+    let .Some(exit) = s.world.place.exit_to(.Hollow) else { assert false; return }
+    s.world.put_player(inkvale.sim.Player { x: exit.at.x - 600i32, z: exit.at.z - 600i32 })
+    s.target = s.world.target()
+    act(mut s)
+    assert s.world.place == .Hollow && s.turn == 0.0
+}
+
+test "a way that is still closed says which place to ink" {
+    let s = init(())
+    let .Some(exit) = s.world.place.exit_to(.Hollow) else { assert false; return }
+    s.world.put_player(inkvale.sim.Player { x: exit.at.x - 600i32, z: exit.at.z - 600i32 })
+    s.target = s.world.target()
+    act(mut s)
+    assert s.world.place == .Meadow && s.notices.texts().contains(.WayClosed(.Meadow))
+}
+
+test "away from what the goal is about, the pointer names its place and leads to the signpost" {
+    let s = in_hollow()
+    let .Some(goal) = pointer(s) else { assert false; return }
+    assert goal.doing == .TalkTo(.Maren) && goal.elsewhere == .Some(.Meadow)
+    // The traveller arrived a few steps from the signpost back.
+    assert goal.way != inkvale.ui.HERE && goal.metres <= 4u32
+}
+
+test "the map lists every place with its stage, where the traveller is and where the goal is" {
+    let s = in_hollow()
+    let places = map(s)
+    assert places.len() == inkvale.content.PLACES.len()
+    assert places[0] == inkvale.ui.Mapped { place: .Meadow, stage: .Ink, here: false, goal: true }
+    assert places[1] == inkvale.ui.Mapped { place: .Hollow, stage: .Pencil, here: true, goal: false }
+}

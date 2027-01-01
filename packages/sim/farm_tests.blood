@@ -2,7 +2,7 @@ namespace inkvale.sim
 
 /// A world whose traveller stands at plot `index` with a plain can.
 priv fn garden_at(index: u64) -> World {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     world.player = Player { x: world.plots[index].x, z: world.plots[index].z + 600i32 }
     world.can = .Plain
     world
@@ -120,7 +120,7 @@ test "a plain can waters one plot; a rose waters the plots beside it too" {
 }
 
 test "a plot out of reach is refused" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     world.can = .Plain
     world.bag.add(.RadishSeed, 1u32)
     assert world.apply(.Sow { plot: 0, seed: .RadishSeed }) == [Event.Refused(.TooFar)]
@@ -139,7 +139,7 @@ test "with two kinds of seed the choice is the player's" {
 }
 
 test "no plant grows in the garden" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     for i in 0..world.nodes.len() {
         for j in 0..world.plots.len() {
             assert distance((world.nodes[i].x - world.plots[j].x).to_i64(), (world.nodes[i].z - world.plots[j].z).to_i64()) >= inkvale.content.PLOT_PITCH_MM.to_i64()

@@ -3,7 +3,7 @@ namespace inkvale.sim
 /// A world whose traveller stands in front of `who`, with every quest already
 /// finished so that talks are only talks.
 priv fn facing(who: inkvale.content.Who) -> World {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
     let body = world.villagers[who.index()].body
     world.put_player(Player { x: body.x, z: body.z + 1100i32 })
@@ -15,7 +15,7 @@ priv fn friendship(w: World, who: inkvale.content.Who) -> u32 {
 }
 
 test "every villager is in the meadow from the start, where their morning has them" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     assert world.villagers.len() == inkvale.content.VILLAGERS.len()
     for who in inkvale.content.VILLAGERS {
         let villager = world.villagers[who.index()]
@@ -101,7 +101,7 @@ test "reaching a level of friendship is announced once and brings its keepsake" 
 }
 
 test "a villager walks to where the hour has them and stops there" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     // Far from everyone, so nobody waits for the traveller.
     world.player = Player { x: -20000i32, z: -20000i32 }
     world.tick = 5 * TICKS_PER_HOUR
@@ -130,7 +130,7 @@ test "a villager waits for a traveller who comes up to them, and turns to them" 
 }
 
 test "villagers never end up inside a trunk, the bench or the easel" (seed: u64, mut random: std.Tape) {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     world.player = Player { x: -20000i32, z: -20000i32 }
     world.tick = random.pick(24 * TICKS_PER_HOUR)
     for _ in 0..1500u32 { world.step(Intent {}) }

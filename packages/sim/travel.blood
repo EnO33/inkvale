@@ -1,0 +1,91 @@
+/// Going from one place to the next: which ways are open, and what turning the page does.
+namespace inkvale.sim
+
+/// How far the drawing of a place has come, wherever the traveller is.
+pub fn World.stage_of(w: World, place: inkvale.content.Place) -> inkvale.content.Stage {
+    if place == w.place { w.stage } else { w.away[place.index()].stage }
+}
+
+/// Whether a signpost can be followed: the place its way depends on is inked.
+pub fn World.way_open(w: World, exit: inkvale.content.Exit) -> bool {
+    w.stage_of(exit.needs) != .Pencil
+}
+
+/// The signpost of this place to walk to on the way to `place`; none when the
+/// traveller is already there or no way leads there.
+pub fn World.exit_towards(w: World, place: inkvale.content.Place) -> Option<inkvale.content.Exit> {
+    w.place.exit_to(w.place.towards(place))
+}
+
+/// A place as it would be left now: as it is for the place the traveller is in, as it
+/// was left for any other.
+pub fn World.page(w: World, place: inkvale.content.Place) -> Away {
+    if place != w.place {
+        let left = w.away[place.index()]
+        return Away { stage: left.stage, restored_at: left.restored_at, ripe_at: left.ripe_at.clone() }
+    }
+    let ripe_at: Vec<u64> = []
+    for i in 0..w.nodes.len() { ripe_at.push(w.nodes[i].ripe_at) }
+    Away { stage: w.stage, restored_at: w.restored_at, ripe_at }
+}
+
+/// Keeps the place the traveller is leaving as it is now.
+priv fn leave(mut w: World) {
+    w.away[w.place.index()] = w.page(w.place)
+}
+
+/// Sets how a place was left, as a save does. For the place the traveller is in, the
+/// place itself changes.
+pub fn World.set_page(mut w: World, place: inkvale.content.Place, move page: Away) {
+    if place == w.place {
+        w.stage = page.stage
+        w.restored_at = page.restored_at
+        for i in 0..std.num.min(w.nodes.len(), page.ripe_at.len()) { w.nodes[i].ripe_at = page.ripe_at[i] }
+    }
+    w.away[place.index()] = page
+}
+
+/// Makes `place` the place the traveller is in: its ground, trees and plants grow from
+/// its seed, and its stage and what was picked there are as they were left.
+priv fn enter(mut w: World, place: inkvale.content.Place) {
+    let zone = place.zone()
+    let trees = plant(zone)
+    let solids = solids_of(zone, trees)
+    let nodes = scatter(zone, solids)
+    let left = w.away[place.index()].ripe_at
+    for i in 0..std.num.min(nodes.len(), left.len()) { nodes[i].ripe_at = left[i] }
+    w.stage = w.away[place.index()].stage
+    w.restored_at = w.away[place.index()].restored_at
+    w.terrain = Terrain.generate(zone)
+    w.trees = trees
+    w.solids = solids
+    w.nodes = nodes
+    w.zone = zone
+    w.place = place
+}
+
+/// Puts the traveller in `place` without walking there, as a save does: at `player`,
+/// moved to the nearest allowed spot.
+pub fn World.settle_in(mut w: World, place: inkvale.content.Place, player: Player) {
+    if place != w.place {
+        leave(mut w)
+        enter(mut w, place)
+    }
+    w.put_player(player)
+}
+
+/// Follows the signpost to `to`: the traveller arrives just inside the signpost that
+/// leads back, facing the middle of the new place.
+priv fn travel(mut w: World, to: inkvale.content.Place) -> Vec<Event> {
+    let .Some(exit) = w.place.exit_to(to) else { return refused(.NothingThere) }
+    if !reaches(w, exit.at.x, exit.at.z) { return refused(.TooFar) }
+    if !w.way_open(exit) { return refused(.WayClosed(exit.needs)) }
+    let from = w.place
+    let walked_mm = w.player.walked_mm
+    leave(mut w)
+    enter(mut w, to)
+    let at = to.arrival(from)
+    let (face_x, face_z) = if at.x == 0i32 && at.z == 0i32 { (0i32, FULL) } else { towards(-at.x, -at.z) }
+    w.put_player(Player { x: at.x, z: at.z, face_x, face_z, walked_mm })
+    [Event.Travelled(to)]
+}

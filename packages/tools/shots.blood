@@ -3,7 +3,7 @@ namespace inkvale.tools
 
 /// A saved game that shows the clearing at a stage of its drawing, with things growing.
 priv fn game_at_stage(stage: inkvale.content.Stage) -> str {
-    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    let world = inkvale.sim.World.new()
     world.put_player(inkvale.sim.Player { x: 1200i32, z: -5200i32 })
     world.stage = stage
     world.tick = RESTORED_LONG_AGO
@@ -15,7 +15,7 @@ priv fn game_at_stage(stage: inkvale.content.Stage) -> str {
 
 /// The same clearing at the instant its paint starts to spread from the easel.
 priv fn game_being_painted() -> str {
-    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    let world = inkvale.sim.World.new()
     world.put_player(inkvale.sim.Player { x: 1200i32, z: -5200i32 })
     world.stage = .Paint
     world.tick = RESTORED_LONG_AGO

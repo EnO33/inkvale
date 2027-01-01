@@ -2,7 +2,7 @@ namespace inkvale.sim
 
 /// A world whose traveller stands in front of `who` and has already met them.
 priv fn acquainted(who: inkvale.content.Who) -> World {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     come_to(mut world, who)
     let _ = world.apply(.Talk(who))
     world
@@ -18,13 +18,13 @@ priv fn said(events: Vec<Event>) -> Option<inkvale.content.Line> {
 }
 
 test "every quest waits at the start, and the meadow is a pencil sketch" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     for quest in inkvale.content.QUESTS { assert world.progress(quest) == .Waiting }
     assert world.stage == .Pencil
 }
 
 test "meeting Maren is her first quest, begun and finished by the hello" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     come_to(mut world, .Maren)
     let events = world.apply(.Talk(.Maren))
     assert said(events) == .Some(.Hello)
@@ -90,7 +90,7 @@ test "a traveller who gave the seeds away is handed enough to go on" {
 }
 
 test "the easel is offered only to a traveller who holds what the next stage costs" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     world.put_player(Player { x: world.zone.easel.x, z: world.zone.easel.z - 1200i32 })
     // Maren works beside her easel, so she may be in reach; the easel itself is not offered.
     assert world.target() != .Some(.Easel) && world.can_restore() == .None
@@ -98,28 +98,28 @@ test "the easel is offered only to a traveller who holds what the next stage cos
     world.bag.add(.Ink, 2u32)
     world.villagers[0].body = Player { x: -20000i32, z: 0i32 }
     assert world.target() == .Some(.Easel)
-    assert world.offer(.Easel) == .Some(.Restore(.Ink))
+    assert world.offer(.Easel) == .Some(.Restore { place: .Meadow, stage: .Ink })
     assert world.command(.Easel) == .Some(.Restore)
 }
 
 test "inking and painting use up their cost, one stage at a time, and then there is nothing more" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     world.put_player(Player { x: world.zone.easel.x, z: world.zone.easel.z - 1200i32 })
     world.bag.add(.Ink, 3u32)
     world.tick = 777
-    assert world.apply(.Restore) == [Event.Restored(.Ink)]
+    assert world.apply(.Restore) == [Event.Restored { place: world.place, stage: .Ink }]
     assert world.stage == .Ink && world.restored_at == 777 && world.bag.count(.Ink) == 1u32
     assert world.apply(.Restore) == [Event.Refused(.Lacking)]
     for item in [inkvale.content.Item.YellowPigment, inkvale.content.Item.GreenPigment, inkvale.content.Item.RedPigment] { world.bag.add(item, 1u32) }
-    assert world.apply(.Restore) == [Event.Restored(.Paint)]
+    assert world.apply(.Restore) == [Event.Restored { place: world.place, stage: .Paint }]
     assert world.stage == .Paint && world.bag.count(.RedPigment) == 0u32
     assert world.apply(.Restore) == [Event.Refused(.NothingThere)]
     assert world.can_restore() == .None
 }
 
 test "the goal starts at Maren and follows the quest under way" {
-    let world = World.new(inkvale.content.MEADOW)
-    let first = world.goal() ?? Goal { quest: .PeasPot, doing: .Water, at: world.zone.bench }
+    let world = World.new()
+    let first = world.goal() ?? no_goal(world)
     assert first.quest == .FirstLines && first.doing == .TalkTo(.Maren)
     assert first.at == world.spot(.Villager(.Maren))
     come_to(mut world, .Maren)
@@ -139,11 +139,11 @@ test "the goal for something made is its ingredients first, then the workbench" 
     let _ = world.learn(.Twine)
     let _ = world.apply(.Talk(.Maren))
     assert world.progress(.SteadyHand) == .Begun
-    let fallback = Goal { quest: .PeasPot, doing: .Water, at: world.zone.bench }
+    let fallback = no_goal(world)
     assert (world.goal() ?? fallback).doing == .Gather(.Reeds)
     world.bag.add(.Reed, 2u32)
     let make = world.goal() ?? fallback
-    assert make.doing == .Make(.Twine) && make.at == world.zone.bench
+    assert make.doing == .Make(.Twine) && make.at == bench_spot(world)
 }
 
 test "the goal for a crop is to sow, water, wait and harvest in turn" {
@@ -153,7 +153,7 @@ test "the goal for a crop is to sow, water, wait and harvest in turn" {
     world.bag.add(.RadishSeed, 1u32)
     let _ = world.apply(.Talk(.Bram))
     assert world.progress(.WaterMorning) == .Begun
-    let fallback = Goal { quest: .PeasPot, doing: .TalkTo(.Maren), at: world.zone.bench }
+    let fallback = no_goal(world)
     assert (world.goal() ?? fallback).doing == .Sow(.RadishSeed)
     world.player = Player { x: world.plots[0].x, z: world.plots[0].z + 500i32 }
     let _ = world.apply(.Sow { plot: 0, seed: .RadishSeed })
@@ -192,8 +192,15 @@ priv fn node_at(w: World, at: inkvale.content.Spot) -> u64 {
     0
 }
 
-/// Does what the goal says, once the traveller is there. Returns what came of it.
+/// A goal that no test expects, for the tests that need one to compare with.
+priv fn no_goal(w: World) -> Goal {
+    Goal { quest: .PeasPot, doing: .Water, place: .Meadow, at: w.zone.easel }
+}
+
+/// Does what the goal says, once the traveller is where it points: the thing itself in
+/// the place it is in, else the signpost on the way there. Returns what came of it.
 priv fn follow(mut w: World, goal: Goal) -> Vec<Event> {
+    if goal.place != w.place { return w.apply(.Travel(w.place.towards(goal.place))) }
     match goal.doing {
         .TalkTo(who) => w.apply(.Talk(who)),
         .Gather(_) => {
@@ -210,7 +217,7 @@ priv fn follow(mut w: World, goal: Goal) -> Vec<Event> {
             w.step(Intent {})
             []
         }
-        .Restore(_) => w.apply(.Restore),
+        .Restore { .. } => w.apply(.Restore),
     }
 }
 
@@ -234,7 +241,7 @@ priv fn play(mut w: World, ticks: u64) -> bool {
 }
 
 test "a traveller who only follows the goal finishes every quest and paints the meadow" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     // Eight days of the valley: eighty minutes of play.
     assert play(mut world, 8 * 24 * TICKS_PER_HOUR)
     for quest in inkvale.content.QUESTS { assert world.progress(quest) == .Done }
@@ -244,7 +251,7 @@ test "a traveller who only follows the goal finishes every quest and paints the 
 }
 
 test "the game can still be finished after the traveller gives everything away" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     // Play a while, then lose everything in the bag, twice.
     for _ in 0..2u32 {
         let _ = play(mut world, 12 * TICKS_PER_HOUR)
@@ -257,7 +264,7 @@ test "the game can still be finished after the traveller gives everything away" 
 }
 
 test "the goal always leads somewhere inside the zone, whatever the traveller does" (seed: u64, mut random: std.Tape) {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     for _ in 0..30u32 {
         let _ = play(mut world, random.pick(3000) + 1)
         let .Some(goal) = world.goal() else { break }
@@ -271,7 +278,7 @@ test "the goal always leads somewhere inside the zone, whatever the traveller do
 }
 
 test "skipping the introduction finishes its quests with their rewards, and only those" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     assert world.in_introduction()
     let events = world.apply(.SkipIntroduction)
     assert !world.in_introduction()
@@ -279,12 +286,12 @@ test "skipping the introduction finishes its quests with their rewards, and only
     assert world.knows(.Twine) && world.knows(.Ink) && world.bag.is_empty()
     assert world.progress(.InkSurvey) == .Waiting && world.progress(.SeedsRemember) == .Waiting
     // The next thing to do is to be given the first quest after the introduction.
-    assert (world.goal() ?? Goal { quest: .PeasPot, doing: .Water, at: world.zone.bench }).quest == .InkSurvey
+    assert (world.goal() ?? no_goal(world)).quest == .InkSurvey
     assert world.apply(.SkipIntroduction).is_empty()
 }
 
 test "the game can be finished after skipping the introduction" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     let _ = world.apply(.SkipIntroduction)
     assert play(mut world, 8 * 24 * TICKS_PER_HOUR)
     assert world.stage == .Paint
@@ -299,7 +306,7 @@ test "a quest of the introduction already under way is finished without taking a
 }
 
 test "a traveller who walks straight on from where the game begins comes within reach of Maren" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     let met = false
     for _ in 0..150u32 {
         world.step(Intent { dz: FULL })
@@ -312,7 +319,7 @@ test "a traveller who walks straight on from where the game begins comes within 
 }
 
 test "within reach of two things, the action is on the one the goal points at" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     let _ = world.apply(.SkipIntroduction)
     world.villagers[inkvale.content.Who.Maren.index()].body = Player { x: world.zone.easel.x - 1300i32, z: world.zone.easel.z - 500i32 }
     // Nearer to Maren than to the easel, and within reach of both.

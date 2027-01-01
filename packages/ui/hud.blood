@@ -13,6 +13,7 @@ pub enum Press {
     Graphics
     Language
     OpenJournal
+    OpenMap
     TextSize
     Motion
     Contrast
@@ -44,6 +45,8 @@ pub enum Panel {
     Gift { who: inkvale.content.Who }
     /// The quests under way and finished.
     Journal
+    /// The places of the valley.
+    Map
 }
 
 /// What the HUD shows.
@@ -85,6 +88,19 @@ pub struct Hud {
     pub goal: Option<Pointer>
     /// Every quest that has begun, in the game's order.
     pub journal: Vec<Entry>
+    /// Every place of the valley, as the map shows it.
+    pub map: Vec<Mapped>
+}
+
+/// A place as the map shows it.
+@derive(Copy, Eq, Show)
+pub struct Mapped {
+    pub place: inkvale.content.Place
+    pub stage: inkvale.content.Stage
+    /// The traveller is there.
+    pub here: bool
+    /// What the goal is about is there.
+    pub goal: bool
 }
 
 /// The goal as the HUD shows it: which way, how far, and what to do there.
@@ -95,6 +111,9 @@ pub struct Pointer {
     pub way: u32
     pub metres: u32
     pub doing: inkvale.i18n.Text
+    /// The place what is to be done is in, when it is not the one the traveller is in:
+    /// the arrow then leads to the signpost on the way.
+    pub elsewhere: Option<inkvale.content.Place>
 }
 
 pub const HERE: u32 = 8u32
@@ -142,9 +161,9 @@ pub fn draw_hud(hud: Hud, mut v: web.View<Press>) {
     // below it down instead of covering it.
     v.cls("div", "top") { v =>
         v.cls("div", "hud") { v =>
-            v.cls_text("span", "hud__fps", lang.say(.FrameRate(hud.fps)))
             v.cls("div", "hud__buttons") { v =>
                 v.button("journal", lang.say(.Journal), .OpenJournal, class: "hud__button open-journal")
+                v.button("map", lang.say(.Map), .OpenMap, class: "hud__button open-map")
                 v.button("bag", lang.say(.Bag), .OpenBag, class: "hud__button open-bag")
                 v.button("settings", lang.say(.Settings), .OpenSettings, class: "hud__button open-settings")
             }
@@ -154,6 +173,7 @@ pub fn draw_hud(hud: Hud, mut v: web.View<Press>) {
                 v.cls_text("span", "goal__way", arrow(goal.way))
                 if goal.way != HERE { v.cls_text("span", "goal__far", lang.say(.Away(goal.metres))) }
                 v.cls_text("span", "goal__doing", lang.say(goal.doing))
+                if goal.elsewhere is .Some(place) { v.cls_text("span", "goal__place", lang.say(.InPlace(place))) }
             }
         }
         v.cls("div", "notices") { v =>
@@ -167,6 +187,7 @@ pub fn draw_hud(hud: Hud, mut v: web.View<Press>) {
             }
         }
     }
+    v.cls_text("span", "hud__fps", lang.say(.FrameRate(hud.fps)))
     if hud.action is .Some(offer) {
         v.button("act", lang.say(offer), .Act, class: "act")
     }

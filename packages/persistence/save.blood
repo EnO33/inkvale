@@ -14,10 +14,14 @@
 /// Version 4: adds the villagers: friendship, and what was said and given when.
 /// Version 5: adds the quests and the stage of the zone's drawing. Older saves come
 /// from a time when the meadow was always painted, so they load as painted.
+/// Version 6: the valley has several places. The place the traveller is in is stored,
+/// and the stage, its time and the plants are stored per place under `places` instead
+/// of once. In older saves they are the Meadow's, and every other place is a sketch
+/// nobody has been to.
 namespace inkvale.persistence
 
 /// The version `encode_world` writes.
-pub const SAVE_VERSION: u64 = 5
+pub const SAVE_VERSION: u64 = 6
 
 /// Where the game lives in the browser's local storage, and where a save that could
 /// not be read is set aside before a new game overwrites it.
@@ -27,7 +31,7 @@ pub const UNREADABLE_KEY: str = "inkvale.save.unreadable"
 /// The game as text.
 pub fn encode_world(w: inkvale.sim.World) -> str {
     let p = w.player
-    let out = "{\"version\":${SAVE_VERSION},\"seed\":${w.zone.seed},\"tick\":${w.tick}"
+    let out = "{\"version\":${SAVE_VERSION},\"tick\":${w.tick},\"place\":\"${w.place.key()}\""
     out.push(",\"player\":{\"x\":${p.x},\"z\":${p.z},\"face_x\":${p.face_x},\"face_z\":${p.face_z},\"walked\":${p.walked_mm}}")
     out.push(",\"bag\":{")
     let first = true
@@ -38,12 +42,12 @@ pub fn encode_world(w: inkvale.sim.World) -> str {
         out.push("\"${item.key()}\":${count}")
         first = false
     }
-    out.push("},\"plants\":[")
-    for i in 0..w.nodes.len() {
-        if i > 0 { out.push(",") }
-        out.push("${w.nodes[i].ripe_at}")
+    out.push("},\"places\":{")
+    for place in inkvale.content.PLACES {
+        if place.index() > 0 { out.push(",") }
+        out.push("\"${place.key()}\":${page_text(place, w.page(place))}")
     }
-    out.push("],\"can\":\"${can_key(w.can)}\",\"plots\":[")
+    out.push("},\"can\":\"${can_key(w.can)}\",\"plots\":[")
     for i in 0..w.plots.len() {
         if i > 0 { out.push(",") }
         out.push(plot_text(w.plots[i]))
@@ -68,7 +72,7 @@ pub fn encode_world(w: inkvale.sim.World) -> str {
         if i > 0 { out.push(",") }
         out.push("\"${v.who.key()}\":{\"friendship\":${v.friendship},\"met\":${v.met},\"talked\":${v.talked_day},\"gifted\":${v.gifted_day},\"chats\":${v.chats}}")
     }
-    out.push("},\"stage\":\"${w.stage.key()}\",\"restored_at\":${w.restored_at},\"quests\":{")
+    out.push("},\"quests\":{")
     let first_quest = true
     for quest in inkvale.content.QUESTS {
         let word = match w.progress(quest) {
@@ -81,6 +85,18 @@ pub fn encode_world(w: inkvale.sim.World) -> str {
         first_quest = false
     }
     out.push("}}")
+    out
+}
+
+/// A place as JSON: the seed its plants were scattered from, its stage, and when each
+/// plant can be picked again.
+priv fn page_text(place: inkvale.content.Place, page: inkvale.sim.Away) -> str {
+    let out = "{\"seed\":${place.zone().seed},\"stage\":\"${page.stage.key()}\",\"restored_at\":${page.restored_at},\"plants\":["
+    for i in 0..page.ripe_at.len() {
+        if i > 0 { out.push(",") }
+        out.push("${page.ripe_at[i]}")
+    }
+    out.push("]}")
     out
 }
 
@@ -98,30 +114,43 @@ priv fn plot_text(plot: inkvale.sim.Plot) -> str {
     "{\"crop\":\"${p.crop.key()}\",\"stage\":${p.stage},\"watered\":${p.watered},\"grows_at\":${p.grows_at}}"
 }
 
-/// The game that `text` holds, in `zone`. Anything the save does not say is as in a new
-/// game, and a player saved somewhere impossible is moved to the nearest allowed place.
-pub fn restore(text: str, zone: inkvale.content.Zone) -> inkvale.sim.World fails { LoadError } {
+/// The game that `text` holds. Anything the save does not say is as in a new game, and
+/// a player saved somewhere impossible is moved to the nearest allowed spot.
+pub fn restore(text: str) -> inkvale.sim.World fails { LoadError } {
     let bytes = std.bytes.of_str(text)
-    try { read_world(std.json.Cursor.new(bytes), zone)? } catch {
+    try { read_world(std.json.Cursor.new(bytes))? } catch {
         std.json.Bad { .. } => fail .Unreadable,
         LoadError.Unreadable => fail .Unreadable,
         LoadError.Newer => fail .Newer,
     }
 }
 
-priv fn read_world(root: std.json.Cursor, zone: inkvale.content.Zone) -> inkvale.sim.World fails { LoadError, std.json.Bad } {
+priv fn read_world(root: std.json.Cursor) -> inkvale.sim.World fails { LoadError, std.json.Bad } {
     let version = root.field("version")?.as_u64()?
     if version > SAVE_VERSION { fail .Newer }
     if version == 0 { fail .Unreadable }
-    let w = inkvale.sim.World.new(zone)
+    let w = inkvale.sim.World.new()
     w.tick = root.field("tick")?.as_u64()?
-    w.put_player(read_player(root.field("player")?)?)
     let bag = root.field("bag")?
     for item in inkvale.content.ITEMS {
         w.bag.add(item, whole(bag.opt_u64(item.key())? ?? 0)?)
     }
-    // Plants are known by their order, which only means something in the same zone.
-    if root.field("seed")?.as_u64()? == zone.seed { read_plants(mut w, root.field("plants")?)? }
+    if version >= 6 {
+        let places = root.field("places")?
+        for place in inkvale.content.PLACES {
+            // A place the save does not know stays a sketch nobody has been to.
+            if places.opt_field(place.key())? is .Some(entry) { w.set_page(place, read_page(entry, place, w.tick)?) }
+        }
+    } else {
+        let meadow = inkvale.content.Place.Meadow
+        let page = inkvale.sim.Away {
+            // Before version 5 the meadow was always painted.
+            stage: if version >= 5 { read_stage(root.field("stage")?.as_str()?)? } else { .Paint },
+            restored_at: if version >= 5 { std.num.min(root.field("restored_at")?.as_u64()?, w.tick) } else { 0 },
+            ripe_at: read_plants(root.field("plants")?, root.field("seed")?.as_u64()?, meadow)?,
+        }
+        w.set_page(meadow, page)
+    }
     if version >= 2 {
         w.can = read_can(root.field("can")?.as_str()?)?
         read_plots(mut w, root.field("plots")?)?
@@ -146,9 +175,6 @@ priv fn read_world(root: std.json.Cursor, zone: inkvale.content.Zone) -> inkvale
     }
     if version >= 4 { read_villagers(mut w, root.field("villagers")?)? }
     if version >= 5 {
-        w.stage = read_stage(root.field("stage")?.as_str()?)?
-        // A restoration cannot have happened after the moment the game was saved.
-        w.restored_at = std.num.min(root.field("restored_at")?.as_u64()?, w.tick)
         let quests = root.field("quests")?
         for quest in inkvale.content.QUESTS {
             w.quests[quest.index()] = match quests.opt_str(quest.key())? {
@@ -158,10 +184,25 @@ priv fn read_world(root: std.json.Cursor, zone: inkvale.content.Zone) -> inkvale
                 .Some(_) => fail .Unreadable,
             }
         }
-    } else {
-        w.stage = .Paint
     }
+    let place = if version >= 6 { known_place(root.field("place")?.as_str()?)? } else { inkvale.content.Place.Meadow }
+    w.settle_in(place, read_player(root.field("player")?)?)
     w
+}
+
+priv fn known_place(key: str) -> inkvale.content.Place fails { LoadError } {
+    let .Some(place) = inkvale.content.Place.from_key(key) else { fail .Unreadable }
+    place
+}
+
+/// Reads how a place was left. A restoration cannot have happened after `tick`, the
+/// moment the game was saved.
+priv fn read_page(entry: std.json.Cursor, place: inkvale.content.Place, tick: u64) -> inkvale.sim.Away fails { LoadError, std.json.Bad } {
+    inkvale.sim.Away {
+        stage: read_stage(entry.field("stage")?.as_str()?)?,
+        restored_at: std.num.min(entry.field("restored_at")?.as_u64()?, tick),
+        ripe_at: read_plants(entry.field("plants")?, entry.field("seed")?.as_u64()?, place)?,
+    }
 }
 
 priv fn read_stage(key: str) -> inkvale.content.Stage fails { LoadError } {
@@ -235,11 +276,15 @@ priv fn read_player(c: std.json.Cursor) -> inkvale.sim.Player fails { LoadError,
     }
 }
 
-/// Reads when each plant can be picked again. Plants the save does not list stay ripe.
-priv fn read_plants(mut w: inkvale.sim.World, list: std.json.Cursor) fails { std.json.Bad } {
+/// Reads when each plant of `place` can be picked again. Plants are known by their
+/// order, which only means something while the place grows from the same seed: a list
+/// written for another seed is dropped, and everything there is ripe.
+priv fn read_plants(list: std.json.Cursor, seed: u64, place: inkvale.content.Place) -> Vec<u64> fails { std.json.Bad } {
+    let ripe_at: Vec<u64> = []
     let rest = list
-    for i in 0..w.nodes.len() {
-        let .Some(entry) = rest.next_elem()? else { return }
-        w.nodes[i].ripe_at = entry.as_u64()?
+    loop {
+        let .Some(entry) = rest.next_elem()? else { break }
+        ripe_at.push(entry.as_u64()?)
     }
+    if seed == place.zone().seed { ripe_at } else { [] }
 }

@@ -1,7 +1,7 @@
 namespace inkvale.persistence
 
 priv fn meadow() -> inkvale.sim.World {
-    inkvale.sim.World.new(inkvale.content.MEADOW)
+    inkvale.sim.World.new()
 }
 
 /// A game that has been played a little: walked, picked from, and aged.
@@ -32,7 +32,7 @@ priv fn played() -> inkvale.sim.World {
 }
 
 priv fn load_refusal(text: str) -> Option<LoadError> {
-    try { restore(text, inkvale.content.MEADOW)? } catch {
+    try { restore(text)? } catch {
         e => return .Some(e),
     }
     .None
@@ -40,7 +40,7 @@ priv fn load_refusal(text: str) -> Option<LoadError> {
 
 test "a game survives being saved and loaded" {
     let before = played()
-    let after = restore(encode_world(before), inkvale.content.MEADOW)?
+    let after = restore(encode_world(before))?
     assert after.tick == before.tick
     assert after.player.x == before.player.x && after.player.z == before.player.z
     assert after.player.face_x == before.player.face_x && after.player.face_z == before.player.face_z
@@ -61,13 +61,14 @@ test "a game survives being saved and loaded" {
 
 test "a new game is written as this text, which every later version must still read" {
     let text = encode_world(meadow())
-    assert text.starts_with("{\"version\":5,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[0,0,")
-    assert text.ends_with(",0],\"can\":\"none\",\"plots\":[null,null,null,null,null,null],\"recipes\":[],\"skills\":{\"foraging\":0,\"farming\":0,\"crafting\":0},\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"stage\":\"pencil\",\"restored_at\":0,\"quests\":{}}")
+    assert text.starts_with("{\"version\":6,\"tick\":0,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{\"meadow\":{\"seed\":20270101,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[0,0,")
+    assert text.contains(",0]},\"hollow\":{\"seed\":20270202,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[]}},\"can\":\"none\",\"plots\":[null,null,null,null,null,null],\"recipes\":[],")
+    assert text.ends_with("\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"quests\":{}}")
 }
 
 test "a save of the first version is read as it was written" {
     let text = "{\"version\":1,\"seed\":20270101,\"tick\":900,\"player\":{\"x\":1500,\"z\":-2000,\"face_x\":600,\"face_z\":-800,\"walked\":2500},\"bag\":{\"twig\":3,\"berry\":1},\"plants\":[0,18900]}"
-    let w = restore(text, inkvale.content.MEADOW)?
+    let w = restore(text)?
     assert w.tick == 900
     assert w.player.x == 1500i32 && w.player.z == -2000i32
     assert w.player.face_x == 600i32 && w.player.face_z == -800i32
@@ -82,7 +83,7 @@ test "a save of the first version is read as it was written" {
 
 test "a save of the second version is read as it was written" {
     let text = "{\"version\":2,\"seed\":20270101,\"tick\":40,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{\"pea-seed\":2},\"plants\":[],\"can\":\"plain\",\"plots\":[null,{\"crop\":\"peas\",\"stage\":2,\"watered\":true,\"grows_at\":2290},null]}"
-    let w = restore(text, inkvale.content.MEADOW)?
+    let w = restore(text)?
     assert w.can == .Plain && w.bag.count(.PeaSeed) == 2u32
     assert w.plots[0].planting.is_none()
     assert w.plots[1].planting == .Some(inkvale.sim.Planting { crop: .Peas, stage: 2u32, watered: true, grows_at: 2290 })
@@ -93,7 +94,7 @@ test "a save of the second version is read as it was written" {
 
 test "a save of the third version is read as it was written" {
     let text = "{\"version\":3,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[],\"can\":\"rose\",\"plots\":[],\"recipes\":[\"twine\",\"ink\",\"from-later\"],\"skills\":{\"foraging\":20,\"crafting\":6}}"
-    let w = restore(text, inkvale.content.MEADOW)?
+    let w = restore(text)?
     assert w.knows(.Twine) && w.knows(.Ink) && !w.knows(.Posy)
     assert w.skills.level(.Foraging) == 3u32 && w.skills.level(.Crafting) == 2u32 && w.skills.xp(.Farming) == 0u32
     // Version 3 knew no villagers: both are strangers.
@@ -103,7 +104,7 @@ test "a save of the third version is read as it was written" {
 test "a save of the fourth version is read as it was written, and villagers are where the hour has them" {
     // Tick 4500 is six hours after the eight o'clock start: two in the afternoon.
     let text = "{\"version\":4,\"seed\":20270101,\"tick\":4500,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[],\"can\":\"none\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{\"maren\":{\"friendship\":46,\"met\":true,\"talked\":3,\"gifted\":2,\"chats\":5}}}"
-    let w = restore(text, inkvale.content.MEADOW)?
+    let w = restore(text)?
     let maren = w.villagers[0]
     assert maren.friendship == 46u32 && maren.level() == 3u32 && maren.met && maren.talked_day == 3 && maren.gifted_day == 2 && maren.chats == 5u32
     assert !w.villagers[1].met
@@ -116,14 +117,14 @@ test "a save of the fourth version is read as it was written, and villagers are 
 
 test "a save of the fifth version is read as it was written" {
     let text = "{\"version\":5,\"seed\":20270101,\"tick\":500,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[],\"can\":\"none\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"stage\":\"ink\",\"restored_at\":99,\"quests\":{\"first-lines\":\"done\",\"meadow-gives\":\"begun\",\"from-later\":\"done\"}}"
-    let w = restore(text, inkvale.content.MEADOW)?
+    let w = restore(text)?
     assert w.stage == .Ink && w.restored_at == 99
     assert w.progress(.FirstLines) == .Done && w.progress(.MeadowGives) == .Begun && w.progress(.PeasPot) == .Waiting
 }
 
 test "a restoration dated after the save itself is brought back to the save's time" {
     let text = "{\"version\":5,\"seed\":20270101,\"tick\":50,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[],\"can\":\"none\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"stage\":\"ink\",\"restored_at\":9000,\"quests\":{}}"
-    assert restore(text, inkvale.content.MEADOW)?.restored_at == 50
+    assert restore(text)?.restored_at == 50
 }
 
 test "a fifth-version save with a stage or a progress the game does not know is refused" {
@@ -136,24 +137,24 @@ test "a fifth-version save with a stage or a progress the game does not know is 
 test "a player saved inside a trunk or outside the zone is moved to where one can stand" {
     let tree = meadow().trees[0]
     let stuck = "{\"version\":1,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":${tree.x},\"z\":${tree.z},\"face_x\":0,\"face_z\":0,\"walked\":0},\"bag\":{},\"plants\":[]}"
-    let w = restore(stuck, inkvale.content.MEADOW)?
+    let w = restore(stuck)?
     assert w.player_is_placed()
     assert w.player.face_x == 0i32 && w.player.face_z == inkvale.sim.FULL
     let far = "{\"version\":1,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":900000,\"z\":0,\"face_x\":5000,\"face_z\":0,\"walked\":0},\"bag\":{},\"plants\":[]}"
-    let moved = restore(far, inkvale.content.MEADOW)?
+    let moved = restore(far)?
     assert moved.player_is_placed()
     assert moved.player.face_x == inkvale.sim.FULL
 }
 
 test "plants saved in another zone are not mistaken for this one's" {
     let text = "{\"version\":1,\"seed\":7,\"tick\":50,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{\"reed\":2},\"plants\":[999,999]}"
-    let w = restore(text, inkvale.content.MEADOW)?
+    let w = restore(text)?
     assert w.nodes[0].ripe_at == 0
     assert w.bag.count(.Reed) == 2u32
 }
 
 test "a save from a later version is refused as newer" {
-    assert load_refusal("{\"version\":6,\"whatever\":true}") == .Some(.Newer)
+    assert load_refusal("{\"version\":7,\"whatever\":true}") == .Some(.Newer)
 }
 
 test "text that is not a save is refused" {
@@ -175,7 +176,7 @@ test "a second-version save with a can or a crop the game does not know is refus
 
 test "items a save does not know, and fields this version does not know, are ignored" {
     let text = "{\"version\":1,\"seed\":20270101,\"tick\":0,\"later\":[1],\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{\"gold\":5,\"twig\":1},\"plants\":[]}"
-    let w = restore(text, inkvale.content.MEADOW)?
+    let w = restore(text)?
     assert w.bag.count(.Twig) == 1u32
 }
 
@@ -189,9 +190,65 @@ test "any played game saves and loads to the same game" (seed: u64, mut random: 
         w.tick += random.pick(2000)
     }
     let text = encode_world(w)
-    assert encode_world(restore(text, inkvale.content.MEADOW)?) == text
+    assert encode_world(restore(text)?) == text
 }
 
 test "random text is never read as a game" (seed: u64, mut random: std.Tape) {
     assert load_refusal(random.utf8(80)) != .None
+}
+
+/// A game saved in Hollow, with the Meadow inked behind it.
+priv fn played_in_hollow() -> inkvale.sim.World {
+    let w = played()
+    let .Some(exit) = w.place.exit_to(.Hollow) else { return w }
+    w.player = inkvale.sim.Player { x: exit.at.x - 600i32, z: exit.at.z - 600i32, ..w.player }
+    let _ = w.apply(.Travel(.Hollow))
+    for _ in 0..25u32 { w.step(inkvale.sim.Intent { dx: 700i32, dz: 700i32 }) }
+    w.nodes[3].ripe_at = w.tick + 5000
+    w
+}
+
+test "a game saved in another place is loaded there, with every place as it was left" {
+    let before = played_in_hollow()
+    assert before.place == .Hollow
+    let after = restore(encode_world(before))?
+    assert after.place == .Hollow && after.zone == before.zone
+    assert after.player.x == before.player.x && after.player.z == before.player.z
+    assert after.nodes == before.nodes && after.nodes[3].ripe_at == before.tick + 5000
+    assert after.stage == .Pencil && after.stage_of(.Meadow) == .Ink
+    assert after.page(.Meadow).restored_at == 4242
+    assert after.page(.Meadow).ripe_at == before.page(.Meadow).ripe_at
+    assert after.plots == before.plots
+    assert encode_world(after) == encode_world(before)
+}
+
+test "a save of the sixth version is read as it was written" {
+    let text = "{\"version\":6,\"tick\":900,\"place\":\"hollow\",\"player\":{\"x\":-5000,\"z\":-2000,\"face_x\":600,\"face_z\":800,\"walked\":42},\"bag\":{\"twig\":2},\"places\":{\"meadow\":{\"seed\":20270101,\"stage\":\"paint\",\"restored_at\":300,\"plants\":[5000,0,7000]},\"hollow\":{\"seed\":20270202,\"stage\":\"ink\",\"restored_at\":800,\"plants\":[0,9000]},\"from-later\":{\"seed\":1,\"stage\":\"paint\",\"restored_at\":0,\"plants\":[]}},\"can\":\"plain\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"quests\":{}}"
+    let w = restore(text)?
+    assert w.place == .Hollow && w.stage == .Ink && w.restored_at == 800
+    assert w.player.x == -5000i32 && w.player.z == -2000i32 && w.player.face_x == 600i32 && w.player.walked_mm == 42u32
+    assert w.nodes[0].ripe_at == 0 && w.nodes[1].ripe_at == 9000
+    assert w.stage_of(.Meadow) == .Paint && w.page(.Meadow).restored_at == 300
+    let meadow_plants = w.page(.Meadow).ripe_at
+    assert meadow_plants[0] == 5000 && meadow_plants[1] == 0 && meadow_plants[2] == 7000 && meadow_plants[3] == 0
+    assert w.bag.count(.Twig) == 2u32 && w.can == .Plain
+}
+
+test "a sixth-version save in a place the game does not know is refused" {
+    let text = "{\"version\":6,\"tick\":0,\"place\":\"the-moon\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{},\"can\":\"none\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"quests\":{}}"
+    assert load_refusal(text) == .Some(.Unreadable)
+    assert load_refusal(text.replace("the-moon", "meadow")) == .None
+}
+
+test "plants saved for another seed of a place are dropped, and everything there is ripe" {
+    let text = "{\"version\":6,\"tick\":50,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{\"meadow\":{\"seed\":7,\"stage\":\"ink\",\"restored_at\":10,\"plants\":[5000,5000]}},\"can\":\"none\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"quests\":{}}"
+    let w = restore(text)?
+    assert w.stage == .Ink && w.nodes[0].ripe(w.tick) && w.nodes[1].ripe(w.tick)
+}
+
+test "saves from before there were places load in the Meadow, with Hollow a sketch" {
+    let text = "{\"version\":5,\"seed\":20270101,\"tick\":500,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[600],\"can\":\"none\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"stage\":\"ink\",\"restored_at\":99,\"quests\":{}}"
+    let w = restore(text)?
+    assert w.place == .Meadow && w.stage == .Ink && w.nodes[0].ripe_at == 600
+    assert w.stage_of(.Hollow) == .Pencil && w.page(.Hollow).ripe_at.is_empty()
 }

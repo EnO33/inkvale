@@ -70,5 +70,6 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         },
         goal: s.pointer,
         journal: journal(s),
+        map: map(s),
     }
 }

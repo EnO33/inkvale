@@ -98,16 +98,28 @@ pub enum Text {
     QuestBegun { quest: inkvale.content.Quest }
     QuestDone { quest: inkvale.content.Quest }
     CanGiven
-    Restored { stage: inkvale.content.Stage }
+    Restored { place: inkvale.content.Place, stage: inkvale.content.Stage }
     /// The action button beside the easel.
-    Restore { stage: inkvale.content.Stage }
+    Restore { place: inkvale.content.Place, stage: inkvale.content.Stage }
     /// What the goal says when it is none of the action labels: make, sow, water,
     /// wait for a crop, restore at the easel.
     GoalMake { recipe: inkvale.content.Recipe }
     GoalSow { seed: inkvale.content.Item }
     GoalWater
     GoalWait { crop: inkvale.content.Crop }
-    GoalRestore { stage: inkvale.content.Stage }
+    GoalRestore { place: inkvale.content.Place, stage: inkvale.content.Stage }
+    /// A place's name, as a title.
+    Place { place: inkvale.content.Place }
+    /// The action button at a signpost, and the notice when its way is still closed.
+    Travel { to: inkvale.content.Place }
+    WayClosed { needs: inkvale.content.Place }
+    /// After the goal, when what it is about is in another place: "in Hollow".
+    InPlace { place: inkvale.content.Place }
+    /// The button and title of the map, and what it says of each place.
+    Map
+    StageOf { stage: inkvale.content.Stage }
+    YouAreHere
+    GoalIsHere
     /// How far away the goal is.
     Away { metres: u32 }
     /// The settings buttons for the text size, reduced motion and high contrast, each

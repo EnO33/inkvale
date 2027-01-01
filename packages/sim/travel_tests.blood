@@ -1,0 +1,159 @@
+namespace inkvale.sim
+
+/// A game in which the Meadow is inked and the traveller stands at its signpost to Hollow.
+priv fn at_the_signpost() -> World {
+    let world = World.new()
+    world.stage = .Ink
+    let .Some(exit) = world.place.exit_to(.Hollow) else { return world }
+    world.put_player(Player { x: exit.at.x - 700i32, z: exit.at.z - 700i32 })
+    world
+}
+
+test "the way out of the Meadow is closed while it is a sketch, and says which place to ink" {
+    let world = at_the_signpost()
+    world.stage = .Pencil
+    assert world.target() == .Some(.Exit(.Hollow))
+    assert world.offer(.Exit(.Hollow)) == .Some(.Travel(.Hollow))
+    assert world.apply(.Travel(.Hollow)) == [Event.Refused(.WayClosed(.Meadow))]
+    assert world.place == .Meadow
+}
+
+test "a signpost is followed from within reach only" {
+    let world = at_the_signpost()
+    world.put_player(Player {})
+    assert world.apply(.Travel(.Hollow)) == [Event.Refused(.TooFar)]
+    assert world.apply(.Travel(.Meadow)) == [Event.Refused(.NothingThere)]
+}
+
+test "following a signpost arrives a few steps inside the one that leads back, facing the middle" {
+    let world = at_the_signpost()
+    let walked = world.player.walked_mm
+    assert world.apply(.Travel(.Hollow)) == [Event.Travelled(.Hollow)]
+    assert world.place == .Hollow && world.zone == inkvale.content.Place.Hollow.zone()
+    assert world.player_is_placed() && world.player.walked_mm == walked
+    let .Some(back) = world.place.exit_to(.Meadow) else { assert false; return }
+    // Near the signpost back but out of its reach, so the way back is not taken by mistake.
+    let apart = distance((world.player.x - back.at.x).to_i64(), (world.player.z - back.at.z).to_i64())
+    assert apart > REACH_MM.to_i64() && apart < 2i64 * REACH_MM.to_i64()
+    assert world.target() == .None
+    // Facing the middle: the facing points against where the traveller stands.
+    assert world.player.face_x.to_i64() * world.player.x.to_i64() + world.player.face_z.to_i64() * world.player.z.to_i64() < 0i64
+    // The way back is open: it waits for the Meadow, which is inked.
+    world.put_player(Player { x: back.at.x + 700i32, z: back.at.z + 700i32 })
+    assert world.target() == .Some(.Exit(.Meadow))
+    assert world.apply(.Travel(.Meadow)) == [Event.Travelled(.Meadow)]
+}
+
+test "a place is found as it was left: its stage, and what was picked there" {
+    let world = at_the_signpost()
+    world.restored_at = 77
+    let picked = 0
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].plant == .Reeds {
+            picked = i
+            break
+        }
+    }
+    world.nodes[picked].ripe_at = 123456
+    let trees = world.trees.len()
+    let _ = world.apply(.Travel(.Hollow))
+    assert world.stage == .Pencil && world.restored_at == 0
+    assert world.stage_of(.Meadow) == .Ink && world.stage_of(.Hollow) == .Pencil
+    assert world.trees.len() != trees
+    for i in 0..world.nodes.len() {
+        assert world.nodes[i].ripe(world.tick)
+        assert world.zone.plant_kinds.contains(world.nodes[i].plant)
+    }
+    let .Some(back) = world.place.exit_to(.Meadow) else { assert false; return }
+    world.put_player(Player { x: back.at.x + 700i32, z: back.at.z + 700i32 })
+    assert world.apply(.Travel(.Meadow)) == [Event.Travelled(.Meadow)]
+    assert world.stage == .Ink && world.restored_at == 77
+    assert world.trees.len() == trees
+    assert world.nodes[picked].plant == .Reeds && world.nodes[picked].ripe_at == 123456
+}
+
+test "the garden grows while the traveller is elsewhere, and cannot be tended from there" {
+    let world = at_the_signpost()
+    world.can = .Plain
+    world.plots[0].planting = .Some(Planting { crop: .Radish, stage: 0u32, watered: true, grows_at: world.tick + 10 })
+    let _ = world.apply(.Travel(.Hollow))
+    for _ in 0..20u32 { world.step(Intent {}) }
+    let .Some(planting) = world.plots[0].planting else { assert false; return }
+    assert planting.stage == 1u32
+    // The plot's coordinates mean nothing in Hollow.
+    world.put_player(Player { x: world.plots[0].x, z: world.plots[0].z })
+    assert world.apply(.Water(0)) == [Event.Refused(.TooFar)]
+    assert world.target() != .Some(.Plot(0))
+}
+
+test "someone who lives in another place is not here to talk to" {
+    let world = at_the_signpost()
+    let _ = world.apply(.Travel(.Hollow))
+    let maren = world.villagers[inkvale.content.Who.Maren.index()].body
+    world.put_player(Player { x: maren.x, z: maren.z + 900i32 })
+    assert world.apply(.Talk(.Maren)) == [Event.Refused(.TooFar)]
+    assert world.apply(.Give { who: .Maren, item: .Twig }) == [Event.Refused(.TooFar)]
+    assert world.target() != .Some(.Villager(.Maren))
+}
+
+test "a workbench that is elsewhere cannot be used from here" {
+    let world = at_the_signpost()
+    let _ = world.learn(.Twine)
+    world.bag.add(.Reed, 2u32)
+    let _ = world.apply(.Travel(.Hollow))
+    assert world.apply(.Craft(.Twine)) == [Event.Refused(.TooFar)]
+}
+
+test "from another place, the goal is the signpost on the way, and says where it leads" {
+    let world = at_the_signpost()
+    let _ = world.apply(.Travel(.Hollow))
+    // The first quest is Maren's, in the Meadow.
+    let .Some(goal) = world.goal() else { assert false; return }
+    let .Some(back) = world.place.exit_to(.Meadow) else { assert false; return }
+    assert goal.doing == .TalkTo(.Maren) && goal.place == .Meadow && goal.at == back.at
+    // Standing by the signpost, the action is to follow it.
+    world.put_player(Player { x: back.at.x + 700i32, z: back.at.z + 700i32 })
+    assert world.target() == .Some(.Exit(.Meadow))
+    let _ = world.apply(.Travel(.Meadow))
+    let .Some(there) = world.goal() else { assert false; return }
+    assert there.place == .Meadow && there.at == world.spot(.Villager(.Maren))
+}
+
+test "restoring a place uses what that place costs, at its own easel" {
+    let world = at_the_signpost()
+    let _ = world.apply(.Travel(.Hollow))
+    world.put_player(Player { x: world.zone.easel.x, z: world.zone.easel.z - 1000i32 })
+    world.bag.add(.Ink, 2u32)
+    assert world.can_restore() == .None
+    world.bag.add(.Ink, 1u32)
+    assert world.apply(.Restore) == [Event.Restored { place: world.place, stage: .Ink }]
+    assert world.bag.count(.Ink) == 0u32 && world.stage_of(.Hollow) == .Ink && world.stage_of(.Meadow) == .Ink
+}
+
+test "a game is put back in the place it was saved in, as it was" {
+    let world = World.new()
+    world.set_page(.Hollow, Away { stage: .Ink, restored_at: 40, ripe_at: [900, 0, 700] })
+    world.settle_in(.Hollow, Player { x: 100000i32, z: 0i32 })
+    assert world.place == .Hollow && world.stage == .Ink && world.restored_at == 40
+    assert world.nodes[0].ripe_at == 900 && world.nodes[2].ripe_at == 700
+    assert world.player_is_placed()
+    assert world.page(.Hollow).ripe_at[0] == 900 && world.page(.Meadow).stage == .Pencil
+}
+
+test "whatever way a traveller wanders between places, they stand somewhere allowed" (seed: u64, mut random: std.Tape) {
+    let world = World.new()
+    world.stage = .Ink
+    for _ in 0..40u32 {
+        let exits = world.zone.exits
+        let exit = exits[random.pick(exits.len())]
+        world.put_player(Player { x: exit.at.x + random.int_span(-900i64, 900i64).to_i32(), z: exit.at.z + random.int_span(-900i64, 900i64).to_i32() })
+        let before = world.place
+        let events = world.apply(.Travel(exit.to))
+        assert events == [Event.Travelled(exit.to)] && world.place == exit.to && before != world.place
+        assert world.player_is_placed()
+        for _ in 0..random.pick(30) {
+            world.step(Intent { dx: random.int_span(-1000i64, 1000i64).to_i32(), dz: random.int_span(-1000i64, 1000i64).to_i32() })
+        }
+        assert world.player_is_placed()
+    }
+}

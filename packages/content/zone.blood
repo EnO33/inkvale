@@ -11,6 +11,24 @@ pub enum TreeKind {
 
 pub const TREE_KINDS: [TreeKind; 3] = [.Oak, .Pine, .Birch]
 
+/// What the ground of a zone is painted as.
+@derive(Copy, Eq, Show)
+pub enum Ground {
+    /// Grass in broad patches, bare earth where feet have worn it.
+    Grass
+    /// Trodden earth and cobbles, with grass at the edges.
+    Village
+}
+
+/// A signpost where one place leads to another.
+@derive(Copy, Eq, Show)
+pub struct Exit {
+    pub to: Place
+    pub at: Spot
+    /// The place that must be inked before the way can be taken, in either direction.
+    pub needs: Place
+}
+
 /// One walkable area of the valley. Lengths are in millimetres.
 @derive(Eq)
 pub struct Zone {
@@ -21,21 +39,29 @@ pub struct Zone {
     pub cell_mm: i32
     /// Height difference between the lowest and the highest ground.
     pub relief_mm: i32
-    /// Radius of the flat clearing around the centre, where the player starts.
+    /// Radius of the flat clearing around the centre.
     pub clearing_mm: i32
     /// Radius the player may walk within.
     pub walk_mm: i32
+    pub ground: Ground
     pub trees: u32
     /// Smallest distance between two trunks.
     pub tree_gap_mm: i32
-    /// Wild plants to gather, and the smallest distance between two of them.
+    /// The species that grow here.
+    pub tree_kinds: Vec<TreeKind>
+    /// Wild plants to gather, the smallest distance between two of them, and the kinds
+    /// that grow here.
     pub plants: u32
     pub plant_gap_mm: i32
-    /// Where the workbench and the easel stand.
-    pub bench: Spot
+    pub plant_kinds: Vec<Plant>
+    /// Where the easel stands, at which the place is restored.
     pub easel: Spot
-    /// The middle of the garden: two rows of three plots.
-    pub garden: Spot
+    /// Where the workbench stands, if the place has one.
+    pub bench: Option<Spot>
+    /// The middle of the garden, two rows of three plots, if the place has one.
+    pub garden: Option<Spot>
+    /// The signposts to the neighbouring places.
+    pub exits: Vec<Exit>
 }
 
 pub const PLOT_ROWS: u32 = 2u32
@@ -50,36 +76,28 @@ pub struct Spot {
     pub z: i32
 }
 
-/// The meadow the player arrives in.
-pub const MEADOW: Zone = Zone {
-    seed: 20270101u64,
-    cells: 64u32,
-    cell_mm: 1500i32,
-    relief_mm: 5500i32,
-    clearing_mm: 7000i32,
-    walk_mm: 40000i32,
-    trees: 70u32,
-    tree_gap_mm: 4200i32,
-    plants: 72u32,
-    plant_gap_mm: 2400i32,
-    bench: Spot { x: -4200i32, z: -2600i32 },
-    easel: Spot { x: 300i32, z: 5200i32 },
-    garden: Spot { x: 4600i32, z: -2400i32 },
-}
-
 /// Distance from the centre of a zone to the middle of one of its sides.
 pub fn Zone.half_mm(z: Zone) -> i32 {
     z.cells.to_i32() * z.cell_mm / 2i32
 }
 
-/// The middle of each plot of the garden, row by row.
+/// Everything people have put in the zone, which stands in its clearing.
+pub fn Zone.props(z: Zone) -> Vec<Spot> {
+    let placed: Vec<Spot> = [z.easel]
+    if z.bench is .Some(bench) { placed.push(bench) }
+    for exit in z.exits { placed.push(exit.at) }
+    placed
+}
+
+/// The middle of each plot of the garden, row by row; none in a place without a garden.
 pub fn Zone.plot_spots(z: Zone) -> Vec<Spot> {
     let spots: Vec<Spot> = []
+    let .Some(garden) = z.garden else { return spots }
     for row in 0..PLOT_ROWS {
         for column in 0..PLOT_COLUMNS {
             spots.push(Spot {
-                x: z.garden.x + (column.to_i32() * 2i32 - (PLOT_COLUMNS.to_i32() - 1i32)) * PLOT_PITCH_MM / 2i32,
-                z: z.garden.z + (row.to_i32() * 2i32 - (PLOT_ROWS.to_i32() - 1i32)) * PLOT_PITCH_MM / 2i32,
+                x: garden.x + (column.to_i32() * 2i32 - (PLOT_COLUMNS.to_i32() - 1i32)) * PLOT_PITCH_MM / 2i32,
+                z: garden.z + (row.to_i32() * 2i32 - (PLOT_ROWS.to_i32() - 1i32)) * PLOT_PITCH_MM / 2i32,
             })
         }
     }
@@ -95,11 +113,13 @@ pub fn Zone.problems(z: Zone) -> Vec<str> {
     if z.walk_mm >= z.half_mm() { found.push("the walkable radius must stay inside the ground") }
     if z.tree_gap_mm <= 0i32 { found.push("trees need a positive gap") }
     if z.plant_gap_mm <= 0i32 { found.push("plants need a positive gap") }
-    let placed: Vec<Spot> = [z.bench, z.easel]
+    if z.trees > 0u32 && z.tree_kinds.is_empty() { found.push("a zone with trees names their species") }
+    if z.plants > 0u32 && z.plant_kinds.is_empty() { found.push("a zone with plants names their kinds") }
+    let placed = z.props()
     for spot in z.plot_spots() { placed.push(spot) }
     for spot in placed {
         let from_centre_sq = spot.x.to_i64() * spot.x.to_i64() + spot.z.to_i64() * spot.z.to_i64()
-        if from_centre_sq >= z.clearing_mm.to_i64() * z.clearing_mm.to_i64() { found.push("the bench, the easel and the garden lie in the clearing") }
+        if from_centre_sq >= z.clearing_mm.to_i64() * z.clearing_mm.to_i64() { found.push("props, signposts and the garden lie in the clearing") }
     }
     found
 }

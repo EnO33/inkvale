@@ -90,15 +90,15 @@ priv fn english(text: Text) -> str {
         .QuestBegun(quest) => "New quest: ${english_title(quest)}",
         .QuestDone(quest) => "Quest finished: ${english_title(quest)}",
         .CanGiven => "Bram hands you a watering can",
-        .Restored(stage) => match stage {
-            .Pencil => "The meadow is a sketch",
-            .Ink => "The meadow is inked!",
-            .Paint => "Colour returns to the meadow!",
+        .Restored { place, stage } => match stage {
+            .Pencil => "${english_place(place)} is a sketch",
+            .Ink => "${english_place(place)} is inked!",
+            .Paint => "Colour returns to ${english_place_in_sentence(place)}!",
         },
-        .Restore(stage) => match stage {
-            .Pencil => "Sketch the meadow",
-            .Ink => "Ink the meadow",
-            .Paint => "Paint the meadow",
+        .Restore { place, stage } => match stage {
+            .Pencil => "Sketch ${english_place_in_sentence(place)}",
+            .Ink => "Ink ${english_place_in_sentence(place)}",
+            .Paint => "Paint ${english_place_in_sentence(place)}",
         },
         .GoalMake(recipe) => match recipe {
             .Twine => "Make twine at the workbench",
@@ -115,11 +115,23 @@ priv fn english(text: Text) -> str {
             .Radish => "Your radishes are growing",
             .Peas => "Your peas are growing",
         },
-        .GoalRestore(stage) => match stage {
-            .Pencil => "Sketch the meadow at the easel",
-            .Ink => "Ink the meadow at the easel",
-            .Paint => "Paint the meadow at the easel",
+        .GoalRestore { place, stage } => match stage {
+            .Pencil => "Sketch ${english_place_in_sentence(place)} at the easel",
+            .Ink => "Ink ${english_place_in_sentence(place)} at the easel",
+            .Paint => "Paint ${english_place_in_sentence(place)} at the easel",
         },
+        .Place(place) => english_place(place),
+        .Travel(to) => "Go to ${english_place_in_sentence(to)}",
+        .WayClosed(needs) => "The way is only sketched. Ink ${english_place_in_sentence(needs)} first.",
+        .InPlace(place) => "in ${english_place_in_sentence(place)}",
+        .Map => "Map",
+        .StageOf(stage) => match stage {
+            .Pencil => "in pencil",
+            .Ink => "in ink",
+            .Paint => "in colour",
+        },
+        .YouAreHere => "You are here",
+        .GoalIsHere => "Your goal is here",
         .Away(metres) => "${metres} m",
         .TextSized(size) => match size {
             .Normal => "Text: normal",
@@ -148,6 +160,21 @@ priv fn english(text: Text) -> str {
         .UndoImport => "Undo the import",
         .ImportFailed => "That file is not a game of Inkvale.",
         .ImportNewer => "That game comes from a newer version of Inkvale.",
+    }
+}
+
+/// A place's name as a title, and as it reads inside a sentence.
+priv fn english_place(place: inkvale.content.Place) -> str {
+    match place {
+        .Meadow => "The Meadow",
+        .Hollow => "Hollow",
+    }
+}
+
+priv fn english_place_in_sentence(place: inkvale.content.Place) -> str {
+    match place {
+        .Meadow => "the Meadow",
+        .Hollow => "Hollow",
     }
 }
 
