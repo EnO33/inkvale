@@ -95,6 +95,7 @@ priv fn english(text: Text) -> str {
         },
         .GoalSow(seed) => "Sow ${english_item(seed, true)} in the garden",
         .GoalWater => "Water the garden",
+        .GoalAwait(item) => "No ${english_item(item, true)} left for now",
         .GoalWait(crop) => match crop {
             .Radish => "Your radishes are growing",
             .Peas => "Your peas are growing",

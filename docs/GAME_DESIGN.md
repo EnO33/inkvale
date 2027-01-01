@@ -387,6 +387,13 @@ little under seven days of the valley. A person will take longer.
 - **iPhone Safari first**: touch, portrait, one hand. Then desktop and landscape.
 - **One clear contextual action**, always visible.
 - **The current goal is always on screen**, with where to go.
+- **The goal never leads to something that is not there.** When every plant of a
+  kind has been picked in a place, the goal leads to the nearest place the traveller
+  can walk to where one can still be picked; when a quest asks for several things, it
+  leads to one that can be got; when all there is to do is wait (for plants, fish or
+  rocks to come back, or a crop to grow), it says so, marks nothing, and only then if
+  no quest and no errand has anything else to do. The owner's test found the goal
+  leading to twigs that had already been gathered.
 - **A conversation is one window**: while a villager has more to say (a quest to
   thank for, the next one to give, an errand), the conversation shows one button,
   Continue, and the next line takes the place of the last. The owner's test of

@@ -22,6 +22,17 @@ pub enum Doing {
     Furnish
     /// Bring the drawing of a place to a stage at its easel.
     Restore { place: inkvale.content.Place, stage: inkvale.content.Stage }
+    /// Nothing to do but let something come back: every plant of the kind is picked,
+    /// every shoal wary, every rock broken, wherever the traveller can walk to.
+    Await { item: inkvale.content.Item }
+}
+
+/// Whether there is nothing to do for it but to wait.
+pub fn Doing.waits(doing: Doing) -> bool {
+    match doing {
+        .Wait { .. } | .Await { .. } => true,
+        _ => false,
+    }
 }
 
 /// What to do next, for which quest, in which place, and where to walk to now: the
@@ -64,24 +75,54 @@ priv fn in_garden_at(doing: Doing, at: inkvale.content.Spot) -> Lead {
     in_place(.Meadow, doing, at)
 }
 
-/// The plant of a kind nearest to the traveller: a ripe one if there is any, else the
-/// nearest of all, which will grow back.
+/// The plant of a kind nearest to the traveller among those that can be picked now;
+/// where they stand if there is none.
 priv fn nearest_plant(w: World, plant: inkvale.content.Plant) -> inkvale.content.Spot {
     let best = inkvale.content.Spot { x: w.player.x, z: w.player.z }
     let nearest = std.i64.MAX
-    for ripe_only in [true, false] {
-        for i in 0..w.nodes.len() {
-            let node = w.nodes[i]
-            if node.plant != plant || (ripe_only && !node.ripe(w.tick)) { continue }
-            let apart = distance((w.player.x - node.x).to_i64(), (w.player.z - node.z).to_i64())
-            if apart < nearest {
-                nearest = apart
-                best = inkvale.content.Spot { x: node.x, z: node.z }
-            }
+    for i in 0..w.nodes.len() {
+        let node = w.nodes[i]
+        if node.plant != plant || !node.ripe(w.tick) { continue }
+        let apart = distance((w.player.x - node.x).to_i64(), (w.player.z - node.z).to_i64())
+        if apart < nearest {
+            nearest = apart
+            best = inkvale.content.Spot { x: node.x, z: node.z }
         }
-        if nearest < std.i64.MAX { break }
     }
     best
+}
+
+/// The plant of a kind that will be back soonest in this place; where the traveller
+/// stands if none grows here.
+priv fn soonest_plant(w: World, plant: inkvale.content.Plant) -> inkvale.content.Spot {
+    let best = inkvale.content.Spot { x: w.player.x, z: w.player.z }
+    let soonest = std.u64.MAX
+    for i in 0..w.nodes.len() {
+        let node = w.nodes[i]
+        if node.plant == plant && node.ripe_at < soonest {
+            soonest = node.ripe_at
+            best = inkvale.content.Spot { x: node.x, z: node.z }
+        }
+    }
+    best
+}
+
+/// How to gather a plant: from the nearest one that can be picked here; else in the
+/// nearest place the traveller can walk to where one can be; else, when every one
+/// within reach has been picked, by waiting where one grows back. A plant that only
+/// grows where no open way leads is still pointed at, so the way is known.
+priv fn towards_plant(w: World, plant: inkvale.content.Plant) -> Lead {
+    let here = inkvale.content.Spot { x: w.player.x, z: w.player.z }
+    let grows = false
+    for place in walkable(w) {
+        if !place.zone().grows(plant) { continue }
+        grows = true
+        if !w.ripe_in(place, plant) { continue }
+        return in_place(place, .Gather(plant), if place == w.place { nearest_plant(w, plant) } else { here })
+    }
+    let place = plant.grows_in(w.place) ?? w.place
+    if !grows { return in_place(place, .Gather(plant), here) }
+    in_place(place, .Await(plant.gives()), soonest_plant(w, plant))
 }
 
 /// The first plot with nothing growing in it.
@@ -120,56 +161,96 @@ priv fn towards_crop(w: World, crop: inkvale.content.Crop) -> Lead {
 /// the nearest of all, which will bite again. Tomas hands a rod to a traveller with none.
 priv fn towards_fish(w: World, fish: inkvale.content.Item, place: inkvale.content.Place) -> Lead {
     if w.rod == .Missing { return to_villager(w, .Tomas) }
-    let best = inkvale.content.Spot { x: w.player.x, z: w.player.z }
-    if place != w.place { return in_place(place, .Fish(fish), best) }
-    let nearest = std.i64.MAX
-    for ready_only in [true, false] {
-        for i in 0..w.shoals.len() {
-            let shoal = w.shoals[i]
-            if shoal.swims(w.tick) != fish || (ready_only && !shoal.ready(w.tick)) { continue }
-            if shoal.deep && w.rod != .Long { continue }
-            let bank = w.bank(i)
-            let apart = distance((w.player.x - bank.x).to_i64(), (w.player.z - bank.z).to_i64())
-            if apart < nearest {
-                nearest = apart
-                best = bank
-            }
-        }
-        if nearest < std.i64.MAX { break }
+    let here = inkvale.content.Spot { x: w.player.x, z: w.player.z }
+    if place != w.place {
+        return in_place(place, if bites_in(w, place, fish) { .Fish(fish) } else { .Await(fish) }, here)
     }
-    in_place(place, .Fish(fish), best)
+    let best = here
+    let nearest = std.i64.MAX
+    let soonest = std.u64.MAX
+    let wary = here
+    for i in 0..w.shoals.len() {
+        let shoal = w.shoals[i]
+        if shoal.swims(w.tick) != fish || (shoal.deep && w.rod != .Long) { continue }
+        let bank = w.bank(i)
+        if !shoal.ready(w.tick) {
+            if shoal.ready_at < soonest {
+                soonest = shoal.ready_at
+                wary = bank
+            }
+            continue
+        }
+        let apart = distance((w.player.x - bank.x).to_i64(), (w.player.z - bank.z).to_i64())
+        if apart < nearest {
+            nearest = apart
+            best = bank
+        }
+    }
+    if nearest < std.i64.MAX { in_place(place, .Fish(fish), best) } else { in_place(place, .Await(fish), wary) }
+}
+
+/// Whether a shoal of a fish that the traveller's rod reaches bites right now in a
+/// place they are not in. A pond nobody has been to has every shoal biting.
+priv fn bites_in(w: World, place: inkvale.content.Place, fish: inkvale.content.Item) -> bool {
+    let .Some(pond) = place.zone().pond else { return false }
+    let swims = pond.shoals()
+    let left = w.away[place.index()].shoals_at.len()
+    for i in 0..swims.len() {
+        let swim = swims[i]
+        let kind = if swim.seasonal { w.season().fish() } else { swim.fish }
+        if kind != fish || (swim.deep && w.rod != .Long) { continue }
+        if i >= left || w.tick >= w.away[place.index()].shoals_at[i] { return true }
+    }
+    false
 }
 
 /// How to mine a rock: with a pick, at the nearest rock of its kind that is whole, or
 /// the nearest of all, which will fill in again. Ilse hands a pick to a traveller with none.
 priv fn towards_rock(w: World, rock: inkvale.content.Rock) -> Lead {
     if w.pick == .Missing { return to_villager(w, .Ilse) }
-    let best = inkvale.content.Spot { x: w.player.x, z: w.player.z }
+    let here = inkvale.content.Spot { x: w.player.x, z: w.player.z }
     let place = inkvale.content.rock_place(w.place) ?? w.place
-    if place != w.place { return in_place(place, .Mine(rock), best) }
-    let nearest = std.i64.MAX
-    for ready_only in [true, false] {
-        for i in 0..w.rocks.len() {
-            let boulder = w.rocks[i]
-            if boulder.rock != rock || (ready_only && !boulder.ready(w.tick)) { continue }
-            let apart = distance((w.player.x - boulder.x).to_i64(), (w.player.z - boulder.z).to_i64())
-            if apart < nearest {
-                nearest = apart
-                best = inkvale.content.Spot { x: boulder.x, z: boulder.z }
-            }
-        }
-        if nearest < std.i64.MAX { break }
+    if place != w.place {
+        return in_place(place, if whole_in(w, place, rock) { .Mine(rock) } else { .Await(rock.gives()) }, here)
     }
-    in_place(place, .Mine(rock), best)
+    let best = here
+    let nearest = std.i64.MAX
+    let soonest = std.u64.MAX
+    let broken = here
+    for i in 0..w.rocks.len() {
+        let boulder = w.rocks[i]
+        if boulder.rock != rock { continue }
+        if !boulder.ready(w.tick) {
+            if boulder.ready_at < soonest {
+                soonest = boulder.ready_at
+                broken = inkvale.content.Spot { x: boulder.x, z: boulder.z }
+            }
+            continue
+        }
+        let apart = distance((w.player.x - boulder.x).to_i64(), (w.player.z - boulder.z).to_i64())
+        if apart < nearest {
+            nearest = apart
+            best = inkvale.content.Spot { x: boulder.x, z: boulder.z }
+        }
+    }
+    if nearest < std.i64.MAX { in_place(place, .Mine(rock), best) } else { in_place(place, .Await(rock.gives()), broken) }
+}
+
+/// Whether a rock of a kind is whole right now in a place the traveller is not in.
+/// Where nobody has been, every rock is whole.
+priv fn whole_in(w: World, place: inkvale.content.Place, rock: inkvale.content.Rock) -> bool {
+    let left = w.away[place.index()].rocks_at.len()
+    if left == 0 { return true }
+    for i in 0..left {
+        if inkvale.content.rock_of(i) == rock && w.tick >= w.away[place.index()].rocks_at[i] { return true }
+    }
+    false
 }
 
 /// How to get more of an item: gather it, grow it, or make it, which may first need
 /// something else gathered.
 priv fn towards_item(w: World, item: inkvale.content.Item) -> Lead {
-    if item.grows_on() is .Some(plant) {
-        let place = plant.grows_in(w.place) ?? w.place
-        return in_place(place, .Gather(plant), nearest_plant(w, plant))
-    }
+    if item.grows_on() is .Some(plant) { return towards_plant(w, plant) }
     if item.harvested_from() is .Some(crop) { return towards_crop(w, crop) }
     if item.swims_in() is .Some(place) { return towards_fish(w, item, place) }
     if item.mined_from() is .Some(rock) { return towards_rock(w, rock) }
@@ -245,41 +326,55 @@ priv fn goal_of(w: World, quest: Option<inkvale.content.Quest>, lead: Lead) -> G
     Goal { quest, doing: lead.doing, place: lead.place, at }
 }
 
-/// What to do next: hand in a quest that is ready, else work on the first quest under
-/// way, else go and be given the next one, else see to an errand. `.None` when there
-/// is neither quest nor errand.
+/// What to do next: hand in a quest that is ready, else work on the first thing a
+/// quest under way asks for that can be worked on, else go and be given the next
+/// quest, else see to an errand. Something that can only be waited for (a crop
+/// growing, plants that were all picked) is the goal only when there is nothing
+/// else. `.None` when there is neither quest nor errand.
 pub fn World.goal(w: World) -> Option<Goal> {
     for quest in inkvale.content.QUESTS {
         if w.progress(quest) == .Begun && w.quest_ready(quest) {
             return .Some(goal_of(w, .Some(quest), to_villager(w, quest.giver())))
         }
     }
+    let waiting: Option<Goal> = .None
     for quest in inkvale.content.QUESTS {
         if w.progress(quest) != .Begun { continue }
         for ask in quest.asks() {
             if w.holds(ask) { continue }
-            return .Some(goal_of(w, .Some(quest), towards_ask(w, ask)))
+            let goal = goal_of(w, .Some(quest), towards_ask(w, ask))
+            if !goal.doing.waits() { return .Some(goal) }
+            if waiting.is_none() { waiting = .Some(goal) }
         }
     }
     for quest in inkvale.content.QUESTS {
         if offered(w, quest) { return .Some(goal_of(w, .Some(quest), to_villager(w, quest.giver()))) }
     }
-    errand_goal(w)
+    // An errand that can be worked on comes before a quest that can only wait.
+    let errand = errand_goal(w)
+    if errand is .Some(goal) {
+        if !goal.doing.waits() { return errand }
+    }
+    if waiting.is_some() { waiting } else { errand }
 }
 
 /// The goal when no quest has one: an errand that was said, then one still to hear.
 priv fn errand_goal(w: World) -> Option<Goal> {
+    let waiting: Option<Goal> = .None
     for kind in ERRAND_KINDS {
         let .Some(errand) = w.errand(kind) else { continue }
         if !errand.told || errand.done { continue }
+        if w.errand_ready(errand) { return .Some(goal_of(w, .None, to_villager(w, errand.who))) }
         for need in errand.needs() {
-            if w.bag.count(need.item) < need.count { return .Some(goal_of(w, .None, towards_item(w, need.item))) }
+            if w.bag.count(need.item) >= need.count { continue }
+            let goal = goal_of(w, .None, towards_item(w, need.item))
+            if !goal.doing.waits() { return .Some(goal) }
+            if waiting.is_none() { waiting = .Some(goal) }
         }
-        return .Some(goal_of(w, .None, to_villager(w, errand.who)))
     }
     for kind in ERRAND_KINDS {
         let .Some(errand) = w.errand(kind) else { continue }
         if !errand.told { return .Some(goal_of(w, .None, to_villager(w, errand.who))) }
     }
-    .None
+    waiting
 }

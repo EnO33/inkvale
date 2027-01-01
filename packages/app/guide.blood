@@ -46,6 +46,7 @@ priv fn doing_text(doing: inkvale.sim.Doing) -> inkvale.i18n.Text {
         .Water => .GoalWater,
         .Harvest(crop) => .Harvest(crop),
         .Wait(crop) => .GoalWait(crop),
+        .Await(item) => .GoalAwait(item),
         .Restore { place, stage } => .GoalRestore { place, stage },
         .Fish(fish) => .GoalFish(fish),
         .Mine(rock) => .GoalMine(rock),
@@ -63,8 +64,8 @@ pub fn way_to(dx: f32, dz: f32, yaw: f32) -> u32 {
 }
 
 /// The goal as the HUD shows it: the way there on the screen, how far, what to do.
-priv fn pointer(s: State) -> Option<inkvale.ui.Pointer> {
-    let .Some(goal) = s.world.goal() else { return .None }
+priv fn pointer(s: State, found: Option<inkvale.sim.Goal>) -> Option<inkvale.ui.Pointer> {
+    let .Some(goal) = found else { return .None }
     let dx = inkvale.render.metres(goal.at.x - s.world.player.x)
     let dz = inkvale.render.metres(goal.at.z - s.world.player.z)
     let far = std.f32.hypot(dx, dz)

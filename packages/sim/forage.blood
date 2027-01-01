@@ -38,7 +38,6 @@ priv fn scatter(zone: inkvale.content.Zone, solids: Vec<Solid>) -> Vec<Node> {
     let rng = std.rand.seeded(zone.seed + PLANT_SEED_OFFSET)
     let nodes: Vec<Node> = []
     let reach = zone.walk_mm - PLANT_MARGIN_MM
-    let kinds = zone.plant_kinds
     for _ in 0..zone.plants * TRIES_PER_PLANT {
         if nodes.len() == zone.plants.to_u64() { break }
         let x = rng.range_i32(-reach, reach)
@@ -48,7 +47,7 @@ priv fn scatter(zone: inkvale.content.Zone, solids: Vec<Solid>) -> Vec<Node> {
         // Kept with a chance that falls as the distance from the centre grows.
         if rng.range_i32(0i32, from_centre) >= PLANT_DENSE_MM { continue }
         if hemmed_in(nodes, solids, x, z, zone.plant_gap_mm) || in_garden(garden, x, z) || in_pond(zone, x, z) { continue }
-        nodes.push(Node { x, z, plant: kinds[nodes.len() % kinds.len()], ripe_at: 0 })
+        nodes.push(Node { x, z, plant: wild_kind(zone, nodes.len()), ripe_at: 0 })
     }
     // The fruit of a grove hangs on its trees, which stand in rows.
     for tree in zone.fruiters() { nodes.push(Node { x: tree.at.x, z: tree.at.z, plant: tree.plant, ripe_at: 0 }) }
@@ -77,6 +76,36 @@ priv fn in_pond(zone: inkvale.content.Zone, x: i32, z: i32) -> bool {
 priv fn in_garden(garden: Vec<inkvale.content.Spot>, x: i32, z: i32) -> bool {
     for i in 0..garden.len() {
         if distance((garden[i].x - x).to_i64(), (garden[i].z - z).to_i64()) < inkvale.content.PLOT_PITCH_MM.to_i64() { return true }
+    }
+    false
+}
+
+/// The kind of the wild plant scattered `index`-th in a zone: the kinds take turns.
+priv fn wild_kind(zone: inkvale.content.Zone, index: u64) -> inkvale.content.Plant {
+    zone.plant_kinds[index % zone.plant_kinds.len()]
+}
+
+/// Whether a plant of a kind can be picked right now in a place, wherever the
+/// traveller is. A place nobody has been to has everything ripe.
+pub fn World.ripe_in(w: World, place: inkvale.content.Place, plant: inkvale.content.Plant) -> bool {
+    if (plant.season() ?? w.season()) != w.season() { return false }
+    if place == w.place {
+        for i in 0..w.nodes.len() {
+            if w.nodes[i].plant == plant && w.nodes[i].ripe(w.tick) { return true }
+        }
+        return false
+    }
+    let zone = place.zone()
+    if !zone.grows(plant) { return false }
+    let left = w.away[place.index()].ripe_at.len()
+    if left == 0 { return true }
+    // As the place was left: its wild plants in the order they were scattered in,
+    // then the trees of its grove.
+    let trees = zone.fruiters()
+    let wild = left - std.num.min(trees.len(), left)
+    for i in 0..left {
+        let kind = if i < wild { wild_kind(zone, i) } else { trees[i - wild].plant }
+        if kind == plant && w.tick >= w.away[place.index()].ripe_at[i] { return true }
     }
     false
 }

@@ -303,7 +303,9 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     follow(mut s.camera, s.pose, if s.calm() { .Held } else { .Free }, dt_s)
     // The drawing comes up on a page just turned in about half a second.
     s.turn = std.f32.max(s.turn - dt_s / TURN_S, 0.0)
-    let pointer = pointer(s)
+    // The goal is worked out once a frame, for the HUD and for the marker.
+    let goal = s.world.goal()
+    let pointer = pointer(s, goal)
     if pointer != s.pointer {
         s.pointer = pointer
         s.stale = true
@@ -327,8 +329,9 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
             colour_help: s.settings.colour_help,
             stick,
             mark: mark(s),
-            beacon: match s.world.goal() {
-                .Some(goal) => .Some(on_ground(s.world, goal.at)),
+            // Nothing is marked where there is only something to wait for.
+            beacon: match goal {
+                .Some(found) => if found.doing.waits() { .None } else { .Some(on_ground(s.world, found.at)) },
                 .None => .None,
             },
             cast: s.cast.clone(),
