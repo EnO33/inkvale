@@ -262,7 +262,7 @@ pub fn test_farming(mut b: Browser, mut r: Report, site: str)
     b.wait_for(hud_says("Water"), 5000, "the sown plot is offered for watering")?
     press(mut b, "act")?
     b.wait_for(hud_says("Watered"), 5000, "the watering is announced")?
-    r.check(!b.holds(element("act"))?, "a watered crop asks for nothing more")
+    r.check(b.holds(r#"(document.querySelector(".act")?.textContent ?? "") !== "Water""#)?, "a watered crop no longer asks for water")
     b.wait_for("(${STORED_GAME}).includes('\"crop\":\"radish\",\"stage\":0,\"watered\":true')", 8000, "the garden is saved")?
     r.check(true, "the garden is saved")
     r.phase("farming")
@@ -298,6 +298,41 @@ pub fn test_crafting(mut b: Browser, mut r: Report, site: str)
     b.wait_for("${element("make-twine")}.disabled", 5000, "the reeds are used up")?
     r.check(true, "twine is made by touch and uses up the reeds")
     r.phase("crafting")
+}
+
+/// A saved game in which the traveller stands in front of Bram with two radishes.
+priv fn game_with_bram() -> str {
+    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    let bram = world.villagers[inkvale.content.Who.Bram.index()].body
+    world.put_player(inkvale.sim.Player { x: bram.x + 300i32, z: bram.z + 1200i32, face_x: 0i32, face_z: -1000i32 })
+    world.bag.add(.Radish, 2u32)
+    inkvale.persistence.encode_world(world)
+}
+
+/// Meeting a villager by touch, from a stored game: a talk, a gift they love, and the
+/// first step of friendship with what it brings.
+pub fn test_villagers(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_with_bram())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Talk to Bram"), 10000, "Bram is offered for a talk")?
+    b.screenshot("target/villagers.png")?
+    press(mut b, "act")?
+    b.wait_for(hud_says("I keep the seeds"), 5000, "Bram greets the traveller")?
+    r.check(b.holds(hud_says("Friendship: 0 of 5"))?, "a first talk is a greeting between strangers")
+    check_layout(mut b, mut r)?
+    press(mut b, "open-gift")?
+    b.wait_for(hud_says("Give what?"), 5000, "the gift choice opens")?
+    press(mut b, "give-radish")?
+    b.wait_for(hud_says("proper vegetable"), 5000, "Bram answers the gift")?
+    r.check(b.holds(hud_says("Friendship: 1 of 5"))?, "a talk and a loved gift make a first step of friendship")
+    r.check(b.holds(hud_says("+2 radish seeds"))?, "the step of friendship brings its keepsake")
+    r.check(b.holds("${element("open-gift")}.disabled")?, "a second gift is not offered the same day")
+    b.wait_for("(${STORED_GAME}).includes('\"bram\":{\"friendship\":10,\"met\":true')", 8000, "the friendship is saved")?
+    r.check(true, "the friendship is saved")
+    r.phase("villagers")
 }
 
 /// A browser that asks for French gets French before the player chooses anything.

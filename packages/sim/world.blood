@@ -45,7 +45,7 @@ pub fn Tree.trunk_mm(t: Tree) -> i32 {
 }
 
 /// The player's character.
-@derive(Copy, Eq)
+@derive(Copy, Eq, Show)
 pub struct Player {
     pub x: i32 = 0i32
     pub z: i32 = 0i32
@@ -82,6 +82,7 @@ pub struct World {
     pub solids: Vec<Solid>
     pub nodes: Vec<Node>
     pub plots: Vec<Plot>
+    pub villagers: Vec<Villager>
     pub player: Player
     pub bag: Bag
     pub can: Can
@@ -102,6 +103,7 @@ pub fn World.new(zone: inkvale.content.Zone) -> World {
         solids,
         nodes,
         plots: dig(zone),
+        villagers: gather(8u32),
         player: Player {},
         bag: Bag.new(),
         can: .Missing,
@@ -170,11 +172,13 @@ priv fn divide_away(n: i64, d: i64) -> i64 {
     if n >= 0i64 { (n + d - 1i64) / d } else { -((d - 1i64 - n) / d) }
 }
 
-/// Advances the world by one tick: crops grow, and the player walks where the intent
-/// points, stays inside the walkable radius and slides around solids.
+/// Advances the world by one tick: crops grow, villagers go about their day, and the
+/// player walks where the intent points, stays inside the walkable radius and slides
+/// around solids.
 pub fn World.step(mut w: World, intent: Intent) {
     w.tick += 1
     grow(mut w)
+    stroll(mut w)
     let push = intent.clamped()
     let strength = distance(push.dx.to_i64(), push.dz.to_i64()).to_i32()
     if strength == 0i32 {
@@ -182,7 +186,7 @@ pub fn World.step(mut w: World, intent: Intent) {
         return
     }
     let from = w.player
-    let (x, z) = w.settle(from.x + push.dx * RUN_MM_PER_TICK / FULL, from.z + push.dz * RUN_MM_PER_TICK / FULL)
+    let (x, z) = settle(w, from.x + push.dx * RUN_MM_PER_TICK / FULL, from.z + push.dz * RUN_MM_PER_TICK / FULL)
     let (face_x, face_z) = towards(push.dx, push.dz)
     w.player = Player {
         x,
@@ -196,7 +200,7 @@ pub fn World.step(mut w: World, intent: Intent) {
 
 /// The nearest allowed place to `(x, z)`: inside the walkable radius first, then out of
 /// any solid. Solids stand well inside that radius, so leaving one never crosses it.
-priv fn World.settle(w: World, x: i32, z: i32) -> (i32, i32) {
+priv fn settle(w: World, x: i32, z: i32) -> (i32, i32) {
     let from_centre = distance(x.to_i64(), z.to_i64())
     let walk = w.zone.walk_mm.to_i64()
     let (inside_x, inside_z) = if from_centre > walk {
@@ -222,7 +226,7 @@ priv fn World.settle(w: World, x: i32, z: i32) -> (i32, i32) {
 /// (no direction at all, or a vector longer than `FULL`) is replaced or shortened; any
 /// other is kept exactly, so that saving and loading change nothing.
 pub fn World.put_player(mut w: World, player: Player) {
-    let (x, z) = w.settle(player.x, player.z)
+    let (x, z) = settle(w, player.x, player.z)
     let length = distance(player.face_x.to_i64(), player.face_z.to_i64())
     let (face_x, face_z) = if length == 0i64 {
         (Player {}.face_x, Player {}.face_z)

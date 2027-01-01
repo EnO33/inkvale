@@ -68,6 +68,20 @@ pub enum Text {
     /// The heading of the skills in the bag, and one skill with its level.
     Skills
     SkillLevel { skill: inkvale.content.Skill, level: u32 }
+    /// The action button beside a villager.
+    TalkTo { who: inkvale.content.Who }
+    /// A villager's name, and something they say.
+    Name { who: inkvale.content.Who }
+    Line { who: inkvale.content.Who, line: inkvale.content.Line }
+    /// The button that offers a gift, and the title of the choice of what to give.
+    GiveGift
+    GiftChoice
+    /// How close a villager and the traveller are, out of five.
+    Friendship { level: u32 }
+    /// A notice that a villager and the traveller grew closer.
+    Friendlier { who: inkvale.content.Who, level: u32 }
+    /// A notice that a recipe was learned.
+    Learned { recipe: inkvale.content.Recipe }
     /// A notice that a plant has nothing to pick yet.
     NotRipe
     /// A notice that something is out of reach.

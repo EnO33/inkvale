@@ -1,0 +1,159 @@
+/// The people of the valley: where they spend their day, what they like to be given,
+/// and what their friendship brings.
+namespace inkvale.content
+
+@derive(Copy, Eq, Show)
+pub enum Who {
+    Maren
+    Bram
+}
+
+pub const VILLAGERS: [Who; 2] = [.Maren, .Bram]
+
+pub fn Who.index(who: Who) -> u64 {
+    match who {
+        .Maren => 0,
+        .Bram => 1,
+    }
+}
+
+/// The villager's name in saves. It never changes once a save has been written with it.
+pub fn Who.key(who: Who) -> str {
+    match who {
+        .Maren => "maren",
+        .Bram => "bram",
+    }
+}
+
+/// How a villager takes a gift.
+@derive(Copy, Eq, Show)
+pub enum Taste {
+    Loves
+    Likes
+    Neutral
+    Dislikes
+}
+
+pub fn Who.taste(who: Who, item: Item) -> Taste {
+    match who {
+        // Maren draws: she loves what fills her desk and likes what has a colour.
+        .Maren => match item {
+            .Posy | .Ink => .Loves,
+            .Sunbell | .Mint | .YellowPigment | .GreenPigment | .RedPigment => .Likes,
+            .Pebble | .Twig => .Dislikes,
+            _ => .Neutral,
+        },
+        // Bram gardens: he loves what was grown and likes what can be eaten or sown.
+        .Bram => match item {
+            .Radish | .Peas => .Loves,
+            .Berry | .Mint | .RadishSeed | .PeaSeed => .Likes,
+            .Ink | .Pebble => .Dislikes,
+            _ => .Neutral,
+        },
+    }
+}
+
+/// Friendship a gift earns. Nothing ever takes friendship away.
+pub fn Taste.points(taste: Taste) -> u32 {
+    match taste {
+        .Loves => 8u32,
+        .Likes => 4u32,
+        .Neutral => 1u32,
+        .Dislikes => 0u32,
+    }
+}
+
+/// Friendship the first talk of a day earns.
+pub const TALK_POINTS: u32 = 2u32
+/// The highest level of friendship.
+pub const TOP_FRIENDSHIP: u32 = 5u32
+
+/// The level of friendship that `points` add up to: 0 for a stranger, up to 5.
+pub fn friendship_level(points: u32) -> u32 {
+    let steps: [u32; 5] = [10u32, 25u32, 45u32, 70u32, 100u32]
+    let level = 0u32
+    for i in 0..steps.len() {
+        if points >= steps[i] { level += 1u32 }
+    }
+    level
+}
+
+/// What a villager gives when their friendship reaches a level.
+@derive(Copy, Eq, Show)
+pub enum Keepsake {
+    Items { item: Item, count: u32 }
+    Teaches { recipe: Recipe }
+}
+
+/// What reaching `level` of friendship with a villager brings, for levels 1 to 5.
+pub fn Who.keepsake(who: Who, level: u32) -> Keepsake {
+    match who {
+        .Maren => match level {
+            1u32 => .Teaches(.Posy),
+            2u32 => .Items { item: .Ink, count: 1u32 },
+            3u32 => .Items { item: .YellowPigment, count: 1u32 },
+            4u32 => .Items { item: .Ink, count: 2u32 },
+            _ => .Items { item: .Posy, count: 1u32 },
+        },
+        .Bram => match level {
+            1u32 => .Items { item: .RadishSeed, count: 2u32 },
+            2u32 => .Items { item: .PeaSeed, count: 2u32 },
+            3u32 => .Items { item: .RadishSeed, count: 4u32 },
+            4u32 => .Items { item: .PeaSeed, count: 4u32 },
+            _ => .Items { item: .Peas, count: 3u32 },
+        },
+    }
+}
+
+/// Where a villager is from an hour of the day on, until their next stay begins.
+@derive(Copy, Eq, Show)
+pub struct Stay {
+    pub from_hour: u32
+    pub at: Spot
+}
+
+/// A villager's day in the meadow, in order of hours. The last stay lasts through the
+/// night until the first begins again.
+pub fn Who.day(who: Who) -> Vec<Stay> {
+    match who {
+        // At her easel in the morning, out looking at the hills in the afternoon,
+        // back near the easel in the evening.
+        .Maren => [
+            Stay { from_hour: 6u32, at: Spot { x: 1700i32, z: 4500i32 } },
+            Stay { from_hour: 13u32, at: Spot { x: -5200i32, z: 3400i32 } },
+            Stay { from_hour: 19u32, at: Spot { x: -1400i32, z: 5900i32 } },
+        ],
+        // In the garden in the morning, at the workbench in the afternoon, resting at
+        // the edge of the clearing in the evening.
+        .Bram => [
+            Stay { from_hour: 6u32, at: Spot { x: 4600i32, z: -4500i32 } },
+            Stay { from_hour: 14u32, at: Spot { x: -2600i32, z: -3700i32 } },
+            Stay { from_hour: 20u32, at: Spot { x: 6000i32, z: 700i32 } },
+        ],
+    }
+}
+
+/// Where a villager is at `hour`.
+pub fn Who.place(who: Who, hour: u32) -> Spot {
+    let day = who.day()
+    let at = day[day.len() - 1].at
+    for i in 0..day.len() {
+        if hour >= day[i].from_hour { at = day[i].at }
+    }
+    at
+}
+
+/// What a villager says, apart from what quests make them say.
+@derive(Copy, Eq, Show)
+pub enum Line {
+    /// The first meeting.
+    Hello
+    /// Small talk; `turn` picks one of `CHAT_TURNS` remarks.
+    Chat { turn: u32 }
+    /// The answer to a gift.
+    Thanks { taste: Taste }
+    /// The answer to a second gift on the same day.
+    Enough
+}
+
+pub const CHAT_TURNS: u32 = 3u32

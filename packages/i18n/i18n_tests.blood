@@ -8,6 +8,7 @@ priv fn every_text() -> Vec<Text> {
         .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
         .Sow, .Water, .Watered(1u32), .Watered(3u32), .NoCan, .NothingToWater, .SeedChoice,
         .UseBench, .Workbench, .NoRecipes, .CanFitted, .Lacking, .Skills,
+        .GiveGift, .GiftChoice, .Friendship(2u32),
         .SaveNewer, .SaveUnreadable, .ExportSave, .ImportSave, .Imported, .UndoImport, .ImportFailed, .ImportNewer,
     ]
     for item in inkvale.content.ITEMS {
@@ -16,7 +17,16 @@ priv fn every_text() -> Vec<Text> {
         texts.push(.Gained { item, count: 3u32 })
     }
     for plant in inkvale.content.PLANTS { texts.push(.Gather(plant)) }
-    for recipe in inkvale.content.RECIPES { texts.push(.Recipe(recipe)) }
+    for recipe in inkvale.content.RECIPES {
+        texts.push(.Recipe(recipe))
+        texts.push(.Learned(recipe))
+    }
+    for who in inkvale.content.VILLAGERS {
+        texts.push(.TalkTo(who))
+        texts.push(.Name(who))
+        texts.push(.Friendlier { who, level: 3u32 })
+        for line in every_line() { texts.push(.Line { who, line }) }
+    }
     for skill in inkvale.content.SKILLS {
         for level in 1..=inkvale.content.TOP_LEVEL {
             texts.push(.SkillUp { skill, level })
@@ -29,6 +39,32 @@ priv fn every_text() -> Vec<Text> {
         texts.push(.Stock { item: crop.seed(), count: 2u32 })
     }
     texts
+}
+
+/// Every line a villager can say outside quests.
+priv fn every_line() -> Vec<inkvale.content.Line> {
+    let lines: Vec<inkvale.content.Line> = [.Hello, .Enough, .Thanks(.Loves), .Thanks(.Likes), .Thanks(.Neutral), .Thanks(.Dislikes)]
+    for turn in 0..inkvale.content.CHAT_TURNS { lines.push(.Chat(turn)) }
+    lines
+}
+
+test "every villager says each line in their own words, in both languages" {
+    for line in every_line() {
+        assert Lang.En.say(.Line { who: .Maren, line }) != Lang.En.say(.Line { who: .Bram, line })
+        for who in inkvale.content.VILLAGERS {
+            assert Lang.En.say(.Line { who, line }) != Lang.Fr.say(.Line { who, line })
+        }
+    }
+}
+
+test "small talk has as many remarks as it has turns" {
+    for lang in LANGS {
+        for who in inkvale.content.VILLAGERS {
+            for turn in 1..inkvale.content.CHAT_TURNS {
+                assert lang.say(.Line { who, line: .Chat(turn) }) != lang.say(.Line { who, line: .Chat(turn - 1u32) })
+            }
+        }
+    }
 }
 
 test "no text is empty in any language" {

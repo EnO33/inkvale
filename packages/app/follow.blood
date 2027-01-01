@@ -38,10 +38,9 @@ pub fn heading(x: i32, z: i32) -> f32 {
     std.f32.atan2(x.to_f32(), z.to_f32())
 }
 
-/// Where the character's feet are drawn: between its place before the latest tick and
-/// its place after it, standing on the ground.
-pub fn feet(world: inkvale.sim.World, before: inkvale.sim.Player, blend: f32) -> math.Vec3 {
-    let now = world.player
+/// Where a walker's feet are drawn: between its place before the latest tick and its
+/// place after it, standing on the ground.
+pub fn feet(world: inkvale.sim.World, before: inkvale.sim.Player, now: inkvale.sim.Player, blend: f32) -> math.Vec3 {
     let x = std.f32.lerp(before.x.to_f32(), now.x.to_f32(), blend)
     let z = std.f32.lerp(before.z.to_f32(), now.z.to_f32(), blend)
     let ground = world.terrain.height_at(x.to_i32(), z.to_i32())
@@ -78,14 +77,22 @@ pub fn key_turn(mut camera: inkvale.render.Camera, turn: f32, dt_s: f32) {
     camera.yaw = wrap_angle(camera.yaw + turn * KEY_TURN_RATE * dt_s)
 }
 
-/// The pose for this frame: the character turns towards where it is heading and eases
+/// A walker as it was before the latest tick and as it is after it.
+@derive(Copy, Eq)
+pub struct Step {
+    pub before: inkvale.sim.Player
+    pub now: inkvale.sim.Player
+}
+
+/// The pose of a walker for this frame: it turns towards where it is heading and eases
 /// in and out of its walk, so neither changes in a single frame.
-pub fn next_pose(pose: inkvale.render.Pose, world: inkvale.sim.World, before: inkvale.sim.Player, blend: f32, dt_s: f32) -> inkvale.render.Pose {
-    let now = world.player
+pub fn next_pose(pose: inkvale.render.Pose, world: inkvale.sim.World, step: Step, blend: f32, dt_s: f32) -> inkvale.render.Pose {
+    let before = step.before
+    let now = step.now
     let stride = (now.walked_mm - before.walked_mm).to_f32()
     let effort = if now.moving { std.f32.min(stride / inkvale.sim.RUN_MM_PER_TICK.to_f32(), 1.0) } else { 0.0 }
     inkvale.render.Pose {
-        at: feet(world, before, blend),
+        at: feet(world, before, now, blend),
         yaw: turn_towards(pose.yaw, heading(now.face_x, now.face_z), TURN_RATE * dt_s),
         walked: std.f32.lerp(before.walked_mm.to_f32(), now.walked_mm.to_f32(), blend) / 1000.0,
         gait: std.f32.lerp(pose.gait, effort, ease(10.0, dt_s)),

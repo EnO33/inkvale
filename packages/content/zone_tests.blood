@@ -83,3 +83,51 @@ test "a skill starts at level one and tops out at the top level" {
     assert level_for(18u32) == TOP_LEVEL && level_for(100000u32) == TOP_LEVEL
     for i in 0..SKILLS.len() { assert SKILLS[i].index() == i }
 }
+
+test "friendship grows in five steps and stops there" {
+    assert friendship_level(0u32) == 0u32 && friendship_level(9u32) == 0u32
+    assert friendship_level(10u32) == 1u32 && friendship_level(44u32) == 2u32
+    assert friendship_level(100u32) == TOP_FRIENDSHIP && friendship_level(99999u32) == TOP_FRIENDSHIP
+}
+
+test "no gift ever costs friendship, and a loved one earns the most" {
+    assert Taste.Dislikes.points() == 0u32
+    assert Taste.Loves.points() > Taste.Likes.points() && Taste.Likes.points() > Taste.Neutral.points()
+}
+
+test "every villager loves something and is somewhere in the clearing at every hour" {
+    for i in 0..VILLAGERS.len() {
+        let who = VILLAGERS[i]
+        assert who.index() == i
+        let loved = false
+        for item in ITEMS {
+            if who.taste(item) == .Loves { loved = true }
+        }
+        assert loved
+        for hour in 0..24u32 {
+            let at = who.place(hour)
+            assert at.x.to_i64() * at.x.to_i64() + at.z.to_i64() * at.z.to_i64() < MEADOW.clearing_mm.to_i64() * MEADOW.clearing_mm.to_i64()
+        }
+    }
+}
+
+test "a villager's day is in order of hours and the night belongs to the last stay" {
+    for who in VILLAGERS {
+        let day = who.day()
+        for i in 1..day.len() { assert day[i].from_hour > day[i - 1].from_hour }
+        assert who.place(0u32) == day[day.len() - 1].at
+        assert who.place(day[0].from_hour) == day[0].at
+        assert who.place(23u32) == day[day.len() - 1].at
+    }
+}
+
+test "what friendship teaches can be made, and what it gives is an item" {
+    for who in VILLAGERS {
+        for level in 1..=TOP_FRIENDSHIP {
+            match who.keepsake(level) {
+                .Items { item, count } => assert count > 0u32 && item.index() < ITEMS.len(),
+                .Teaches(recipe) => assert !recipe.needs().is_empty(),
+            }
+        }
+    }
+}

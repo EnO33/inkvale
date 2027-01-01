@@ -11,10 +11,11 @@
 /// Version 1: the clock, the player, the bag, the wild plants.
 /// Version 2: adds the watering can and the garden's plots.
 /// Version 3: adds the recipes the traveller knows and the experience of each skill.
+/// Version 4: adds the villagers: friendship, and what was said and given when.
 namespace inkvale.persistence
 
 /// The version `encode_world` writes.
-pub const SAVE_VERSION: u64 = 3
+pub const SAVE_VERSION: u64 = 4
 
 /// Where the game lives in the browser's local storage, and where a save that could
 /// not be read is set aside before a new game overwrites it.
@@ -58,6 +59,12 @@ pub fn encode_world(w: inkvale.sim.World) -> str {
         let skill = inkvale.content.SKILLS[i]
         if i > 0 { out.push(",") }
         out.push("\"${skill.key()}\":${w.skills.xp(skill)}")
+    }
+    out.push("},\"villagers\":{")
+    for i in 0..w.villagers.len() {
+        let v = w.villagers[i]
+        if i > 0 { out.push(",") }
+        out.push("\"${v.who.key()}\":{\"friendship\":${v.friendship},\"met\":${v.met},\"talked\":${v.talked_day},\"gifted\":${v.gifted_day},\"chats\":${v.chats}}")
     }
     out.push("}}")
     out
@@ -117,7 +124,27 @@ priv fn read_world(root: std.json.Cursor, zone: inkvale.content.Zone) -> inkvale
             w.skills.set(skill, whole(skills.opt_u64(skill.key())? ?? 0)?)
         }
     }
+    // Where villagers stand is not stored: each is where the hour has them.
+    let hour = w.hour()
+    for i in 0..w.villagers.len() {
+        let at = w.villagers[i].who.place(hour)
+        w.villagers[i].body = inkvale.sim.Player { x: at.x, z: at.z }
+    }
+    if version >= 4 { read_villagers(mut w, root.field("villagers")?)? }
     w
+}
+
+/// Reads each villager's friendship and days. A villager the save does not list is a
+/// stranger still.
+priv fn read_villagers(mut w: inkvale.sim.World, all: std.json.Cursor) fails { LoadError, std.json.Bad } {
+    for i in 0..w.villagers.len() {
+        let .Some(entry) = all.opt_field(w.villagers[i].who.key())? else { continue }
+        w.villagers[i].friendship = whole(entry.field("friendship")?.as_u64()?)?
+        w.villagers[i].met = entry.field("met")?.as_bool()?
+        w.villagers[i].talked_day = entry.field("talked")?.as_u64()?
+        w.villagers[i].gifted_day = entry.field("gifted")?.as_u64()?
+        w.villagers[i].chats = whole(entry.field("chats")?.as_u64()?)?
+    }
 }
 
 priv fn read_can(key: str) -> inkvale.sim.Can fails { LoadError } {

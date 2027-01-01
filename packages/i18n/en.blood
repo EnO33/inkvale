@@ -57,6 +57,22 @@ priv fn english(text: Text) -> str {
         .SkillUp { skill, level } => "${english_skill(skill)} level ${level}${english_bonus(skill, level)}",
         .Skills => "Skills",
         .SkillLevel { skill, level } => "${english_skill(skill)}, level ${level}",
+        .TalkTo(who) => "Talk to ${name(who)}",
+        .Name(who) => name(who),
+        .Line { who, line } => english_line(who, line),
+        .GiveGift => "Give a gift",
+        .GiftChoice => "Give what?",
+        .Friendship(level) => "Friendship: ${level} of 5",
+        .Friendlier { who, level } => "You and ${name(who)} are closer: friendship ${level} of 5",
+        .Learned(recipe) => match recipe {
+            .Twine => "New recipe: twine",
+            .Ink => "New recipe: bramble ink",
+            .YellowPigment => "New recipe: sunbell yellow",
+            .GreenPigment => "New recipe: mint green",
+            .RedPigment => "New recipe: berry red",
+            .Posy => "New recipe: a posy",
+            .CanRose => "New recipe: a rose for the can",
+        },
         .NotRipe => "Nothing to pick yet",
         .TooFar => "Too far away",
         .Bag => "Bag",
@@ -76,6 +92,41 @@ priv fn english(text: Text) -> str {
         .UndoImport => "Undo the import",
         .ImportFailed => "That file is not a game of Inkvale.",
         .ImportNewer => "That game comes from a newer version of Inkvale.",
+    }
+}
+
+priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str {
+    match who {
+        .Maren => match line {
+            .Hello => "Oh! A traveller. I'm Maren. I was mapping this valley when it faded, and I mean to map it back.",
+            .Chat(turn) => match turn {
+                0u32 => "A map is a promise that a place exists. I intend to keep mine.",
+                1u32 => "Look at that pine. Three strokes and you know it. Good drawing is mostly leaving things out.",
+                _ => "Bram says I walk too fast. I say the valley is large and the day is short.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "For me? Oh, this is exactly what my desk was missing.",
+                .Likes => "How thoughtful. Thank you.",
+                .Neutral => "Thank you. I'll find a use for it.",
+                .Dislikes => "Ah. Well, it's the thought that counts.",
+            },
+            .Enough => "One gift a day is plenty, truly.",
+        },
+        .Bram => match line {
+            .Hello => "Well now, a new face! I'm Bram. I keep the seeds, what's left of them. Mind the beds, won't you.",
+            .Chat(turn) => match turn {
+                0u32 => "A seed remembers the whole plant. I like to think the valley remembers too.",
+                1u32 => "Water in the morning, patience in the afternoon. That's all of gardening.",
+                _ => "Maren draws the hills. I'd rather grow something on them.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Now that's a proper vegetable. You've a gardener's hands.",
+                .Likes => "Kind of you. That'll do nicely.",
+                .Neutral => "Thank you kindly.",
+                .Dislikes => "Hm. I'll put it... somewhere.",
+            },
+            .Enough => "Keep it for tomorrow. I'm spoiled enough as it is.",
+        },
     }
 }
 

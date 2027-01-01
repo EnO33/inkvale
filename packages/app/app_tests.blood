@@ -79,9 +79,9 @@ test "the feet are drawn between two ticks, on the ground" {
     let world = meadow()
     let before = world.player
     world.step(inkvale.sim.Intent { dx: inkvale.sim.FULL })
-    let start = feet(world, before, 0.0)
-    let half = feet(world, before, 0.5)
-    let end = feet(world, before, 1.0)
+    let start = feet(world, before, world.player, 0.0)
+    let half = feet(world, before, world.player, 0.5)
+    let end = feet(world, before, world.player, 1.0)
     assert close(start.x, 0.0) && close(end.x, 0.14) && close(half.x, 0.07)
     assert close(half.y, inkvale.render.metres(world.terrain.height_at(70i32, 0i32)))
 }
@@ -125,7 +125,7 @@ test "the pose eases into a walk and turns towards where the character heads" {
     let before = world.player
     world.step(inkvale.sim.Intent { dx: inkvale.sim.FULL })
     let pose = inkvale.render.Pose { at: math.Vec3.ZERO, yaw: 0.0, walked: 0.0, gait: 0.0 }
-    let next = next_pose(pose, world, before, 1.0, 1.0 / 60.0)
+    let next = next_pose(pose, world, Step { before, now: world.player }, 1.0, 1.0 / 60.0)
     assert next.gait > 0.0 && next.gait < 1.0
     assert next.yaw > 0.0 && next.yaw < std.f32.HALF_PI
     assert close(next.walked, 0.14)
@@ -313,4 +313,45 @@ test "the action button goes as soon as what it offered has been done" {
     act(mut s)
     assert s.target == .None
     assert s.world.bag.count(s.world.nodes[0].plant.gives()) == 1u32
+}
+
+/// A game in which the traveller stands in front of Bram with radishes to give.
+priv fn with_bram() -> State {
+    let s = init(())
+    let body = s.world.villagers[1].body
+    s.world.put_player(inkvale.sim.Player { x: body.x, z: body.z + 1100i32 })
+    s.world.bag.add(.Radish, 2u32)
+    s.target = s.world.target()
+    s
+}
+
+test "talking opens the conversation with what the villager says" {
+    let s = with_bram()
+    assert hud(s).action == .Some(.TalkTo(.Bram))
+    act(mut s)
+    assert s.panel == .Some(.Talk(.Bram)) && s.said == .Some(.Hello)
+    assert s.notices.texts().is_empty()
+    assert hud(s).takes_gift
+}
+
+test "a gift is chosen from the bag and the villager answers in the conversation" {
+    let s = with_bram()
+    let cmds = web.Cmds.new<Msg>()
+    act(mut s)
+    on_press(mut s, .OpenGift, mut cmds)
+    assert s.panel == .Some(.Gift(.Bram))
+    on_press(mut s, .Give(.Radish), mut cmds)
+    assert s.panel == .Some(.Talk(.Bram)) && s.said == .Some(.Thanks(.Loves))
+    assert s.world.bag.count(.Radish) == 1u32
+    assert !hud(s).takes_gift
+    // A talk and a loved gift are worth ten points: the first step of friendship.
+    assert hud(s).friendship == 1u32
+    assert s.notices.texts().contains(.Friendlier { who: .Bram, level: 1u32 })
+}
+
+test "every villager is drawn where they stand" {
+    let s = init(())
+    assert s.cast.len() == inkvale.content.VILLAGERS.len()
+    let maren = s.world.villagers[0].body
+    assert close(s.cast[0].at.x, inkvale.render.metres(maren.x)) && close(s.cast[0].at.z, inkvale.render.metres(maren.z))
 }

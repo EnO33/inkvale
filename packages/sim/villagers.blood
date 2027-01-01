@@ -1,0 +1,132 @@
+/// The villagers: where they are, how they get there, and what talking and giving do.
+namespace inkvale.sim
+
+/// Distance a villager covers in one tick: an unhurried 2.1 m/s.
+priv const STROLL_MM_PER_TICK: i32 = 70i32
+/// A villager this close to where they are going has arrived.
+priv const ARRIVED_MM: i64 = 250i64
+/// A villager waits for a traveller who comes this close, and turns to them.
+priv const NOTICE_MM: i64 = 2300i64
+
+/// A villager in the zone.
+@derive(Copy, Eq, Show)
+pub struct Villager {
+    pub who: inkvale.content.Who
+    /// Where they stand and how they move: the same state the player has.
+    pub body: Player
+    /// Friendship points, which only ever grow.
+    pub friendship: u32
+    /// Whether the traveller has spoken to them before.
+    pub met: bool
+    /// The last day a talk, and a gift, earned friendship; 0 for never.
+    pub talked_day: u64
+    pub gifted_day: u64
+    /// How many remarks of small talk they have made, which picks the next one.
+    pub chats: u32
+}
+
+pub fn Villager.level(v: Villager) -> u32 {
+    inkvale.content.friendship_level(v.friendship)
+}
+
+/// Every villager, standing where their day has them at `hour`.
+priv fn gather(hour: u32) -> Vec<Villager> {
+    let villagers: Vec<Villager> = []
+    for who in inkvale.content.VILLAGERS {
+        let at = who.place(hour)
+        villagers.push(Villager { who, body: Player { x: at.x, z: at.z }, friendship: 0u32, met: false, talked_day: 0, gifted_day: 0, chats: 0u32 })
+    }
+    villagers
+}
+
+/// Moves every villager one tick towards where their day has them, around solids. A
+/// villager the traveller has come up to waits and turns to them.
+priv fn stroll(mut w: World) {
+    let hour = w.hour()
+    for i in 0..w.villagers.len() {
+        let body = w.villagers[i].body
+        let to_player_x = w.player.x - body.x
+        let to_player_z = w.player.z - body.z
+        if distance(to_player_x.to_i64(), to_player_z.to_i64()) <= NOTICE_MM && (to_player_x != 0i32 || to_player_z != 0i32) {
+            let (face_x, face_z) = towards(to_player_x, to_player_z)
+            w.villagers[i].body = Player { face_x, face_z, moving: false, ..body }
+            continue
+        }
+        let goal = w.villagers[i].who.place(hour)
+        let dx = goal.x - body.x
+        let dz = goal.z - body.z
+        if distance(dx.to_i64(), dz.to_i64()) <= ARRIVED_MM {
+            w.villagers[i].body = Player { moving: false, ..body }
+            continue
+        }
+        let (face_x, face_z) = towards(dx, dz)
+        let (x, z) = settle(w, body.x + face_x * STROLL_MM_PER_TICK / FULL, body.z + face_z * STROLL_MM_PER_TICK / FULL)
+        let moved = distance((x - body.x).to_i64(), (z - body.z).to_i64()).to_i32()
+        // Pushed back by a solid straight ahead: step sideways to get around it.
+        let (next_x, next_z) = if moved * 2i32 < STROLL_MM_PER_TICK {
+            settle(w, body.x - face_z * STROLL_MM_PER_TICK / FULL, body.z + face_x * STROLL_MM_PER_TICK / FULL)
+        } else {
+            (x, z)
+        }
+        w.villagers[i].body = Player {
+            x: next_x,
+            z: next_z,
+            face_x,
+            face_z,
+            walked_mm: body.walked_mm + distance((next_x - body.x).to_i64(), (next_z - body.z).to_i64()).to_u32(),
+            moving: true,
+        }
+    }
+}
+
+/// Adds friendship with villager `index` and gives what each newly reached level brings.
+priv fn befriend(mut w: World, index: u64, points: u32, mut events: Vec<Event>) {
+    let who = w.villagers[index].who
+    let before = w.villagers[index].level()
+    w.villagers[index].friendship += points
+    for level in (before + 1u32)..=w.villagers[index].level() {
+        events.push(Event.Friendlier { who, level })
+        match who.keepsake(level) {
+            .Items { item, count } => {
+                w.bag.add(item, count)
+                events.push(Event.Gained { item, count })
+            }
+            .Teaches(recipe) => if w.learn(recipe) { events.push(Event.Learned(recipe)) },
+        }
+    }
+}
+
+priv fn talk(mut w: World, who: inkvale.content.Who) -> Vec<Event> {
+    let index = who.index()
+    let villager = w.villagers[index]
+    if !reaches(w, villager.body.x, villager.body.z) { return refused(.TooFar) }
+    let line: inkvale.content.Line = if villager.met { .Chat(villager.chats % inkvale.content.CHAT_TURNS) } else { .Hello }
+    let events: Vec<Event> = [Event.Said { who, line }]
+    w.villagers[index].chats += if villager.met { 1u32 } else { 0u32 }
+    w.villagers[index].met = true
+    if villager.talked_day != w.day() {
+        w.villagers[index].talked_day = w.day()
+        befriend(mut w, index, inkvale.content.TALK_POINTS, mut events)
+    }
+    events
+}
+
+priv fn give(mut w: World, who: inkvale.content.Who, item: inkvale.content.Item) -> Vec<Event> {
+    let index = who.index()
+    let villager = w.villagers[index]
+    if !reaches(w, villager.body.x, villager.body.z) { return refused(.TooFar) }
+    if w.bag.count(item) == 0u32 { return refused(.Lacking) }
+    if villager.gifted_day == w.day() { return [Event.Said { who, line: .Enough }] }
+    let _ = w.bag.take(item, 1u32)
+    w.villagers[index].gifted_day = w.day()
+    w.villagers[index].met = true
+    let taste = who.taste(item)
+    let events: Vec<Event> = [Event.Said { who, line: .Thanks(taste) }]
+    befriend(mut w, index, taste.points(), mut events)
+    events
+}
+
+/// Whether a gift to `who` would be taken today.
+pub fn World.takes_gift(w: World, who: inkvale.content.Who) -> bool {
+    w.villagers[who.index()].gifted_day != w.day()
+}

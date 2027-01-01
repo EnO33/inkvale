@@ -13,6 +13,8 @@ priv const BUFFER_PROPS: u32 = 4u32
 priv const BUFFER_MARK: u32 = 5u32
 priv const BUFFER_GARDEN: u32 = 6u32
 priv const BUFFER_WET: u32 = 7u32
+/// A villager's mesh is at `BUFFER_CAST + index`.
+priv const BUFFER_CAST: u32 = 90u32
 /// A crop's mesh at a stage is at `BUFFER_CROPS + crop * CROP_STAGES + stage`.
 priv const BUFFER_CROPS: u32 = 70u32
 priv const CROP_STAGES: u32 = 8u32
@@ -92,6 +94,8 @@ pub struct View {
     pub stick: Option<Stick>
     /// Where on the ground to draw the mark of what can be acted on, if anything.
     pub mark: Option<math.Vec3>
+    /// How each villager stands, in the order of `inkvale.content.VILLAGERS`.
+    pub cast: Vec<Pose>
 }
 
 /// What the renderer remembers between frames: what the GPU already holds.
@@ -111,6 +115,8 @@ pub struct Renderer {
     priv wet_vertices: u32 = 0u32
     /// The vertices of each crop's mesh at each stage, crop by crop.
     priv crop_vertices: Vec<u32> = []
+    /// Where each part of each villager's mesh is, villager by villager.
+    priv cast: Vec<FigureParts> = []
     /// Per kind of wild plant: the vertices of its two meshes, how many stand in the
     /// zone and how many of them can be picked.
     priv plant_stand: [u32; 6] = [0u32; 6]
@@ -244,6 +250,12 @@ priv fn Renderer.load(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
     r.mark_vertices = mark.vertices
     r.load_plants(mut f, world)
     r.load_garden(mut f, world)
+    r.cast = []
+    for who in inkvale.content.VILLAGERS {
+        let (mesh, parts) = villager_mesh(who)
+        f.create_buffer(BUFFER_CAST + who.index().to_u32(), mesh.data())
+        r.cast.push(parts)
+    }
 
     let kinds = inkvale.content.TREE_KINDS
     for k in 0..kinds.len() {
@@ -467,8 +479,16 @@ priv fn Renderer.draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World,
         f.uniform_mat4("u_model", math.Mat4.from_translation(lifted).mul(math.Mat4.from_scale(rgb(swell, 1.0, swell))))
         draw_instanced(mut f, BUFFER_MARK, r.mark_vertices, BUFFER_ONE, 1u32)
     }
-    bind_mesh(mut f, BUFFER_FIGURE, BUFFER_ONE)
-    let limbs = view.pose.limbs(r.figure)
+    draw_figure(mut f, BUFFER_FIGURE, view.pose.limbs(r.figure, Build {}))
+    for i in 0..std.num.min(view.cast.len(), r.cast.len()) {
+        let build = villager_build(inkvale.content.VILLAGERS[i])
+        draw_figure(mut f, BUFFER_CAST + i.to_u32(), view.cast[i].limbs(r.cast[i], build))
+    }
+}
+
+/// Draws the rigid parts of a figure from its buffer.
+priv fn draw_figure(mut f: Frame, buffer: u32, limbs: [Limb; 5]) {
+    bind_mesh(mut f, buffer, BUFFER_ONE)
     for i in 0..limbs.len() {
         f.uniform_mat4("u_model", limbs[i].place)
         f.draw(limbs[i].span.first, limbs[i].span.count, 1u32)

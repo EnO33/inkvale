@@ -74,12 +74,12 @@ test "a standing figure keeps its legs straight and a walking one swings them ap
     let (_, parts) = figure_mesh()
     let still = Pose { at: math.Vec3.ZERO, yaw: 0.0, walked: 0.65, gait: 0.0 }
     let foot = rgb(0.0, -0.8, 0.0)
-    let left = still.limbs(parts)[1].place.transform_point3(foot)
-    let right = still.limbs(parts)[2].place.transform_point3(foot)
+    let left = still.limbs(parts, Build {})[1].place.transform_point3(foot)
+    let right = still.limbs(parts, Build {})[2].place.transform_point3(foot)
     assert close(left.z, 0.0) && close(right.z, 0.0)
     let walking = Pose { gait: 1.0, ..still }
-    let ahead = walking.limbs(parts)[1].place.transform_point3(foot)
-    let behind = walking.limbs(parts)[2].place.transform_point3(foot)
+    let ahead = walking.limbs(parts, Build {})[1].place.transform_point3(foot)
+    let behind = walking.limbs(parts, Build {})[2].place.transform_point3(foot)
     assert std.f32.abs(ahead.z - behind.z) > 0.5
     assert close(ahead.z, -behind.z)
 }
@@ -87,7 +87,7 @@ test "a standing figure keeps its legs straight and a walking one swings them ap
 test "the figure stands where its pose says, turned the way it faces" {
     let (_, parts) = figure_mesh()
     let pose = Pose { at: rgb(3.0, 1.0, -2.0), yaw: std.f32.HALF_PI, walked: 0.0, gait: 0.0 }
-    let nose = pose.limbs(parts)[0].place.transform_point3(rgb(0.0, 0.0, 1.0))
+    let nose = pose.limbs(parts, Build {})[0].place.transform_point3(rgb(0.0, 0.0, 1.0))
     // Facing +x: a point one metre ahead of the body is one metre further along x.
     assert close(nose.x, 4.0) && close(nose.y, 1.0) && close(nose.z, -2.0)
 }
@@ -144,6 +144,7 @@ priv fn test_view(detail: Detail) -> View {
         stage: 2.0,
         stick: .None,
         mark: .None,
+        cast: [],
     }
 }
 
@@ -261,4 +262,33 @@ test "a planted plot adds its crop to the frame, and a watered one its dark patc
     world.plots[2].planting = .Some(inkvale.sim.Planting { crop: .Peas, stage: 2u32, watered: true, grows_at: 0 })
     let watered = renderer.draw(world, test_view(detail)).len()
     assert planted > empty && watered > planted
+}
+
+test "each villager has a mesh of whole triangles whose parts fill it exactly" {
+    for who in inkvale.content.VILLAGERS {
+        let (mesh, parts) = villager_mesh(who)
+        assert mesh.vertices % 3u32 == 0u32 && parts.body.count > 0u32
+        assert parts.arm.first + parts.arm.count == mesh.vertices
+    }
+}
+
+test "a taller build stands taller on the same feet" {
+    let (_, parts) = figure_mesh()
+    let pose = Pose { at: rgb(1.0, 0.0, 1.0), yaw: 0.0, walked: 0.0, gait: 0.0 }
+    let crown = rgb(0.0, 1.8, 0.0)
+    let usual = pose.limbs(parts, Build {})[0].place.transform_point3(crown)
+    let tall = pose.limbs(parts, Build { tall: 1.1 })[0].place.transform_point3(crown)
+    assert close(usual.y, 1.8) && close(tall.y, 1.98)
+    assert close(tall.x, 1.0) && close(tall.z, 1.0)
+}
+
+test "villagers are drawn when the view has them" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let _ = renderer.draw(world, test_view(detail))
+    let alone = renderer.draw(world, test_view(detail)).len()
+    let pose = Pose { at: rgb(2.0, 0.0, 2.0), yaw: 0.0, walked: 0.0, gait: 0.0 }
+    let peopled = View { cast: [pose, pose], ..test_view(detail) }
+    assert renderer.draw(world, peopled).len() > alone
 }

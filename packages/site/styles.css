@@ -233,3 +233,10 @@ body {
   opacity: 0.45;
   border-style: dotted;
 }
+
+.panel__speech {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--ink);
+  font-size: 1.08em;
+}

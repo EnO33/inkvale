@@ -40,6 +40,14 @@ pub fn Lang.own_name(lang: Lang) -> str {
     }
 }
 
+/// A villager's name, which is the same in every language.
+priv fn name(who: inkvale.content.Who) -> str {
+    match who {
+        .Maren => "Maren",
+        .Bram => "Bram",
+    }
+}
+
 /// The text `text` in this language.
 pub fn Lang.say(lang: Lang, text: Text) -> str {
     match lang {
