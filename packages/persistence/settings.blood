@@ -1,0 +1,83 @@
+/// The player's settings, stored as one small JSON object with a version number.
+///
+/// To change the format: raise `VERSION`, write the new fields in `encode`, keep the
+/// reader of every older version in `decode` and give it defaults for what it lacks.
+namespace inkvale.persistence
+
+/// The version `encode` writes.
+pub const VERSION: u64 = 1
+
+/// Where the settings live in the browser's local storage.
+pub const SETTINGS_KEY: str = "inkvale.settings"
+
+/// How much drawing work the device is asked to do.
+@derive(Copy, Eq, Show)
+pub enum Graphics {
+    Low
+    High
+}
+
+priv fn Graphics.word(g: Graphics) -> str {
+    match g {
+        .Low => "low",
+        .High => "high",
+    }
+}
+
+/// What the player chose. A language of `.None` means "follow the browser".
+@derive(Copy, Eq, Show)
+pub struct Settings {
+    pub lang: Option<inkvale.i18n.Lang> = .None
+    pub graphics: Graphics = .High
+}
+
+/// Why stored settings could not be used.
+@derive(Copy, Eq, Show)
+pub enum LoadError {
+    /// Not JSON, or not the shape any version wrote.
+    Unreadable
+    /// Written by a later version of the game than this one.
+    Newer
+}
+
+pub fn Settings.encode(s: Settings) -> str {
+    let out = "{\"version\":${VERSION},\"graphics\":\"${s.graphics.word()}\""
+    if s.lang is .Some(lang) { out.push(",\"lang\":\"${lang.code()}\"") }
+    out.push("}")
+    out
+}
+
+/// Reads settings written by this or an earlier version of the game.
+pub fn decode(text: str) -> Settings fails { LoadError } {
+    let bytes = std.bytes.of_str(text)
+    try { read(std.json.Cursor.new(bytes))? } catch {
+        std.json.Bad { .. } => fail .Unreadable,
+        LoadError.Unreadable => fail .Unreadable,
+        LoadError.Newer => fail .Newer,
+    }
+}
+
+priv fn read(root: std.json.Cursor) -> Settings fails { LoadError, std.json.Bad } {
+    let version = root.field("version")?.as_u64()?
+    if version > VERSION { fail .Newer }
+    if version != 1 { fail .Unreadable }
+    read_v1(root)?
+}
+
+priv fn read_v1(root: std.json.Cursor) -> Settings fails { LoadError, std.json.Bad } {
+    let graphics: Graphics = match root.field("graphics")?.as_str()? {
+        "low" => .Low,
+        "high" => .High,
+        _ => fail .Unreadable,
+    }
+    let lang: Option<inkvale.i18n.Lang> = match root.opt_str("lang")? {
+        .Some(code) => .Some(known_lang(code)?),
+        .None => .None,
+    }
+    Settings { lang, graphics }
+}
+
+priv fn known_lang(code: str) -> inkvale.i18n.Lang fails { LoadError } {
+    let .Some(lang) = inkvale.i18n.Lang.from_code(code) else { fail .Unreadable }
+    lang
+}

@@ -1,0 +1,11 @@
+/// What the game keeps between visits, as versioned text: how it is written, how it is
+/// read back, and how older versions are brought up to date.
+Package {
+    name: "inkvale.persistence"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: [
+        Dep { name: "inkvale.i18n" }
+    ]
+}
