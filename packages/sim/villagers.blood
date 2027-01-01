@@ -148,3 +148,28 @@ priv fn give(mut w: World, who: inkvale.content.Who, item: inkvale.content.Item)
 pub fn World.takes_gift(w: World, who: inkvale.content.Who) -> bool {
     w.villagers[who.index()].gifted_day != w.day()
 }
+
+/// Whether a villager the traveller is talking to has more to say than small talk or
+/// a reminder: a quest of theirs to be thanked for or to be given, an errand of theirs
+/// to say or to take. A conversation goes on for as long as this holds. It follows
+/// the order a talk goes by: a villager with a quest under way that is not ready
+/// only recalls it, whatever else they might have had to say.
+pub fn World.more_to_say(w: World, who: inkvale.content.Who) -> bool {
+    let waiting = false
+    for quest in inkvale.content.QUESTS {
+        if quest.giver() != who || w.progress(quest) != .Begun { continue }
+        if w.quest_ready(quest) { return true }
+        waiting = true
+    }
+    if waiting { return false }
+    for quest in inkvale.content.QUESTS {
+        if quest.giver() == who && offered(w, quest) { return true }
+    }
+    for kind in ERRAND_KINDS {
+        let .Some(errand) = w.errand(kind) else { continue }
+        if errand.who != who || errand.done { continue }
+        // The first errand of theirs that is not done is the one a talk is about.
+        return !errand.told || w.errand_ready(errand)
+    }
+    false
+}

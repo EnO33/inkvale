@@ -387,6 +387,10 @@ little under seven days of the valley. A person will take longer.
 - **iPhone Safari first**: touch, portrait, one hand. Then desktop and landscape.
 - **One clear contextual action**, always visible.
 - **The current goal is always on screen**, with where to go.
+- **A conversation is one window**: while a villager has more to say (a quest to
+  thank for, the next one to give, an errand), the conversation shows one button,
+  Continue, and the next line takes the place of the last. The owner's test of
+  milestone 3 found that pressing "Talk to" again for each line was not understood.
 - **A short tutorial inside the game**, skippable.
 - **Feedback for every action**, seen and heard.
 - **Saves itself**; exports and imports; versioned migrations.

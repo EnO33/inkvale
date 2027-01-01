@@ -202,6 +202,7 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
         .Make(recipe) => carry_out(mut s, .Craft(recipe)),
         .OpenGift => if s.panel is .Some(.Talk(who)) { s.panel = .Some(.Gift(who)) },
         .OpenSketchbook => s.panel = .Some(.Sketchbook),
+        .Continue => if s.panel is .Some(.Talk(who)) { carry_out(mut s, .Talk(who)) },
         .Give(item) => if s.panel is .Some(.Gift(who)) { carry_out(mut s, .Give { who, item }) },
     }
 }

@@ -131,6 +131,7 @@ priv fn french(text: Text) -> str {
         .InPlace(place) => french_to_place(place),
         .Clock { hour, minute } => "${hour}\u{00a0}h\u{00a0}${two_digits(minute)}",
         .Day(day) => "Jour ${day}",
+        .Continue => "Continuer",
         .Errands => "Services",
         .ErrandFor { who, seasonal } => if seasonal { "Le service de la saison, pour ${name(who)}" } else { "Un service pour ${name(who)}" },
         .ErrandWaiting(who) => "${name(who)} a quelque chose à vous demander",

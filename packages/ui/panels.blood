@@ -113,6 +113,11 @@ priv fn draw_talk(hud: Hud, who: inkvale.content.Who, mut v: web.View<Press>) {
     if hud.said is .Some(line) {
         v.cls_text("p", "panel__speech", lang.say(.Line { who, line }))
     }
+    // While there is more to hear, the one thing to do is to hear it.
+    if hud.more {
+        v.button("more", lang.say(.Continue), .Continue, class: "panel__button panel__button--main talk-more")
+        return
+    }
     v.cls_text("p", "panel__note", lang.say(.Friendship(hud.friendship)))
     v.button("gift", lang.say(.GiveGift), .OpenGift, class: "panel__button open-gift", disabled: !hud.takes_gift || hud.bag.is_empty())
 }
