@@ -87,6 +87,12 @@ priv fn english_item(item: inkvale.content.Item, plural: bool) -> str {
         .PeaSoup => if plural { "bowls of pea soup" } else { "bowl of pea soup" },
         .GrilledTrout => "grilled trout",
         .CarpStew => if plural { "bowls of carp stew" } else { "bowl of carp stew" },
+        .Stool => if plural { "stools" } else { "stool" },
+        .Table => if plural { "tables" } else { "table" },
+        .Shelf => if plural { "shelves" } else { "shelf" },
+        .FlowerPot => if plural { "flower pots" } else { "flower pot" },
+        .Rug => if plural { "rugs" } else { "rug" },
+        .Lantern => if plural { "lanterns" } else { "lantern" },
     }
 }
 
@@ -128,5 +134,11 @@ priv fn english_made(recipe: inkvale.content.Recipe) -> str {
         .PeaSoup => "pea soup",
         .GrilledTrout => "grilled trout",
         .CarpStew => "carp stew",
+        .Stool => "a stool",
+        .Table => "a table",
+        .Shelf => "a shelf",
+        .FlowerPot => "a flower pot",
+        .Rug => "a rug",
+        .Lantern => "a lantern",
     }
 }

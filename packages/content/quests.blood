@@ -66,16 +66,20 @@ pub enum Quest {
     SomethingWarm
     GardenTable
     ProperSupper
+    RoofAgain
+    SomewhereToSit
+    HomeNotHouse
 }
 
 /// Every quest. A villager offers theirs in this order.
-pub const QUESTS: [Quest; 29] = [
+pub const QUESTS: [Quest; 32] = [
     .FirstLines, .MeadowGives, .SteadyHand, .InkSurvey, .ColourReturns, .PosyDesk,
     .SeedsRemember, .WaterMorning, .BetterCan, .PeasPot,
     .HollowWelcome, .TrueBlue, .HollowInk, .HollowPaint,
     .StillWater, .FirstCatch, .TroutSupper, .BrookInk, .BrookPaint,
     .RidgeWelcome, .GoodStone, .LongerReach, .GotAway, .FollowVein, .RidgeInk, .RidgePaint,
     .SomethingWarm, .GardenTable, .ProperSupper,
+    .RoofAgain, .SomewhereToSit, .HomeNotHouse,
 ]
 
 pub fn Quest.index(quest: Quest) -> u64 {
@@ -109,6 +113,9 @@ pub fn Quest.index(quest: Quest) -> u64 {
         .SomethingWarm => 26,
         .GardenTable => 27,
         .ProperSupper => 28,
+        .RoofAgain => 29,
+        .SomewhereToSit => 30,
+        .HomeNotHouse => 31,
     }
 }
 
@@ -144,6 +151,9 @@ pub fn Quest.key(quest: Quest) -> str {
         .SomethingWarm => "something-warm",
         .GardenTable => "garden-table",
         .ProperSupper => "proper-supper",
+        .RoofAgain => "roof-again",
+        .SomewhereToSit => "somewhere-to-sit",
+        .HomeNotHouse => "home-not-house",
     }
 }
 
@@ -152,9 +162,9 @@ pub fn Quest.giver(quest: Quest) -> Who {
     match quest {
         .FirstLines | .MeadowGives | .SteadyHand | .InkSurvey | .ColourReturns | .PosyDesk => .Maren,
         .SeedsRemember | .WaterMorning | .BetterCan | .PeasPot | .GardenTable => .Bram,
-        .HollowWelcome | .TrueBlue | .HollowInk | .HollowPaint | .SomethingWarm => .Sidonie,
+        .HollowWelcome | .TrueBlue | .HollowInk | .HollowPaint | .SomethingWarm | .HomeNotHouse => .Sidonie,
         .StillWater | .FirstCatch | .TroutSupper | .BrookInk | .BrookPaint | .GotAway | .ProperSupper => .Tomas,
-        .RidgeWelcome | .GoodStone | .LongerReach | .FollowVein | .RidgeInk | .RidgePaint => .Ilse,
+        .RidgeWelcome | .GoodStone | .LongerReach | .FollowVein | .RidgeInk | .RidgePaint | .RoofAgain | .SomewhereToSit => .Ilse,
     }
 }
 
@@ -196,6 +206,11 @@ pub fn Quest.after(quest: Quest) -> Vec<Quest> {
         .SomethingWarm => [.HollowInk],
         .GardenTable => [.SomethingWarm, .PeasPot],
         .ProperSupper => [.SomethingWarm, .TroutSupper],
+        // Planks are taught with the long rod.
+        .RoofAgain => [.LongerReach],
+        .SomewhereToSit => [.RoofAgain],
+        // The rug takes the blue, and the pot clay.
+        .HomeNotHouse => [.SomewhereToSit, .TrueBlue],
     }
 }
 
@@ -210,6 +225,8 @@ pub enum Ask {
     Drawn { place: Place, stage: Stage }
     /// The watering can fitted with its rose.
     RoseOnCan
+    /// This many pieces of furniture standing in the yard of the traveller's house.
+    Furnished { pieces: u32 }
 }
 
 /// Something a quest's giver hands over or gives that is not an item.
@@ -234,6 +251,8 @@ pub enum Grant {
     Teach { recipe: Recipe }
     /// A tool, for a traveller who has none of its kind.
     Tool { tool: Tool }
+    /// The traveller's house, repaired.
+    House
     Friendship { points: u32 }
 }
 
@@ -268,6 +287,9 @@ pub fn Quest.asks(quest: Quest) -> Vec<Ask> {
         .SomethingWarm => [.Bring { item: .MintTea, count: 1u32 }],
         .GardenTable => [.Bring { item: .RadishSalad, count: 1u32 }],
         .ProperSupper => [.Bring { item: .GrilledTrout, count: 2u32 }],
+        .RoofAgain => [.Bring { item: .Plank, count: 6u32 }, .Bring { item: .Stone, count: 4u32 }],
+        .SomewhereToSit => [.Furnished(1u32)],
+        .HomeNotHouse => [.Furnished(4u32)],
     }
 }
 
@@ -281,6 +303,8 @@ pub fn Quest.hands_over(quest: Quest) -> Vec<Grant> {
         .SomethingWarm => [.Teach(.MintTea)],
         .GardenTable => [.Teach(.RadishSalad)],
         .ProperSupper => [.Teach(.GrilledTrout)],
+        .SomewhereToSit => [.Teach(.Stool)],
+        .HomeNotHouse => [.Teach(.Rug), .Teach(.FlowerPot)],
         .PosyDesk => [.Teach(.Posy)],
         .BetterCan => [.Teach(.CanRose)],
         _ => [],
@@ -319,6 +343,9 @@ pub fn Quest.rewards(quest: Quest) -> Vec<Grant> {
         .SomethingWarm => [.Teach(.BerryJam), .Friendship(10u32)],
         .GardenTable => [.Teach(.PeaSoup), .Friendship(10u32)],
         .ProperSupper => [.Teach(.CarpStew), .Friendship(10u32)],
+        .RoofAgain => [.House, .Friendship(15u32)],
+        .SomewhereToSit => [.Teach(.Table), .Teach(.Shelf), .Friendship(5u32)],
+        .HomeNotHouse => [.Teach(.Lantern), .Friendship(20u32)],
     }
 }
 

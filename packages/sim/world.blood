@@ -118,6 +118,12 @@ pub struct World {
     pub can: Can
     pub rod: Rod
     pub pick: Pick
+    /// Whether the traveller's house has been repaired, and what stands in each cell of
+    /// its yard, row by row.
+    pub house_repaired: bool
+    pub yard: Vec<Option<inkvale.content.Item>>
+    /// The last change to the yard, while it can still be undone.
+    pub yard_undo: Option<YardChange>
     /// The line the traveller has in the water, if any.
     pub line: Option<Line>
     /// Which recipes the traveller knows, in the order of `inkvale.content.RECIPES`.
@@ -158,6 +164,9 @@ pub fn World.new() -> World {
         can: .Missing,
         rod: .Missing,
         pick: .Missing,
+        house_repaired: false,
+        yard: Vec.filled(inkvale.content.YARD_CELLS, .None),
+        yard_undo: .None,
         line: .None,
         known: Vec.filled(inkvale.content.RECIPES.len(), false),
         skills: Skills.new(),

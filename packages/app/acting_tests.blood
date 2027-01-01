@@ -222,3 +222,43 @@ test "the stove's panel lists dishes only, and the workbench's everything else" 
     s.panel = .Some(.Craft)
     assert hud(s).recipes == [inkvale.ui.Makeable { recipe: .Twine, ready: false }]
 }
+
+/// A game in which the house is repaired and the traveller stands on the first cell of
+/// its yard with a stool and a rug.
+priv fn in_the_yard() -> State {
+    let s = init(())
+    for place in inkvale.content.PLACES { s.world.set_page(place, inkvale.sim.Away { stage: .Ink }) }
+    s.world.settle_in(inkvale.content.home_place(), inkvale.sim.Player {})
+    s.world.house_repaired = true
+    s.world.bag.add(.Stool, 1u32)
+    s.world.bag.add(.Rug, 1u32)
+    let cells = s.world.zone.yard_cells()
+    s.world.put_player(inkvale.sim.Player { x: cells[0].x, z: cells[0].z - 300i32 })
+    s.target = s.world.target()
+    s
+}
+
+test "with two kinds of furniture the player is asked which to place, and the piece can be taken back" {
+    let s = in_the_yard()
+    let cmds = web.Cmds.new<Msg>()
+    assert hud(s).action == .Some(.Furnish)
+    act(mut s)
+    assert s.panel == .Some(.Furnish)
+    assert hud(s).furniture == [inkvale.ui.Held { item: .Stool, count: 1u32 }, inkvale.ui.Held { item: .Rug, count: 1u32 }]
+    on_press(mut s, .PlaceItem(.Rug), mut cmds)
+    assert s.panel == .None && s.world.yard[0] == .Some(.Rug)
+    assert s.notices.texts().contains(.Placed(.Rug))
+    assert hud(s).action == .Some(.TakeBack(.Rug))
+    act(mut s)
+    assert s.world.yard[0] == .None && s.world.bag.count(.Rug) == 1u32 && s.notices.texts().contains(.TookBack(.Rug))
+}
+
+test "the last change to the yard is undone from the bag" {
+    let s = in_the_yard()
+    let cmds = web.Cmds.new<Msg>()
+    assert !hud(s).can_undo_yard
+    on_press(mut s, .PlaceItem(.Stool), mut cmds)
+    assert hud(s).can_undo_yard
+    on_press(mut s, .UndoYard, mut cmds)
+    assert s.world.yard[0] == .None && s.world.bag.count(.Stool) == 1u32 && !hud(s).can_undo_yard
+}

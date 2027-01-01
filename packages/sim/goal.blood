@@ -18,6 +18,8 @@ pub enum Doing {
     Fish { fish: inkvale.content.Item }
     /// Mine a kind of rock.
     Mine { rock: inkvale.content.Rock }
+    /// Stand a piece of furniture in the yard.
+    Furnish
     /// Bring the drawing of a place to a stage at its easel.
     Restore { place: inkvale.content.Place, stage: inkvale.content.Stage }
 }
@@ -185,6 +187,26 @@ priv fn towards_recipe(w: World, recipe: inkvale.content.Recipe) -> Lead {
     in_place(place, .Make(recipe), place.zone().station(recipe.station()) ?? w.zone.easel)
 }
 
+/// How to furnish the yard: stand a piece from the bag in the first empty cell, else
+/// make the first piece of furniture the traveller knows how to make.
+priv fn towards_furniture(w: World) -> Lead {
+    let home = inkvale.content.home_place()
+    if !w.bag.furniture().is_empty() {
+        let cells = home.zone().yard_cells()
+        for i in 0..std.num.min(cells.len(), w.yard.len()) {
+            if w.yard[i].is_none() { return in_place(home, .Furnish, cells[i]) }
+        }
+    }
+    for recipe in inkvale.content.RECIPES {
+        if !w.knows(recipe) { continue }
+        if recipe.makes() is .Made(item) {
+            if item.kind() == .Furniture { return towards_recipe(w, recipe) }
+        }
+    }
+    // Nobody has taught a piece yet: the toolmaker does.
+    to_villager(w, .Ilse)
+}
+
 /// How to make an ask hold.
 priv fn towards_ask(w: World, ask: inkvale.content.Ask) -> Lead {
     match ask {
@@ -204,6 +226,7 @@ priv fn towards_ask(w: World, ask: inkvale.content.Ask) -> Lead {
             in_place(place, .Restore { place, stage: next }, place.zone().easel)
         }
         .RoseOnCan => towards_recipe(w, .CanRose),
+        .Furnished(_) => towards_furniture(w),
     }
 }
 

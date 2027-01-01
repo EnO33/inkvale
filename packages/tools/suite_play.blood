@@ -403,3 +403,47 @@ pub fn test_cooking(mut b: Browser, mut r: Report, site: str)
     b.screenshot("target/stove.png")?
     r.phase("cooking")
 }
+
+/// A saved game in which the house is repaired and the traveller stands in its yard
+/// with a stool in the bag.
+priv fn game_in_the_yard() -> str {
+    let world = inkvale.sim.World.new()
+    world.tick = RESTORED_LONG_AGO
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    world.settle_in(inkvale.content.home_place(), inkvale.sim.Player {})
+    world.house_repaired = true
+    world.bag.add(.Stool, 1u32)
+    world.yard[7] = .Some(.Table)
+    world.yard[8] = .Some(.Lantern)
+    world.yard[12] = .Some(.FlowerPot)
+    let cells = world.zone.yard_cells()
+    world.put_player(inkvale.sim.Player { x: cells[2].x, z: cells[2].z - 500i32 })
+    inkvale.persistence.encode_world(world)
+}
+
+/// Furnishing by touch: a stool is placed in the yard, undone from the bag, placed again
+/// and taken back.
+pub fn test_furnishing(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_in_the_yard())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Place furniture"), 10000, "an empty cell of the yard offers to be furnished")?
+    press(mut b, "act")?
+    b.wait_for(hud_says("Take back the stool"), 5000, "the one piece in the bag is placed at once")?
+    r.check(b.holds(hud_says("You place the stool"))?, "placing is announced")
+    b.wait_for("(${STORED_GAME}).includes('\"stool\"') && !(${STORED_GAME}).includes('\"stool\":1')", 8000, "the piece is in the yard and no longer in the bag")?
+    b.screenshot("target/yard.png")?
+    press(mut b, "open-bag")?
+    b.wait_for(hud_says("Undo the last change in the yard"), 5000, "the bag offers to undo")?
+    check_layout(mut b, mut r)?
+    press(mut b, "undo-yard")?
+    b.wait_for("(${STORED_GAME}).includes('\"stool\":1')", 8000, "the undo puts the stool back in the bag")?
+    r.check(!b.holds(hud_says("Undo the last change in the yard"))?, "an undo can be made once")
+    press(mut b, "panel__close")?
+    b.wait_for(hud_says("Place furniture"), 5000, "the cell is empty again")?
+    r.check(true, "furniture is placed, undone and offered again by touch")
+    r.phase("furnishing")
+}

@@ -21,10 +21,12 @@
 /// Version 7: adds the fishing rod, and per place when each shoal bites again. A line
 /// in the water is not stored: loading brings it in.
 /// Version 8: adds the pick, and per place when each rock can be mined again.
+/// Version 9: adds the traveller's house: whether it is repaired, and what stands in
+/// each cell of its yard. What could be undone in the yard is not stored.
 namespace inkvale.persistence
 
 /// The version `encode_world` writes.
-pub const SAVE_VERSION: u64 = 8
+pub const SAVE_VERSION: u64 = 9
 
 /// Where the game lives in the browser's local storage, and where a save that could
 /// not be read is set aside before a new game overwrites it.
@@ -50,7 +52,15 @@ pub fn encode_world(w: inkvale.sim.World) -> str {
         if place.index() > 0 { out.push(",") }
         out.push("\"${place.key()}\":${page_text(place, w.page(place))}")
     }
-    out.push("},\"can\":\"${can_key(w.can)}\",\"rod\":\"${rod_key(w.rod)}\",\"pick\":\"${pick_key(w.pick)}\",\"plots\":[")
+    out.push("},\"can\":\"${can_key(w.can)}\",\"rod\":\"${rod_key(w.rod)}\",\"pick\":\"${pick_key(w.pick)}\",\"house\":${w.house_repaired},\"yard\":[")
+    for i in 0..w.yard.len() {
+        if i > 0 { out.push(",") }
+        match w.yard[i] {
+            .Some(item) => out.push("\"${item.key()}\""),
+            .None => out.push("null"),
+        }
+    }
+    out.push("],\"plots\":[")
     for i in 0..w.plots.len() {
         if i > 0 { out.push(",") }
         out.push(plot_text(w.plots[i]))
@@ -203,6 +213,10 @@ priv fn read_world(root: std.json.Cursor) -> inkvale.sim.World fails { LoadError
     }
     if version >= 7 { w.rod = read_rod(root.field("rod")?.as_str()?)? }
     if version >= 8 { w.pick = read_pick(root.field("pick")?.as_str()?)? }
+    if version >= 9 {
+        w.house_repaired = root.field("house")?.as_bool()?
+        read_yard(mut w, root.field("yard")?)?
+    }
     if version >= 2 {
         w.can = read_can(root.field("can")?.as_str()?)?
         read_plots(mut w, root.field("plots")?)?
@@ -298,6 +312,19 @@ priv fn read_can(key: str) -> inkvale.sim.Can fails { LoadError } {
         "plain" => .Plain,
         "rose" => .Rose,
         _ => fail .Unreadable,
+    }
+}
+
+/// Reads what stands in each cell of the yard. Cells the save does not list are empty.
+/// A piece this version does not know goes back into the bag of nobody: its cell is
+/// empty, as if it had never been made.
+priv fn read_yard(mut w: inkvale.sim.World, list: std.json.Cursor) fails { std.json.Bad } {
+    let rest = list
+    for i in 0..w.yard.len() {
+        let .Some(entry) = rest.next_elem()? else { return }
+        if entry.kind()? == .Null { continue }
+        let .Some(item) = inkvale.content.Item.from_key(entry.as_str()?) else { continue }
+        if item.kind() == .Furniture { w.yard[i] = .Some(item) }
     }
 }
 

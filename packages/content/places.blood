@@ -69,6 +69,7 @@ pub fn Place.zone(place: Place) -> Zone {
             exits: [Exit { to: .Hollow, at: Spot { x: 5700i32, z: 2900i32 }, needs: .Meadow }],
             fixtures: [],
             pond: .None,
+            yard: .None,
             rocks: 0u32,
             rock_gap_mm: 3000i32,
         },
@@ -101,6 +102,7 @@ pub fn Place.zone(place: Place) -> Zone {
                 Fixed { what: .Racks, at: Spot { x: 7200i32, z: -600i32 } },
             ],
             pond: .None,
+            yard: .Some(Spot { x: -1600i32, z: 1700i32 }),
             rocks: 0u32,
             rock_gap_mm: 3000i32,
         },
@@ -126,6 +128,7 @@ pub fn Place.zone(place: Place) -> Zone {
             exits: [Exit { to: .Hollow, at: Spot { x: -2600i32, z: -7200i32 }, needs: .Hollow }],
             fixtures: [Fixed { what: .Mill, at: Spot { x: 11200i32, z: 1200i32 } }],
             pond: .Some(Pond { at: Spot { x: 0i32, z: 7200i32 }, radius_mm: 8600i32, depth_mm: 2200i32, wade_mm: 6400i32 }),
+            yard: .None,
             rocks: 0u32,
             rock_gap_mm: 3000i32,
         },
@@ -151,6 +154,7 @@ pub fn Place.zone(place: Place) -> Zone {
             exits: [Exit { to: .Hollow, at: Spot { x: -2200i32, z: -7400i32 }, needs: .Hollow }],
             fixtures: [Fixed { what: .Forge, at: Spot { x: 5200i32, z: 4600i32 } }],
             pond: .None,
+            yard: .None,
             rocks: 30u32,
             rock_gap_mm: 3400i32,
         },
@@ -263,4 +267,12 @@ pub fn rock_place(near: Place) -> Option<Place> {
         if place.zone().rocks > 0u32 { return .Some(place) }
     }
     .None
+}
+
+/// The place where the traveller's house stands.
+pub fn home_place() -> Place {
+    for place in PLACES {
+        if place.zone().yard.is_some() { return place }
+    }
+    .Meadow
 }

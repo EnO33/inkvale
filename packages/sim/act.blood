@@ -24,6 +24,8 @@ pub enum Target {
     Shoal { index: u64 }
     /// A rock to mine, by its place in `World.rocks`.
     Rock { index: u64 }
+    /// A cell of the yard of the traveller's house.
+    Cell { index: u64 }
 }
 
 /// Something the player asks the traveller to do.
@@ -46,6 +48,12 @@ pub enum Command {
     Reel
     /// Strike a rock with the pick.
     Mine { rock: u64 }
+    /// Stand a piece of furniture from the bag in a cell of the yard.
+    Place { cell: u64, item: inkvale.content.Item }
+    /// Take the furniture in a cell of the yard back into the bag.
+    TakeBack { cell: u64 }
+    /// Undo the last change to the yard.
+    UndoYard
     /// Count the introductory quests as done.
     SkipIntroduction
 }
@@ -94,6 +102,11 @@ pub enum Event {
     ToolGiven { tool: inkvale.content.Tool }
     /// The pick struck a rock that needs this many more strikes.
     Struck { left: u32 }
+    /// The traveller's house was repaired.
+    HouseRepaired
+    /// A piece of furniture was stood in the yard, or taken back from it.
+    Placed { item: inkvale.content.Item }
+    TookBack { item: inkvale.content.Item }
     /// The line is in the water.
     LineCast
     /// The line came in with nothing on it.
@@ -143,6 +156,10 @@ pub fn World.target(w: World) -> Option<Target> {
     for i in 0..w.rocks.len() {
         if w.rocks[i].ready(w.tick) { near.push(Near { target: .Rock(i), x: w.rocks[i].x, z: w.rocks[i].z }) }
     }
+    let cells = yard_cells(w)
+    for i in 0..cells.len() {
+        if cell_offer(w, i).is_some() { near.push(Near { target: .Cell(i), x: cells[i].x, z: cells[i].z }) }
+    }
     // While the line is out there is nothing to do but mind it.
     if w.line is .Some(line) { return .Some(.Shoal(line.shoal)) }
     for i in 0..w.shoals.len() {
@@ -184,6 +201,10 @@ pub fn World.spot(w: World, target: Target) -> inkvale.content.Spot {
         },
         .Shoal(index) => inkvale.content.Spot { x: w.shoals[index].x, z: w.shoals[index].z },
         .Rock(index) => inkvale.content.Spot { x: w.rocks[index].x, z: w.rocks[index].z },
+        .Cell(index) => {
+            let cells = w.zone.yard_cells()
+            if index < cells.len() { cells[index] } else { w.zone.easel }
+        }
     }
 }
 
@@ -208,6 +229,9 @@ pub enum Offer {
     /// A fish is on the line.
     Pull
     Mine { rock: inkvale.content.Rock }
+    /// Place furniture in the yard: the player chooses which piece.
+    Furnish
+    TakeBack { item: inkvale.content.Item }
 }
 
 /// What can be done with a target right now, if anything still can.
@@ -236,6 +260,7 @@ pub fn World.offer(w: World, target: Target) -> Option<Offer> {
             .Some(.Mind)
         },
         .Rock(index) => if w.rocks[index].ready(w.tick) { .Some(.Mine(w.rocks[index].rock)) } else { .None },
+        .Cell(index) => cell_offer(w, index),
     }
 }
 
@@ -259,6 +284,15 @@ pub fn World.command(w: World, target: Target) -> Option<Command> {
         .Exit(to) => .Some(.Travel(to)),
         .Shoal(index) => .Some(if w.line.is_none() { .Cast(index) } else { .Reel }),
         .Rock(index) => .Some(.Mine(index)),
+        .Cell(index) => match cell_offer(w, index) {
+            .Some(.TakeBack(_)) => .Some(.TakeBack(index)),
+            // With one kind of furniture in the bag there is nothing to choose.
+            .Some(.Furnish) => {
+                let held = w.bag.furniture()
+                if held.len() == 1 { .Some(.Place { cell: index, item: held[0] }) } else { .None }
+            }
+            _ => .None,
+        },
     }
 }
 
@@ -278,6 +312,9 @@ pub fn World.apply(mut w: World, command: Command) -> Vec<Event> {
         .Cast(shoal) => cast(mut w, shoal),
         .Reel => reel(mut w),
         .Mine(rock) => mine(mut w, rock),
+        .Place { cell, item } => place(mut w, cell, item),
+        .TakeBack(cell) => take_back(mut w, cell),
+        .UndoYard => undo_yard(mut w),
         .SkipIntroduction => skip_introduction(mut w),
     }
 }

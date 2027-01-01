@@ -49,6 +49,7 @@ priv fn doing_text(doing: inkvale.sim.Doing) -> inkvale.i18n.Text {
         .Restore { place, stage } => .GoalRestore { place, stage },
         .Fish(fish) => .GoalFish(fish),
         .Mine(rock) => .GoalMine(rock),
+        .Furnish => .GoalFurnish,
     }
 }
 

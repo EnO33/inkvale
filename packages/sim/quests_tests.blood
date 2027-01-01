@@ -218,6 +218,13 @@ priv fn follow(mut w: World, goal: Goal) -> Vec<Event> {
             []
         }
         .Restore { .. } => w.apply(.Restore),
+        .Furnish => {
+            let cells = w.zone.yard_cells()
+            for i in 0..cells.len() {
+                if cells[i] == goal.at { return w.apply(.Place { cell: i, item: w.bag.furniture()[0] }) }
+            }
+            []
+        }
         .Mine(_) => {
             let rock = rock_at(w, goal.at)
             if w.rocks[rock].ready(w.tick) { return w.apply(.Mine(rock)) }

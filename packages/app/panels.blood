@@ -9,6 +9,13 @@ priv fn seeds(s: State) -> Vec<inkvale.ui.Held> {
 }
 
 /// The recipes the traveller knows, and whether each can be made right now.
+/// The furniture the bag holds, with how many of each.
+priv fn furniture(s: State) -> Vec<inkvale.ui.Held> {
+    let held: Vec<inkvale.ui.Held> = []
+    for item in s.world.bag.furniture() { held.push(inkvale.ui.Held { item, count: s.world.bag.count(item) }) }
+    held
+}
+
 /// The recipes the traveller knows for the station whose panel is open: dishes at the
 /// stove, everything else at the workbench.
 priv fn recipes(s: State) -> Vec<inkvale.ui.Makeable> {
@@ -69,6 +76,8 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
             .Some(.Talk(who)) => s.world.takes_gift(who),
             _ => false,
         },
+        furniture: furniture(s),
+        can_undo_yard: s.world.yard_undo.is_some(),
         goal: s.pointer,
         journal: journal(s),
         map: map(s),

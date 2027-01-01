@@ -129,6 +129,17 @@ pub enum Text {
     Mine { rock: inkvale.content.Rock }
     NoPick
     GoalMine { rock: inkvale.content.Rock }
+    /// The house and its yard: the action button at an empty cell and at a piece of
+    /// furniture, the title of the choice of a piece, the button that undoes the last
+    /// change, the notices, and the goal when the yard is to be furnished.
+    Furnish
+    TakeBack { item: inkvale.content.Item }
+    FurnitureChoice
+    UndoYard
+    Placed { item: inkvale.content.Item }
+    TookBack { item: inkvale.content.Item }
+    HouseRepaired
+    GoalFurnish
     /// A place's name, as a title.
     Place { place: inkvale.content.Place }
     /// The action button at a signpost, and the notice when its way is still closed.

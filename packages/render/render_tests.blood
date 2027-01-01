@@ -487,3 +487,38 @@ test "every rock has rubble that stays and a body that is broken away, and break
     assert renderer.draw(world, view).len() > steady
     assert renderer.draw(world, view).len() == steady
 }
+
+/// A world whose traveller is where the house stands, with every way open.
+priv fn at_home() -> inkvale.sim.World {
+    let world = meadow()
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Ink }) }
+    world.settle_in(inkvale.content.home_place(), inkvale.sim.Player {})
+    world
+}
+
+test "every piece of furniture has a mesh, and nothing else does" {
+    let kinds = furniture_kinds()
+    assert kinds.len() == 6
+    for item in inkvale.content.ITEMS {
+        assert (furniture_mesh(item).vertices > 0u32) == kinds.contains(item)
+    }
+}
+
+test "repairing the house changes its props, and a piece placed in the yard is drawn" {
+    let world = at_home()
+    let ruin = props_mesh(world).vertices
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let view = View { calm: true, ..test_view(detail) }
+    let _ = renderer.draw(world, view)
+    let steady = renderer.draw(world, view).len()
+    world.house_repaired = true
+    // The walls, the roof and the fifteen flagstones of the yard.
+    assert props_mesh(world).vertices > ruin
+    // The place is sent again once, then frames are small again.
+    assert renderer.draw(world, view).len() > steady * 10
+    let repaired = renderer.draw(world, view).len()
+    assert repaired < steady * 2
+    world.yard[3] = .Some(.Lantern)
+    assert renderer.draw(world, view).len() > repaired
+}

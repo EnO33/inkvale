@@ -19,11 +19,18 @@ pub enum Recipe {
     PeaSoup
     GrilledTrout
     CarpStew
+    Stool
+    Table
+    Shelf
+    FlowerPot
+    Rug
+    Lantern
 }
 
-pub const RECIPES: [Recipe; 16] = [
+pub const RECIPES: [Recipe; 22] = [
     .Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .CanRose, .BluePigment, .Plank, .OchrePigment,
     .MintTea, .BerryJam, .RadishSalad, .PeaSoup, .GrilledTrout, .CarpStew,
+    .Stool, .Table, .Shelf, .FlowerPot, .Rug, .Lantern,
 ]
 
 /// Where something is made.
@@ -76,6 +83,12 @@ pub fn Recipe.index(recipe: Recipe) -> u64 {
         .PeaSoup => 13,
         .GrilledTrout => 14,
         .CarpStew => 15,
+        .Stool => 16,
+        .Table => 17,
+        .Shelf => 18,
+        .FlowerPot => 19,
+        .Rug => 20,
+        .Lantern => 21,
     }
 }
 
@@ -97,6 +110,12 @@ pub fn Recipe.makes(recipe: Recipe) -> Product {
         .PeaSoup => .Made(.PeaSoup),
         .GrilledTrout => .Made(.GrilledTrout),
         .CarpStew => .Made(.CarpStew),
+        .Stool => .Made(.Stool),
+        .Table => .Made(.Table),
+        .Shelf => .Made(.Shelf),
+        .FlowerPot => .Made(.FlowerPot),
+        .Rug => .Made(.Rug),
+        .Lantern => .Made(.Lantern),
     }
 }
 
@@ -118,6 +137,12 @@ pub fn Recipe.needs(recipe: Recipe) -> Vec<Need> {
         .PeaSoup => [Need { item: .Peas, count: 2u32 }, Need { item: .Radish, count: 1u32 }],
         .GrilledTrout => [Need { item: .Trout, count: 1u32 }, Need { item: .Twig, count: 1u32 }],
         .CarpStew => [Need { item: .Carp, count: 1u32 }, Need { item: .Peas, count: 1u32 }, Need { item: .Radish, count: 1u32 }],
+        .Stool => [Need { item: .Plank, count: 2u32 }],
+        .Table => [Need { item: .Plank, count: 4u32 }],
+        .Shelf => [Need { item: .Plank, count: 3u32 }, Need { item: .Stone, count: 1u32 }],
+        .FlowerPot => [Need { item: .Clay, count: 2u32 }, Need { item: .Sunbell, count: 1u32 }],
+        .Rug => [Need { item: .Reed, count: 4u32 }, Need { item: .BluePigment, count: 1u32 }],
+        .Lantern => [Need { item: .Copper, count: 1u32 }, Need { item: .Quartz, count: 1u32 }],
     }
 }
 
@@ -140,6 +165,12 @@ pub fn Recipe.key(recipe: Recipe) -> str {
         .PeaSoup => "pea-soup",
         .GrilledTrout => "grilled-trout",
         .CarpStew => "carp-stew",
+        .Stool => "stool",
+        .Table => "table",
+        .Shelf => "shelf",
+        .FlowerPot => "flower-pot",
+        .Rug => "rug",
+        .Lantern => "lantern",
     }
 }
 
