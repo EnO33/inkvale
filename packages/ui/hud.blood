@@ -34,6 +34,8 @@ pub enum Press {
     Make { recipe: inkvale.content.Recipe }
     /// The gift button of a conversation, and the gift chosen.
     OpenGift
+    /// Hear the next thing the villager in the conversation has to say.
+    Continue
     OpenSketchbook
     Give { item: inkvale.content.Item }
 }
@@ -101,6 +103,8 @@ pub struct Hud {
     pub said: Option<inkvale.content.Line>
     pub friendship: u32
     pub takes_gift: bool
+    /// The villager in the conversation has more to say.
+    pub more: bool
     /// The furniture the bag holds, for the choice of a piece to place.
     pub furniture: Vec<Held>
     /// The last change to the yard can still be undone.

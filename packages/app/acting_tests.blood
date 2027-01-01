@@ -288,3 +288,23 @@ test "the last quest's thanks is followed by the ending, once, and the bell is h
     on_press(mut s, .Close, mut cmds)
     assert s.panel == .None
 }
+
+test "a conversation goes on in its panel: each Continue is the next thing the villager says" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    let maren = s.world.villagers[0].body
+    s.world.put_player(inkvale.sim.Player { x: maren.x + 600i32, z: maren.z })
+    s.target = s.world.target()
+    act(mut s)
+    assert s.panel == .Some(.Talk(.Maren)) && s.said == .Some(.Hello) && hud(s).more
+    on_press(mut s, .Continue, mut cmds)
+    assert s.panel == .Some(.Talk(.Maren))
+    assert s.said == .Some(.Quest { quest: .MeadowGives, beat: .Ask })
+    // She has asked: there is nothing more to hear until it is brought.
+    assert !hud(s).more
+    // Continue does nothing outside a conversation.
+    on_press(mut s, .Close, mut cmds)
+    let said = s.said
+    on_press(mut s, .Continue, mut cmds)
+    assert s.panel == .None && s.said == said
+}

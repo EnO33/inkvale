@@ -140,6 +140,7 @@ priv fn english(text: Text) -> str {
         .InPlace(place) => "in ${english_place_in_sentence(place)}",
         .Clock { hour, minute } => "${hour}:${two_digits(minute)}",
         .Day(day) => "Day ${day}",
+        .Continue => "Continue",
         .Errands => "Errands",
         .ErrandFor { who, seasonal } => if seasonal { "The season's errand, for ${name(who)}" } else { "An errand for ${name(who)}" },
         .ErrandWaiting(who) => "${name(who)} has something to ask you",

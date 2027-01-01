@@ -654,3 +654,29 @@ pub fn test_errands(mut b: Browser, mut r: Report, site: str)
     r.check(true, "the errand is saved")
     r.phase("errands")
 }
+
+/// A conversation by touch, in a new game with the traveller in front of Maren: her
+/// hello, then what she asks, in the same panel, with one button to go on.
+pub fn test_conversation(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let world = inkvale.sim.World.new()
+    let maren = world.villagers[inkvale.content.Who.Maren.index()].body
+    world.put_player(inkvale.sim.Player { x: maren.x + 300i32, z: maren.z - 1200i32, face_x: 0i32, face_z: 1000i32 })
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(inkvale.persistence.encode_world(world))})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Talk to Maren"), 10000, "Maren is offered for a talk")?
+    press(mut b, "act")?
+    b.wait_for(hud_says("I'm Maren"), 5000, "Maren says hello")?
+    r.check(b.holds("!!(${element("talk-more")})")?, "while she has more to say, the conversation offers to continue")
+    r.check(!b.holds("!!(${element("open-gift")})")?, "and offers nothing else")
+    check_layout(mut b, mut r)?
+    b.screenshot("target/conversation.png")?
+    press(mut b, "talk-more")?
+    b.wait_for(hud_says("3 twigs and 2 reeds"), 5000, "what she asks comes in the same panel")?
+    r.check(!b.holds(hud_says("I'm Maren"))?, "the new line takes the place of the old")
+    r.check(!b.holds("!!(${element("talk-more")})")?, "once she has asked, there is nothing more to hear")
+    r.check(b.holds("!!(${element("open-gift")})")?, "and a gift can be offered")
+    r.phase("conversation")
+}

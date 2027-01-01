@@ -84,6 +84,10 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
             .Some(.Talk(who)) => s.world.takes_gift(who),
             _ => false,
         },
+        more: match s.panel {
+            .Some(.Talk(who)) => s.world.more_to_say(who),
+            _ => false,
+        },
         clock: clock(s.world),
         furniture: furniture(s),
         can_undo_yard: s.world.yard_undo.is_some(),

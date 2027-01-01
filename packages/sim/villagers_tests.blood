@@ -195,3 +195,57 @@ test "an open inn gives the dish of the day at the first talk of each day, and n
     let next = inkvale.content.dish_of_day(world.day())
     assert next != dish && world.apply(.Talk(.Corvina)).contains(.Gained { item: next, count: 1u32 })
 }
+
+test "a villager has more to say while a quest or an errand of theirs would move on, and not for small talk" {
+    let world = World.new()
+    // Before the first meeting Maren has a quest to give: more to say.
+    assert world.more_to_say(.Maren) && !world.more_to_say(.Tomas)
+    let maren = world.villagers[0].body
+    world.put_player(Player { x: maren.x + 600i32, z: maren.z })
+    // The hello finishes the first quest; the next is to be given.
+    let _ = world.apply(.Talk(.Maren))
+    assert world.progress(.FirstLines) == .Done && world.more_to_say(.Maren)
+    let _ = world.apply(.Talk(.Maren))
+    assert world.progress(.MeadowGives) == .Begun
+    // Now she can only remind: nothing more to say until the bag holds what she asked for.
+    assert !world.more_to_say(.Maren)
+    world.bag.add(.Twig, 3u32)
+    world.bag.add(.Reed, 2u32)
+    assert world.more_to_say(.Maren)
+    let _ = world.apply(.Talk(.Maren))
+    assert world.progress(.MeadowGives) == .Done
+    // The next quest of hers is offered at once, so the conversation goes on.
+    assert world.more_to_say(.Maren)
+    // An errand to say, or to take, counts too; one said and not yet brought does not.
+    let errand = Errand { who: .Tomas, first: inkvale.content.Need { item: .Mint, count: 2u32 }, second: .None, day: 1, told: false, done: false }
+    world.daily = .Some(errand)
+    assert world.more_to_say(.Tomas)
+    world.daily = .Some(Errand { told: true, ..errand })
+    assert !world.more_to_say(.Tomas)
+    world.bag.add(.Mint, 2u32)
+    assert world.more_to_say(.Tomas)
+    world.daily = .Some(Errand { told: true, done: true, ..errand })
+    assert !world.more_to_say(.Tomas)
+}
+
+test "following what a villager has to say always comes to an end" (seed: u64, mut random: std.Tape) {
+    let world = World.new()
+    for quest in inkvale.content.QUESTS {
+        world.quests[quest.index()] = [Progress.Waiting, Progress.Begun, Progress.Done][random.pick(3)]
+    }
+    for place in inkvale.content.PLACES { world.set_page(place, Away { stage: .Paint }) }
+    let who = inkvale.content.VILLAGERS[random.pick(inkvale.content.VILLAGERS.len())]
+    world.villagers[who.index()].met = true
+    world.settle_in(who.home(), Player {})
+    let body = world.villagers[who.index()].body
+    world.put_player(Player { x: body.x + 600i32, z: body.z })
+    let turns = 0u32
+    while world.more_to_say(who) && turns < 200u32 {
+        let before = world.quests.clone()
+        let _ = world.apply(.Talk(who))
+        // Every turn of a conversation that goes on moves a quest or an errand on.
+        assert world.quests != before || world.daily.is_some() || world.seasonal.is_some()
+        turns += 1u32
+    }
+    assert turns <= inkvale.content.QUESTS.len().to_u32() * 2u32
+}

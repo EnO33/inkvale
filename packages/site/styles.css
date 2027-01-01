@@ -269,6 +269,13 @@ body {
   gap: 4px 16px;
 }
 
+/* The one button a panel wants pressed: filled, and as wide as the panel. */
+.panel__button--main {
+  align-self: stretch;
+  background: #fbe2a4;
+  font-weight: 600;
+}
+
 .panel__button:disabled {
   opacity: 0.45;
   border-style: dotted;
