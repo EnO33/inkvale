@@ -1,0 +1,36 @@
+/// What the traveller gets better at by doing it.
+namespace inkvale.content
+
+@derive(Copy, Eq, Show)
+pub enum Skill {
+    Foraging
+    Farming
+    Crafting
+}
+
+pub const SKILLS: [Skill; 3] = [.Foraging, .Farming, .Crafting]
+
+/// The highest level a skill reaches for now.
+pub const TOP_LEVEL: u32 = 3u32
+
+pub fn Skill.index(skill: Skill) -> u64 {
+    match skill {
+        .Foraging => 0,
+        .Farming => 1,
+        .Crafting => 2,
+    }
+}
+
+/// The level a skill has with `xp` experience: 1 from the start, 2 at 6, 3 at 18.
+pub fn level_for(xp: u32) -> u32 {
+    if xp >= 18u32 { 3u32 } else if xp >= 6u32 { 2u32 } else { 1u32 }
+}
+
+/// The skill's name in saves. It never changes once a save has been written with it.
+pub fn Skill.key(skill: Skill) -> str {
+    match skill {
+        .Foraging => "foraging",
+        .Farming => "farming",
+        .Crafting => "crafting",
+    }
+}

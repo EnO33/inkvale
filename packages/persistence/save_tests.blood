@@ -16,6 +16,9 @@ priv fn played() -> inkvale.sim.World {
     w.player = inkvale.sim.Player { x: w.plots[4].x, z: w.plots[4].z + 600i32, ..w.player }
     let _ = w.apply(.Sow { plot: 4, seed: .RadishSeed })
     let _ = w.apply(.Water(4))
+    let _ = w.learn(.Twine)
+    let _ = w.learn(.Posy)
+    w.skills.set(.Crafting, 7u32)
     w.tick += 12345
     w
 }
@@ -38,13 +41,15 @@ test "a game survives being saved and loaded" {
     assert after.nodes == before.nodes
     assert after.can == .Rose && after.plots == before.plots
     assert after.plots[4].planting.is_some()
+    assert after.known == before.known && after.knows(.Posy) && !after.knows(.Ink)
+    assert after.skills == before.skills && after.skills.level(.Crafting) == 2u32
     assert encode_world(after) == encode_world(before)
 }
 
 test "a new game is written as this text, which every later version must still read" {
     let text = encode_world(meadow())
-    assert text.starts_with("{\"version\":2,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[0,0,")
-    assert text.ends_with(",0],\"can\":\"none\",\"plots\":[null,null,null,null,null,null]}")
+    assert text.starts_with("{\"version\":3,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[0,0,")
+    assert text.ends_with(",0],\"can\":\"none\",\"plots\":[null,null,null,null,null,null],\"recipes\":[],\"skills\":{\"foraging\":0,\"farming\":0,\"crafting\":0}}")
 }
 
 test "a save of the first version is read as it was written" {
@@ -69,6 +74,15 @@ test "a save of the second version is read as it was written" {
     assert w.plots[0].planting.is_none()
     assert w.plots[1].planting == .Some(inkvale.sim.Planting { crop: .Peas, stage: 2u32, watered: true, grows_at: 2290 })
     assert w.plots[5].planting.is_none()
+    // Version 2 knew no recipes and no skills.
+    assert !w.knows(.Twine) && w.skills.xp(.Farming) == 0u32
+}
+
+test "a save of the third version is read as it was written" {
+    let text = "{\"version\":3,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[],\"can\":\"rose\",\"plots\":[],\"recipes\":[\"twine\",\"ink\",\"from-later\"],\"skills\":{\"foraging\":20,\"crafting\":6}}"
+    let w = restore(text, inkvale.content.MEADOW)?
+    assert w.knows(.Twine) && w.knows(.Ink) && !w.knows(.Posy)
+    assert w.skills.level(.Foraging) == 3u32 && w.skills.level(.Crafting) == 2u32 && w.skills.xp(.Farming) == 0u32
 }
 
 test "a player saved inside a trunk or outside the zone is moved to where one can stand" {
@@ -91,7 +105,7 @@ test "plants saved in another zone are not mistaken for this one's" {
 }
 
 test "a save from a later version is refused as newer" {
-    assert load_refusal("{\"version\":3,\"whatever\":true}") == .Some(.Newer)
+    assert load_refusal("{\"version\":4,\"whatever\":true}") == .Some(.Newer)
 }
 
 test "text that is not a save is refused" {

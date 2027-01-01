@@ -10,10 +10,11 @@
 ///
 /// Version 1: the clock, the player, the bag, the wild plants.
 /// Version 2: adds the watering can and the garden's plots.
+/// Version 3: adds the recipes the traveller knows and the experience of each skill.
 namespace inkvale.persistence
 
 /// The version `encode_world` writes.
-pub const SAVE_VERSION: u64 = 2
+pub const SAVE_VERSION: u64 = 3
 
 /// Where the game lives in the browser's local storage, and where a save that could
 /// not be read is set aside before a new game overwrites it.
@@ -44,7 +45,21 @@ pub fn encode_world(w: inkvale.sim.World) -> str {
         if i > 0 { out.push(",") }
         out.push(plot_text(w.plots[i]))
     }
-    out.push("]}")
+    out.push("],\"recipes\":[")
+    let first_recipe = true
+    for recipe in inkvale.content.RECIPES {
+        if !w.knows(recipe) { continue }
+        if !first_recipe { out.push(",") }
+        out.push("\"${recipe.key()}\"")
+        first_recipe = false
+    }
+    out.push("],\"skills\":{")
+    for i in 0..inkvale.content.SKILLS.len() {
+        let skill = inkvale.content.SKILLS[i]
+        if i > 0 { out.push(",") }
+        out.push("\"${skill.key()}\":${w.skills.xp(skill)}")
+    }
+    out.push("}}")
     out
 }
 
@@ -89,6 +104,18 @@ priv fn read_world(root: std.json.Cursor, zone: inkvale.content.Zone) -> inkvale
     if version >= 2 {
         w.can = read_can(root.field("can")?.as_str()?)?
         read_plots(mut w, root.field("plots")?)?
+    }
+    if version >= 3 {
+        let recipes = root.field("recipes")?
+        loop {
+            let .Some(entry) = recipes.next_elem()? else { break }
+            // A recipe this version does not know is one it cannot make: it is left out.
+            if inkvale.content.Recipe.from_key(entry.as_str()?) is .Some(recipe) { let _ = w.learn(recipe) }
+        }
+        let skills = root.field("skills")?
+        for skill in inkvale.content.SKILLS {
+            w.skills.set(skill, whole(skills.opt_u64(skill.key())? ?? 0)?)
+        }
     }
     w
 }

@@ -1,0 +1,59 @@
+/// The workbench: what the traveller knows how to make, and making it.
+namespace inkvale.sim
+
+/// Experience each made thing is worth.
+priv const CRAFT_XP: u32 = 2u32
+
+pub fn World.knows(w: World, recipe: inkvale.content.Recipe) -> bool {
+    w.known[recipe.index()]
+}
+
+/// Teaches a recipe. Returns whether it was new.
+pub fn World.learn(mut w: World, recipe: inkvale.content.Recipe) -> bool {
+    let new = !w.knows(recipe)
+    w.known[recipe.index()] = true
+    new
+}
+
+/// Whether a recipe can be made right now: the bag holds everything it uses up, and a
+/// rose has a plain can to go on.
+pub fn World.can_make(w: World, recipe: inkvale.content.Recipe) -> bool {
+    if recipe.makes() == .CanRose && w.can != .Plain { return false }
+    for need in recipe.needs() {
+        if w.bag.count(need.item) < need.count { return false }
+    }
+    true
+}
+
+/// How many of its item a recipe gives: practised hands twist twine, and later press
+/// ink, by the pair.
+priv fn batch(w: World, recipe: inkvale.content.Recipe) -> u32 {
+    let level = w.skills.level(.Crafting)
+    if (recipe == .Twine && level >= 2u32) || (recipe == .Ink && level >= 3u32) { 2u32 } else { 1u32 }
+}
+
+priv fn craft(mut w: World, recipe: inkvale.content.Recipe) -> Vec<Event> {
+    if !reaches(w, w.zone.bench.x, w.zone.bench.z) { return refused(.TooFar) }
+    if !w.knows(recipe) { return refused(.UnknownRecipe) }
+    if recipe.makes() == .CanRose && w.can != .Plain {
+        return refused(if w.can == .Missing { .NoCan } else { .AlreadyFitted })
+    }
+    if !w.can_make(recipe) { return refused(.Lacking) }
+    for need in recipe.needs() {
+        let _ = w.bag.take(need.item, need.count)
+    }
+    let events: Vec<Event> = []
+    match recipe.makes() {
+        .Made(item) => {
+            let count = batch(w, recipe)
+            w.bag.add(item, count)
+            events.push(Event.Gained { item, count })
+        }
+        .CanRose => {
+            w.can = .Rose
+            events.push(Event.CanFitted)
+        }
+    }
+    earn(mut w, .Crafting, CRAFT_XP, mut events)
+    events
+}

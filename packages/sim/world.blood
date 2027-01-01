@@ -85,6 +85,9 @@ pub struct World {
     pub player: Player
     pub bag: Bag
     pub can: Can
+    /// Which recipes the traveller knows, in the order of `inkvale.content.RECIPES`.
+    pub known: Vec<bool>
+    pub skills: Skills
     pub tick: u64
 }
 
@@ -102,6 +105,8 @@ pub fn World.new(zone: inkvale.content.Zone) -> World {
         player: Player {},
         bag: Bag.new(),
         can: .Missing,
+        known: Vec.filled(inkvale.content.RECIPES.len(), false),
+        skills: Skills.new(),
         tick: 0,
     }
 }

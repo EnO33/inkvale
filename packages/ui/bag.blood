@@ -52,15 +52,21 @@ priv fn draw_bag(hud: Hud, mut v: web.View<Press>) {
     v.button("sort", lang.say(.SortedBy(hud.order)), .Sort, class: "panel__button bag__sort")
     if hud.bag.is_empty() {
         v.cls_text("p", "panel__note", lang.say(.BagEmpty))
-        return
-    }
-    v.cls("ul", "bag") { v =>
-        for i in 0..hud.bag.len() {
-            let held = hud.bag[i]
-            v.cls("li", rarity_class(held.item)) { v =>
-                v.cls_text("span", "bag__count", "${held.count}")
-                v.cls_text("span", "bag__name", name_of(held, lang))
+    } else {
+        v.cls("ul", "bag") { v =>
+            for i in 0..hud.bag.len() {
+                let held = hud.bag[i]
+                v.cls("li", rarity_class(held.item)) { v =>
+                    v.cls_text("span", "bag__count", "${held.count}")
+                    v.cls_text("span", "bag__name", name_of(held, lang))
+                }
             }
+        }
+    }
+    v.cls_text("h3", "panel__heading", lang.say(.Skills))
+    v.cls("ul", "skills") { v =>
+        for i in 0..hud.levels.len() {
+            v.cls_text("li", "skills__row", lang.say(.SkillLevel { skill: inkvale.content.SKILLS[i], level: hud.levels[i] }))
         }
     }
 }

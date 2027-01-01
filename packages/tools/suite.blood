@@ -268,6 +268,38 @@ pub fn test_farming(mut b: Browser, mut r: Report, site: str)
     r.phase("farming")
 }
 
+/// A saved game in which the traveller stands at the workbench knowing how to make
+/// twine and ink, with reeds enough for twine and nothing for ink.
+priv fn game_at_the_bench() -> str {
+    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    world.put_player(inkvale.sim.Player { x: world.zone.bench.x + 1200i32, z: world.zone.bench.z + 200i32 })
+    let _ = world.learn(.Twine)
+    let _ = world.learn(.Ink)
+    world.bag.add(.Reed, 2u32)
+    inkvale.persistence.encode_world(world)
+}
+
+/// Crafting by touch, from a stored game: the workbench lists what is known, makes what
+/// the bag allows, and will not make what it lacks.
+pub fn test_crafting(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_at_the_bench())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Use the workbench"), 10000, "the workbench is offered")?
+    press(mut b, "act")?
+    b.wait_for(hud_says("Twine, from 2 reeds"), 5000, "the workbench lists twine")?
+    r.check(b.holds("${element("make-ink")}.disabled")?, "a recipe that lacks something cannot be pressed")
+    check_layout(mut b, mut r)?
+    b.screenshot("target/crafting.png")?
+    press(mut b, "make-twine")?
+    b.wait_for(hud_says("+1 length of twine"), 5000, "the twine is announced")?
+    b.wait_for("${element("make-twine")}.disabled", 5000, "the reeds are used up")?
+    r.check(true, "twine is made by touch and uses up the reeds")
+    r.phase("crafting")
+}
+
 /// A browser that asks for French gets French before the player chooses anything.
 pub fn test_french(mut b: Browser, mut r: Report, site: str)
     needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
