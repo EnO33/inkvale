@@ -144,6 +144,7 @@ priv fn test_view(detail: Detail) -> View {
         stage: 2.0,
         stick: .None,
         mark: .None,
+        beacon: .None,
         cast: [],
     }
 }

@@ -100,9 +100,18 @@ priv fn talk(mut w: World, who: inkvale.content.Who) -> Vec<Event> {
     let index = who.index()
     let villager = w.villagers[index]
     if !reaches(w, villager.body.x, villager.body.z) { return refused(.TooFar) }
-    let line: inkvale.content.Line = if villager.met { .Chat(villager.chats % inkvale.content.CHAT_TURNS) } else { .Hello }
+    let after: Vec<Event> = []
+    let line: inkvale.content.Line = if !villager.met {
+        quest_of_meeting(mut w, who, mut after)
+        .Hello
+    } else if quest_talk(mut w, who, mut after) is .Some(about_quest) {
+        about_quest
+    } else {
+        w.villagers[index].chats += 1u32
+        .Chat(villager.chats % inkvale.content.CHAT_TURNS)
+    }
     let events: Vec<Event> = [Event.Said { who, line }]
-    w.villagers[index].chats += if villager.met { 1u32 } else { 0u32 }
+    for event in after { events.push(event) }
     w.villagers[index].met = true
     if villager.talked_day != w.day() {
         w.villagers[index].talked_day = w.day()

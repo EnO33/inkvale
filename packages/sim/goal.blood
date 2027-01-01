@@ -1,0 +1,157 @@
+/// The goal: what to do next for the quests under way, and where. The HUD shows it at
+/// all times; a test plays the whole game by following nothing else.
+namespace inkvale.sim
+
+/// The next thing to do.
+@derive(Copy, Eq, Show)
+pub enum Doing {
+    TalkTo { who: inkvale.content.Who }
+    Gather { plant: inkvale.content.Plant }
+    /// Make something at the workbench.
+    Make { recipe: inkvale.content.Recipe }
+    Sow { seed: inkvale.content.Item }
+    Water
+    Harvest { crop: inkvale.content.Crop }
+    /// Nothing to do but let a watered crop grow.
+    Wait { crop: inkvale.content.Crop }
+    /// Bring the drawing to a stage at the easel.
+    Restore { stage: inkvale.content.Stage }
+}
+
+/// What to do next, where, and for which quest.
+@derive(Copy, Eq, Show)
+pub struct Goal {
+    pub quest: inkvale.content.Quest
+    pub doing: Doing
+    pub at: inkvale.content.Spot
+}
+
+/// A step towards something: what to do and where.
+@derive(Copy)
+priv struct Lead {
+    doing: Doing
+    at: inkvale.content.Spot
+}
+
+priv fn to_villager(w: World, who: inkvale.content.Who) -> Lead {
+    Lead { doing: .TalkTo(who), at: w.spot(.Villager(who)) }
+}
+
+/// The plant of a kind nearest to the traveller: a ripe one if there is any, else the
+/// nearest of all, which will grow back.
+priv fn nearest_plant(w: World, plant: inkvale.content.Plant) -> inkvale.content.Spot {
+    let best = inkvale.content.Spot { x: w.player.x, z: w.player.z }
+    let nearest = std.i64.MAX
+    for ripe_only in [true, false] {
+        for i in 0..w.nodes.len() {
+            let node = w.nodes[i]
+            if node.plant != plant || (ripe_only && !node.ripe(w.tick)) { continue }
+            let apart = distance((w.player.x - node.x).to_i64(), (w.player.z - node.z).to_i64())
+            if apart < nearest {
+                nearest = apart
+                best = inkvale.content.Spot { x: node.x, z: node.z }
+            }
+        }
+        if nearest < std.i64.MAX { break }
+    }
+    best
+}
+
+/// The first plot with nothing growing in it.
+priv fn empty_plot(w: World) -> Option<inkvale.content.Spot> {
+    for i in 0..w.plots.len() {
+        if w.plots[i].planting.is_none() { return .Some(inkvale.content.Spot { x: w.plots[i].x, z: w.plots[i].z }) }
+    }
+    .None
+}
+
+/// How to get a harvest of `crop`: tend what is growing, else sow, else ask Bram, who
+/// hands out seeds to a traveller with none.
+priv fn towards_crop(w: World, crop: inkvale.content.Crop) -> Lead {
+    let waiting: Option<inkvale.content.Spot> = .None
+    for i in 0..w.plots.len() {
+        let .Some(planting) = w.plots[i].planting else { continue }
+        if planting.crop != crop { continue }
+        let at = inkvale.content.Spot { x: w.plots[i].x, z: w.plots[i].z }
+        if planting.ripe() { return Lead { doing: .Harvest(crop), at } }
+        if !planting.watered && w.can != .Missing { return Lead { doing: .Water, at } }
+        waiting = .Some(at)
+    }
+    if waiting is .Some(at) {
+        return if w.can == .Missing { to_villager(w, .Bram) } else { Lead { doing: .Wait(crop), at } }
+    }
+    if w.bag.count(crop.seed()) == 0u32 { return to_villager(w, .Bram) }
+    if empty_plot(w) is .Some(at) { return Lead { doing: .Sow(crop.seed()), at } }
+    // Every plot is taken by something else: bring one of those to harvest first.
+    for other in inkvale.content.CROPS {
+        if other != crop { return towards_crop(w, other) }
+    }
+    to_villager(w, .Bram)
+}
+
+/// How to get more of an item: gather it, grow it, or make it, which may first need
+/// something else gathered.
+priv fn towards_item(w: World, item: inkvale.content.Item) -> Lead {
+    if item.grows_on() is .Some(plant) { return Lead { doing: .Gather(plant), at: nearest_plant(w, plant) } }
+    if item.harvested_from() is .Some(crop) { return towards_crop(w, crop) }
+    if item.made_by() is .Some(recipe) { return towards_recipe(w, recipe) }
+    // Seeds come from Bram.
+    to_villager(w, .Bram)
+}
+
+/// How to make a recipe: at the workbench when everything is at hand, else by getting
+/// what is missing first.
+priv fn towards_recipe(w: World, recipe: inkvale.content.Recipe) -> Lead {
+    for need in recipe.needs() {
+        if w.bag.count(need.item) < need.count { return towards_item(w, need.item) }
+    }
+    Lead { doing: .Make(recipe), at: w.zone.bench }
+}
+
+/// How to make an ask hold.
+priv fn towards_ask(w: World, ask: inkvale.content.Ask) -> Lead {
+    match ask {
+        .Bring { item, .. } => towards_item(w, item),
+        .Planted(_) => {
+            for seed in w.bag.seeds() {
+                if empty_plot(w) is .Some(at) { return Lead { doing: .Sow(seed), at } }
+            }
+            to_villager(w, .Bram)
+        }
+        .Drawn(stage) => {
+            // One stage at a time: the stage after the one the zone is at.
+            let next = w.stage.next() ?? stage
+            for need in next.cost() {
+                if w.bag.count(need.item) < need.count { return towards_item(w, need.item) }
+            }
+            Lead { doing: .Restore(next), at: w.zone.easel }
+        }
+        .RoseOnCan => towards_recipe(w, .CanRose),
+    }
+}
+
+/// What to do next: hand in a quest that is ready, else work on the first quest under
+/// way, else go and be given the next one. `.None` once every quest is finished.
+pub fn World.goal(w: World) -> Option<Goal> {
+    for quest in inkvale.content.QUESTS {
+        if w.progress(quest) == .Begun && w.quest_ready(quest) {
+            let lead = to_villager(w, quest.giver())
+            return .Some(Goal { quest, doing: lead.doing, at: lead.at })
+        }
+    }
+    for quest in inkvale.content.QUESTS {
+        if w.progress(quest) != .Begun { continue }
+        for ask in quest.asks() {
+            if w.holds(ask) { continue }
+            let lead = towards_ask(w, ask)
+            return .Some(Goal { quest, doing: lead.doing, at: lead.at })
+        }
+    }
+    for quest in inkvale.content.QUESTS {
+        if offered(w, quest) {
+            let lead = to_villager(w, quest.giver())
+            return .Some(Goal { quest, doing: lead.doing, at: lead.at })
+        }
+    }
+    .None
+}

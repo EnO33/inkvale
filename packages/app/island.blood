@@ -7,8 +7,10 @@ priv const IMPORT_KEY: str = "import"
 priv const EXPORT_NAME: str = "inkvale-save.json"
 /// Where the game an import replaced is kept, so a reload does not lose it.
 priv const BEFORE_IMPORT_KEY: str = "inkvale.save.before-import"
-/// The drawing moves this many stages per second when the player changes it.
-priv const STAGE_RATE: f32 = 1.5
+/// The drawing moves this many stages per second when the zone is restored.
+priv const STAGE_RATE: f32 = 0.6
+/// A goal this close is at hand: the HUD shows no way to go.
+priv const AT_HAND_M: f32 = 2.0
 
 /// Everything the island keeps between events.
 pub struct State {
@@ -32,9 +34,11 @@ pub struct State {
     pub may_save: bool
     /// The language the browser asks for, used until the player chooses one.
     pub browser_lang: inkvale.i18n.Lang
-    /// The stage the drawing is heading for, and where it is on the way there.
-    pub stage: inkvale.i18n.Stage
+    /// How far the picture has come towards the stage of the zone's drawing: 0 pencil,
+    /// 1 ink, 2 paint. It follows the zone's stage, so a restoration is seen happening.
     pub drawn: f32
+    /// The goal as the HUD last showed it.
+    pub pointer: Option<inkvale.ui.Pointer>
     pub time_s: f32
     pub meter: Meter
     /// The player has walked at least once, so the hint can go.
@@ -89,8 +93,8 @@ priv fn init(move _props: ()) -> State {
         settings: inkvale.persistence.Settings {},
         may_save: false,
         browser_lang: .En,
-        stage: .Paint,
-        drawn: 2.0,
+        drawn: 0.0,
+        pointer: .None,
         time_s: 0.0,
         meter: Meter {},
         walked: false,
@@ -215,6 +219,8 @@ priv fn adopt(mut s: State, move world: inkvale.sim.World) {
     s.camera = inkvale.render.Camera { yaw: s.pose.yaw, ..opening_camera(s.pose.at) }
     s.said = .None
     s.panel = .None
+    // A loaded game is shown as it was left, not restored again before the player's eyes.
+    s.drawn = s.world.stage.index().to_f32()
     s.target = .None
     s.stale = true
 }
@@ -341,6 +347,10 @@ priv fn notice_of(event: inkvale.sim.Event) -> Option<inkvale.i18n.Text> {
         .Said { .. } => .None,
         .Friendlier { who, level } => .Some(.Friendlier { who, level }),
         .Learned(recipe) => .Some(.Learned(recipe)),
+        .CanGiven => .Some(.CanGiven),
+        .QuestBegun(quest) => .Some(.QuestBegun(quest)),
+        .QuestDone(quest) => .Some(.QuestDone(quest)),
+        .Restored(stage) => .Some(.Restored(stage)),
         .Refused(why) => match why {
             .TooFar => .Some(.TooFar),
             .NotRipe => .Some(.NotRipe),
@@ -362,6 +372,7 @@ priv fn offer_text(offer: inkvale.sim.Offer) -> inkvale.i18n.Text {
         .Harvest(crop) => .Harvest(crop),
         .Craft => .UseBench,
         .Talk(who) => .TalkTo(who),
+        .Restore(stage) => .Restore(stage),
     }
 }
 
@@ -372,11 +383,7 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
         .OpenSettings => s.panel = toggled(s.panel, .Settings),
         .Close => s.panel = .None,
         .Sort => s.order = inkvale.ui.next_order(s.order),
-        .Drawing => s.stage = match s.stage {
-            .Sketch => .Ink,
-            .Ink => .Paint,
-            .Paint => .Sketch,
-        },
+        .OpenJournal => s.panel = toggled(s.panel, .Journal),
         .Graphics => {
             s.settings.graphics = match s.settings.graphics {
                 .Low => .High,
@@ -414,14 +421,6 @@ pub fn detail(graphics: inkvale.persistence.Graphics, dpr: f32) -> inkvale.rende
     match graphics {
         .High => inkvale.render.Detail { scale: std.f32.min(dpr, 2.0), shadow_px: 2048u32, directions: 8u32 },
         .Low => inkvale.render.Detail { scale: std.f32.min(dpr, 1.25), shadow_px: 1024u32, directions: 4u32 },
-    }
-}
-
-priv fn stage_number(stage: inkvale.i18n.Stage) -> f32 {
-    match stage {
-        .Sketch => 0.0,
-        .Ink => 1.0,
-        .Paint => 2.0,
     }
 }
 
@@ -468,7 +467,12 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     }
     key_turn(mut s.camera, s.keys.turn(), dt_s)
     follow(mut s.camera, s.pose, dt_s)
-    s.drawn = s.drawn + std.f32.clamp(stage_number(s.stage) - s.drawn, -STAGE_RATE * dt_s, STAGE_RATE * dt_s)
+    s.drawn = s.drawn + std.f32.clamp(s.world.stage.index().to_f32() - s.drawn, -STAGE_RATE * dt_s, STAGE_RATE * dt_s)
+    let pointer = pointer(s)
+    if pointer != s.pointer {
+        s.pointer = pointer
+        s.stale = true
+    }
 
     if !s.context_lost && e.vw > 0.0 && e.vh > 0.0 {
         let stick: Option<inkvale.render.Stick> = match s.pad.stick() {
@@ -485,6 +489,10 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
             stage: s.drawn,
             stick,
             mark: mark(s),
+            beacon: match s.world.goal() {
+                .Some(goal) => .Some(on_ground(s.world, goal.at)),
+                .None => .None,
+            },
             cast: s.cast.clone(),
         }
         cmds.gpu(STAGE, s.renderer.draw(s.world, view))
@@ -495,15 +503,72 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     s.stale = false
 }
 
+/// A spot of the ground as a point of the scene.
+priv fn on_ground(world: inkvale.sim.World, spot: inkvale.content.Spot) -> math.Vec3 {
+    math.Vec3 {
+        x: inkvale.render.metres(spot.x),
+        y: inkvale.render.metres(world.terrain.height_at(spot.x, spot.z)),
+        z: inkvale.render.metres(spot.z),
+    }
+}
+
 /// Where the mark of the current target lies on the ground.
 priv fn mark(s: State) -> Option<math.Vec3> {
     let .Some(target) = s.target else { return .None }
-    let spot = s.world.spot(target)
-    .Some(math.Vec3 {
-        x: inkvale.render.metres(spot.x),
-        y: inkvale.render.metres(s.world.terrain.height_at(spot.x, spot.z)),
-        z: inkvale.render.metres(spot.z),
+    .Some(on_ground(s.world, s.world.spot(target)))
+}
+
+/// What the goal says for a thing to do.
+priv fn doing_text(doing: inkvale.sim.Doing) -> inkvale.i18n.Text {
+    match doing {
+        .TalkTo(who) => .TalkTo(who),
+        .Gather(plant) => .Gather(plant),
+        .Make(recipe) => .GoalMake(recipe),
+        .Sow(seed) => .GoalSow(seed),
+        .Water => .GoalWater,
+        .Harvest(crop) => .Harvest(crop),
+        .Wait(crop) => .GoalWait(crop),
+        .Restore(stage) => .GoalRestore(stage),
+    }
+}
+
+/// The way to a point `(dx, dz)` away on the ground, in eighths of a turn clockwise
+/// from straight ahead of a camera looking along `yaw`.
+pub fn way_to(dx: f32, dz: f32, yaw: f32) -> u32 {
+    // Seen from behind, a positive turn of the camera is to the left on the screen.
+    let off = wrap_angle(yaw - std.f32.atan2(dx, dz))
+    let eighth = std.f32.floor(off / (std.f32.TAU / 8.0) + 0.5).to_i32()
+    ((eighth % 8i32 + 8i32) % 8i32).to_u32()
+}
+
+/// The goal as the HUD shows it: the way there on the screen, how far, what to do.
+priv fn pointer(s: State) -> Option<inkvale.ui.Pointer> {
+    let .Some(goal) = s.world.goal() else { return .None }
+    let dx = inkvale.render.metres(goal.at.x - s.world.player.x)
+    let dz = inkvale.render.metres(goal.at.z - s.world.player.z)
+    let far = std.f32.hypot(dx, dz)
+    .Some(inkvale.ui.Pointer {
+        way: if far <= AT_HAND_M { inkvale.ui.HERE } else { way_to(dx, dz, s.camera.yaw) },
+        metres: std.f32.floor(far + 0.5).to_u32(),
+        doing: doing_text(goal.doing),
     })
+}
+
+/// Every quest that has begun, with how much of what it asks to be brought is in the bag.
+priv fn journal(s: State) -> Vec<inkvale.ui.Entry> {
+    let entries: Vec<inkvale.ui.Entry> = []
+    for quest in inkvale.content.QUESTS {
+        let progress = s.world.progress(quest)
+        if progress == .Waiting { continue }
+        let brought: Vec<inkvale.ui.Brought> = []
+        for ask in quest.asks() {
+            if ask is .Bring { item, count } {
+                brought.push(inkvale.ui.Brought { item, have: std.num.min(s.world.bag.count(item), count), need: count })
+            }
+        }
+        entries.push(inkvale.ui.Entry { quest, done: progress == .Done, brought })
+    }
+    entries
 }
 
 /// The seeds the bag holds and how many of each.
@@ -543,7 +608,6 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         lang: s.lang(),
         fps: s.meter.fps,
         high: s.settings.graphics == .High,
-        stage: s.stage,
         hint: !s.walked,
         context_lost: s.context_lost,
         action: match s.target {
@@ -570,6 +634,8 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
             .Some(.Talk(who)) => s.world.takes_gift(who),
             _ => false,
         },
+        goal: s.pointer,
+        journal: journal(s),
     }
 }
 

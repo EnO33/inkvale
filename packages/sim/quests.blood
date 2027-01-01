@@ -1,0 +1,171 @@
+/// Quests: how far each has come, and what a talk with its giver does for it.
+namespace inkvale.sim
+
+/// How far a quest has come.
+@derive(Copy, Eq, Show)
+pub enum Progress {
+    /// Not begun: its giver has not offered it yet.
+    Waiting
+    Begun
+    Done
+}
+
+pub fn World.progress(w: World, quest: inkvale.content.Quest) -> Progress {
+    w.quests[quest.index()]
+}
+
+/// Whether a quest's giver would offer it now: it has not begun, and every quest it
+/// waits for is finished.
+priv fn offered(w: World, quest: inkvale.content.Quest) -> bool {
+    if w.progress(quest) != .Waiting { return false }
+    for earlier in quest.after() {
+        if w.progress(earlier) != .Done { return false }
+    }
+    true
+}
+
+/// How many plots have something growing in them.
+priv fn planted(w: World) -> u32 {
+    let count = 0u32
+    for i in 0..w.plots.len() {
+        if w.plots[i].planting.is_some() { count += 1u32 }
+    }
+    count
+}
+
+/// Whether what a quest asks for holds right now.
+pub fn World.holds(w: World, ask: inkvale.content.Ask) -> bool {
+    match ask {
+        .Bring { item, count } => w.bag.count(item) >= count,
+        .Planted(plots) => planted(w) >= plots,
+        .Drawn(stage) => w.stage.index() >= stage.index(),
+        .RoseOnCan => w.can == .Rose,
+    }
+}
+
+/// Whether everything a quest asks for holds, so that its giver would take it as done.
+pub fn World.quest_ready(w: World, quest: inkvale.content.Quest) -> bool {
+    for ask in quest.asks() {
+        if !w.holds(ask) { return false }
+    }
+    true
+}
+
+/// Gives the traveller something from a quest of `who`.
+priv fn grant(mut w: World, who: inkvale.content.Who, given: inkvale.content.Grant, mut events: Vec<Event>) {
+    match given {
+        .Items { item, count } => {
+            w.bag.add(item, count)
+            events.push(Event.Gained { item, count })
+        }
+        .Teach(recipe) => if w.learn(recipe) { events.push(Event.Learned(recipe)) },
+        .Can => if w.can == .Missing {
+            w.can = .Plain
+            events.push(Event.CanGiven)
+        },
+        .Friendship(points) => befriend(mut w, who.index(), points, mut events),
+    }
+}
+
+priv fn begin(mut w: World, quest: inkvale.content.Quest, mut events: Vec<Event>) {
+    w.quests[quest.index()] = .Begun
+    events.push(Event.QuestBegun(quest))
+    for given in quest.hands_over() { grant(mut w, quest.giver(), given, mut events) }
+}
+
+/// Finishes a quest whose asks hold: the giver keeps what was brought and gives the rewards.
+priv fn finish(mut w: World, quest: inkvale.content.Quest, mut events: Vec<Event>) {
+    for ask in quest.asks() {
+        if ask is .Bring { item, count } { let _ = w.bag.take(item, count) }
+    }
+    w.quests[quest.index()] = .Done
+    events.push(Event.QuestDone(quest))
+    for given in quest.rewards() { grant(mut w, quest.giver(), given, mut events) }
+}
+
+/// Hands the traveller what a begun quest cannot be done without, if they have lost it:
+/// a can, or seeds when neither the bag nor the garden holds enough to grow what is
+/// asked. No quest can be left impossible by giving things away.
+priv fn top_up(mut w: World, quest: inkvale.content.Quest, mut events: Vec<Event>) {
+    for ask in quest.asks() {
+        let short: Option<inkvale.content.Need> = match ask {
+            .Planted(plots) => {
+                let seeds = w.bag.count(.RadishSeed) + w.bag.count(.PeaSeed)
+                if planted(w) + seeds < plots { .Some(inkvale.content.Need { item: .RadishSeed, count: plots - planted(w) - seeds }) } else { .None }
+            }
+            .Bring { item, count } => match item.harvested_from() {
+                .Some(crop) => {
+                    let growing = 0u32
+                    for i in 0..w.plots.len() {
+                        if w.plots[i].planting is .Some(planting) {
+                            if planting.crop == crop { growing += crop.harvest() }
+                        }
+                    }
+                    let coming = w.bag.count(item) + growing + w.bag.count(crop.seed()) * crop.harvest()
+                    if coming < count { .Some(inkvale.content.Need { item: crop.seed(), count: (count - coming + crop.harvest() - 1u32) / crop.harvest() }) } else { .None }
+                }
+                .None => .None,
+            },
+            _ => .None,
+        }
+        let .Some(need) = short else { continue }
+        grant(mut w, quest.giver(), .Can, mut events)
+        grant(mut w, quest.giver(), .Items { item: need.item, count: need.count }, mut events)
+    }
+}
+
+/// What a talk with `who` does for their quests, and what they say about it: a quest
+/// that is ready is finished, else one under way is recalled, else the next is begun.
+/// `.None` when they have no quest to speak of.
+priv fn quest_talk(mut w: World, who: inkvale.content.Who, mut events: Vec<Event>) -> Option<inkvale.content.Line> {
+    for quest in inkvale.content.QUESTS {
+        if quest.giver() != who || w.progress(quest) != .Begun || !w.quest_ready(quest) { continue }
+        finish(mut w, quest, mut events)
+        return .Some(.Quest { quest, beat: .Thanks })
+    }
+    for quest in inkvale.content.QUESTS {
+        if quest.giver() != who || w.progress(quest) != .Begun { continue }
+        top_up(mut w, quest, mut events)
+        return .Some(.Quest { quest, beat: .Remind })
+    }
+    for quest in inkvale.content.QUESTS {
+        if quest.giver() != who || !offered(w, quest) { continue }
+        begin(mut w, quest, mut events)
+        if !quest.asks().is_empty() { return .Some(.Quest { quest, beat: .Ask }) }
+        finish(mut w, quest, mut events)
+        return .Some(.Quest { quest, beat: .Thanks })
+    }
+    .None
+}
+
+/// On a first meeting a villager only says hello; a quest of theirs that asks for
+/// nothing is begun and finished by the meeting itself.
+priv fn quest_of_meeting(mut w: World, who: inkvale.content.Who, mut events: Vec<Event>) {
+    for quest in inkvale.content.QUESTS {
+        if quest.giver() != who || !offered(w, quest) || !quest.asks().is_empty() { continue }
+        begin(mut w, quest, mut events)
+        finish(mut w, quest, mut events)
+    }
+}
+
+/// The stage the easel would bring the zone to now: the next one, when the bag holds
+/// what it costs.
+pub fn World.can_restore(w: World) -> Option<inkvale.content.Stage> {
+    let .Some(next) = w.stage.next() else { return .None }
+    for need in next.cost() {
+        if w.bag.count(need.item) < need.count { return .None }
+    }
+    .Some(next)
+}
+
+priv fn restore(mut w: World) -> Vec<Event> {
+    if !reaches(w, w.zone.easel.x, w.zone.easel.z) { return refused(.TooFar) }
+    let .Some(next) = w.stage.next() else { return refused(.NothingThere) }
+    let .Some(stage) = w.can_restore() else { return refused(.Lacking) }
+    for need in next.cost() {
+        let _ = w.bag.take(need.item, need.count)
+    }
+    w.stage = stage
+    w.restored_at = w.tick
+    [Event.Restored(stage)]
+}

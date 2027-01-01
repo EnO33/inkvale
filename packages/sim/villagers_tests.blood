@@ -1,8 +1,10 @@
 namespace inkvale.sim
 
-/// A world whose traveller stands in front of `who`.
+/// A world whose traveller stands in front of `who`, with every quest already
+/// finished so that talks are only talks.
 priv fn facing(who: inkvale.content.Who) -> World {
     let world = World.new(inkvale.content.MEADOW)
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
     let body = world.villagers[who.index()].body
     world.put_player(Player { x: body.x, z: body.z + 1100i32 })
     world

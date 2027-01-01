@@ -2,14 +2,6 @@
 /// variant, so a sentence is always written whole, in each language's own word order.
 namespace inkvale.i18n
 
-/// How far the drawing has come: the three states a place in the valley goes through.
-@derive(Copy, Eq, Show)
-pub enum Stage {
-    Sketch
-    Ink
-    Paint
-}
-
 /// The orders the bag can be listed in.
 @derive(Copy, Eq, Show)
 pub enum BagOrder {
@@ -29,8 +21,6 @@ pub enum Text {
     FrameRate { fps: u32 }
     /// The button that changes the graphics detail, showing the detail in use.
     Graphics { high: bool }
-    /// The button that walks the drawing through its stages, showing the stage in view.
-    Drawing { stage: Stage }
     /// Shown until the player first moves.
     WalkHint
     /// Shown while the browser has taken the graphics context away.
@@ -82,6 +72,34 @@ pub enum Text {
     Friendlier { who: inkvale.content.Who, level: u32 }
     /// A notice that a recipe was learned.
     Learned { recipe: inkvale.content.Recipe }
+    /// The button and title of the journal, and its headings and empty states.
+    Journal
+    UnderWay
+    Finished
+    NoQuests
+    AllDone
+    /// A quest's title, and what it asks, as the journal lists them.
+    QuestTitle { quest: inkvale.content.Quest }
+    QuestAsk { quest: inkvale.content.Quest }
+    /// How much of an asked item is in the bag, such as "twigs: 2 of 3".
+    Have { item: inkvale.content.Item, have: u32, need: u32 }
+    /// Notices: a quest began, a quest was finished, a can was handed over, the zone's
+    /// drawing reached a stage.
+    QuestBegun { quest: inkvale.content.Quest }
+    QuestDone { quest: inkvale.content.Quest }
+    CanGiven
+    Restored { stage: inkvale.content.Stage }
+    /// The action button beside the easel.
+    Restore { stage: inkvale.content.Stage }
+    /// What the goal says when it is none of the action labels: make, sow, water,
+    /// wait for a crop, restore at the easel.
+    GoalMake { recipe: inkvale.content.Recipe }
+    GoalSow { seed: inkvale.content.Item }
+    GoalWater
+    GoalWait { crop: inkvale.content.Crop }
+    GoalRestore { stage: inkvale.content.Stage }
+    /// How far away the goal is.
+    Away { metres: u32 }
     /// A notice that a plant has nothing to pick yet.
     NotRipe
     /// A notice that something is out of reach.

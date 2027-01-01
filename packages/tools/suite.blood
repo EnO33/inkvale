@@ -92,11 +92,25 @@ priv fn check_picture(mut b: Browser, mut r: Report)
     let scale = std.num.min(b.scale, 2u32)
     let fits = width == (VIEW_WIDTH * scale).to_f64() && height == (VIEW_HEIGHT * scale).to_f64()
     r.check(fits, "canvas backing store is ${width.to_i64()}x${height.to_i64()} (viewport x pixel ratio, at most 2)")
-    let picture = b.eval(PICTURE)?
-    let colours = try { picture.at(0)?.as_f64() ?? 0.0 } catch { std.NotFound { .. } => 0.0 }
-    let red = try { picture.at(1)?.as_f64() ?? 0.0 } catch { std.NotFound { .. } => 0.0 }
-    r.check(colours > 300.0, "the scene is drawn (${colours.to_i64()} distinct colours)")
-    r.check(red > 150.0, "the character's red coat is in view (${red.to_i64()} pixels)")
+    let colours = distinct_colours(mut b)?
+    r.check(colours > 60.0, "the scene is drawn (${colours.to_i64()} distinct colours)")
+}
+
+/// How many distinct colours the canvas shows, and how many pixels of coat red.
+priv fn picture(mut b: Browser) -> (f64, f64)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let found = b.eval(PICTURE)?
+    let colours = try { found.at(0)?.as_f64() ?? 0.0 } catch { std.NotFound { .. } => 0.0 }
+    let red = try { found.at(1)?.as_f64() ?? 0.0 } catch { std.NotFound { .. } => 0.0 }
+    (colours, red)
+}
+
+priv fn distinct_colours(mut b: Browser) -> f64
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let (colours, _) = picture(mut b)?
+    colours
 }
 
 /// Replays the depth probe through the adapter the page loaded.
@@ -129,7 +143,7 @@ priv fn check_frame_cost(mut b: Browser, mut r: Report)
 priv fn check_layout(mut b: Browser, mut r: Report)
     needs { std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
     fails { Stuck } {
-    let inside = b.holds(r#"[...document.querySelectorAll(".hud__button, .hud__fps, .notice, .panel, .panel__button, .act")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })"#)?
+    let inside = b.holds(r#"[...document.querySelectorAll(".hud__button, .hud__fps, .goal, .notice, .panel, .panel__button, .act")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })"#)?
     r.check(inside, "the HUD fits the 390x844 viewport")
     let reachable = b.holds(r#"[...document.querySelectorAll(".hud__button, .panel__button, .act")].every(e => e.getBoundingClientRect().height >= 44)"#)?
     r.check(reachable, "every button is at least 44 pixels tall")
@@ -141,6 +155,8 @@ pub fn test_game(mut b: Browser, mut r: Report, site: str)
     fails { Stuck } {
     open_game(mut b, site)?
     r.check(b.holds(hud_says("FPS"))?, "a browser that asks for English gets English")
+    b.wait_for(hud_says("Talk to Maren"), 5000, "the goal is on screen from the start")?
+    r.check(b.holds(r#"/\d+ m/.test(document.querySelector(".goal")?.textContent ?? "")"#)?, "the goal says how far away it is")
     check_picture(mut b, mut r)?
     check_depth(mut b, mut r)?
     check_layout(mut b, mut r)?
@@ -155,6 +171,13 @@ pub fn test_game(mut b: Browser, mut r: Report, site: str)
     b.wait_for(r#"!document.querySelector(".notice")"#, 10000, "the character walks and the hint goes")?
     b.touch("touchEnd", [])?
     r.check(true, "a touch drag walks the character")
+
+    // The journal: nothing has been asked yet.
+    press(mut b, "open-journal")?
+    b.wait_for(hud_says("they have things to ask of you"), 5000, "the journal opens")?
+    check_layout(mut b, mut r)?
+    press(mut b, "panel__close")?
+    b.wait_for(r#"!document.querySelector(".panel")"#, 5000, "the journal closes")?
 
     // The bag: empty at first, and its order can be changed.
     press(mut b, "open-bag")?
@@ -171,9 +194,6 @@ pub fn test_game(mut b: Browser, mut r: Report, site: str)
     press(mut b, "set-graphics")?
     b.wait_for(hud_says("Graphics: low"), 5000, "graphics switch to low")?
     r.check(b.text(STORED_SETTINGS)?.contains("\"graphics\":\"low\""), "the graphics choice is saved")
-    press(mut b, "set-drawing")?
-    b.wait_for(hud_says("Pencil"), 5000, "the drawing goes back to pencil")?
-    r.check(true, "the drawing button walks through the stages")
     press(mut b, "set-language")?
     b.wait_for(hud_says("images/s"), 5000, "the HUD switches to French")?
     r.check(b.text("document.documentElement.lang")? == "fr", "the page is marked as French")
@@ -198,6 +218,7 @@ priv fn game_by_the_reeds() -> str {
         world.put_player(inkvale.sim.Player { x: world.nodes[i].x + 500i32, z: world.nodes[i].z })
         break
     }
+    world.stage = .Paint
     inkvale.persistence.encode_world(world)
 }
 
@@ -213,6 +234,9 @@ pub fn test_foraging(mut b: Browser, mut r: Report, site: str)
     open_game(mut b, site)?
     b.wait_for(hud_says("Cut reeds"), 10000, "the stored game is loaded beside the reeds")?
     r.check(true, "a stored game is played where it was left")
+    let (colours, red) = picture(mut b)?
+    r.check(colours > 300.0, "a painted meadow is drawn in colour (${colours.to_i64()} distinct colours)")
+    r.check(red > 150.0, "the traveller's red coat is in view (${red.to_i64()} pixels)")
     check_layout(mut b, mut r)?
     press(mut b, "act")?
     b.wait_for(hud_says("+1 reed"), 5000, "picking is announced")?
@@ -240,6 +264,7 @@ priv fn game_in_the_garden() -> str {
     world.bag.add(.RadishSeed, 2u32)
     world.plots[0].planting = .Some(inkvale.sim.Planting { crop: .Radish, stage: inkvale.content.Crop.Radish.stages(), watered: false, grows_at: 0 })
     world.plots[1].planting = .Some(inkvale.sim.Planting { crop: .Peas, stage: 2u32, watered: true, grows_at: 100000 })
+    world.stage = .Paint
     inkvale.persistence.encode_world(world)
 }
 
@@ -306,6 +331,9 @@ priv fn game_with_bram() -> str {
     let bram = world.villagers[inkvale.content.Who.Bram.index()].body
     world.put_player(inkvale.sim.Player { x: bram.x + 300i32, z: bram.z + 1200i32, face_x: 0i32, face_z: -1000i32 })
     world.bag.add(.Radish, 2u32)
+    world.stage = .Paint
+    // Quests have their own suite: here a talk is only a talk.
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
     inkvale.persistence.encode_world(world)
 }
 
@@ -335,6 +363,74 @@ pub fn test_villagers(mut b: Browser, mut r: Report, site: str)
     r.phase("villagers")
 }
 
+/// A saved game in which the traveller stands in front of Maren, who has asked for twigs
+/// and reeds, with exactly what she asked for.
+priv fn game_with_a_quest_ready() -> str {
+    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    let maren = world.villagers[inkvale.content.Who.Maren.index()].body
+    world.put_player(inkvale.sim.Player { x: maren.x, z: maren.z - 1200i32 })
+    world.villagers[inkvale.content.Who.Maren.index()].met = true
+    world.quests[inkvale.content.Quest.FirstLines.index()] = .Done
+    world.quests[inkvale.content.Quest.MeadowGives.index()] = .Begun
+    world.bag.add(.Twig, 3u32)
+    world.bag.add(.Reed, 2u32)
+    inkvale.persistence.encode_world(world)
+}
+
+/// A saved game in which the traveller stands at the easel with two bottles of ink,
+/// Maren having asked for the meadow to be inked.
+priv fn game_at_the_easel() -> str {
+    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    world.put_player(inkvale.sim.Player { x: world.zone.easel.x - 900i32, z: world.zone.easel.z - 900i32 })
+    world.villagers[inkvale.content.Who.Maren.index()].met = true
+    for quest in [inkvale.content.Quest.FirstLines, inkvale.content.Quest.MeadowGives, inkvale.content.Quest.SteadyHand] {
+        world.quests[quest.index()] = .Done
+    }
+    world.quests[inkvale.content.Quest.InkSurvey.index()] = .Begun
+    world.bag.add(.Ink, 2u32)
+    inkvale.persistence.encode_world(world)
+}
+
+/// Quests by touch, from stored games: a quest is handed in and the next goal appears;
+/// the meadow is inked at the easel and the picture changes.
+pub fn test_quests(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_with_a_quest_ready())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Talk to Maren"), 10000, "a ready quest points back at its giver")?
+    press(mut b, "open-journal")?
+    b.wait_for(hud_says("twigs: 3 of 3"), 5000, "the journal counts what has been brought")?
+    r.check(b.holds(hud_says("Bring Maren 3 twigs and 2 reeds"))?, "the journal says what the quest asks")
+    check_layout(mut b, mut r)?
+    press(mut b, "panel__close")?
+    press(mut b, "act")?
+    b.wait_for(hud_says("twisted so, make twine"), 5000, "Maren thanks the traveller")?
+    r.check(b.holds(hud_says("Quest finished: What the meadow gives"))?, "finishing a quest is announced")
+    r.check(b.holds(hud_says("New recipe: twine"))?, "the quest's reward is announced")
+    b.wait_for("(${STORED_GAME}).includes('\"meadow-gives\":\"done\"')", 8000, "the quest is saved")?
+    r.check(!b.text(STORED_GAME)?.contains("\"twig\""), "the giver keeps what was brought")
+    b.screenshot("target/quests.png")?
+
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_at_the_easel())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Ink the meadow"), 10000, "the easel offers to ink the meadow")?
+    let pencil = distinct_colours(mut b)?
+    press(mut b, "act")?
+    b.wait_for(hud_says("The meadow is inked!"), 5000, "the inking is announced")?
+    b.wait_for(hud_says("Talk to Maren"), 5000, "the goal turns to handing the quest in")?
+    // The picture takes a couple of seconds to go from pencil to ink.
+    std.time.sleep(std.time.millis(2500))
+    let inked = distinct_colours(mut b)?
+    r.check(inked > pencil, "the inked meadow shows more than the pencil one (${pencil.to_i64()} to ${inked.to_i64()} colours)")
+    b.wait_for("(${STORED_GAME}).includes('\"stage\":\"ink\"')", 8000, "the stage is saved")?
+    r.check(true, "the meadow is inked by touch and stays inked")
+    b.screenshot("target/inked.png")?
+    r.phase("quests")
+}
+
 /// A browser that asks for French gets French before the player chooses anything.
 pub fn test_french(mut b: Browser, mut r: Report, site: str)
     needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
@@ -352,25 +448,28 @@ pub fn test_french(mut b: Browser, mut r: Report, site: str)
     r.phase("french page")
 }
 
-/// The stages a reference picture is taken at, by how many presses of the drawing
-/// button reach them from the painted stage.
-priv const SHOTS: [(str, u32); 3] = [("paint", 0u32), ("pencil", 1u32), ("ink", 2u32)]
+/// A saved game that shows the clearing at a stage of its drawing, with things growing.
+priv fn game_at_stage(stage: inkvale.content.Stage) -> str {
+    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    world.put_player(inkvale.sim.Player { x: 1200i32, z: -5200i32 })
+    world.stage = stage
+    world.plots[1].planting = .Some(inkvale.sim.Planting { crop: .Peas, stage: 3u32, watered: true, grows_at: 100000 })
+    world.plots[4].planting = .Some(inkvale.sim.Planting { crop: .Radish, stage: 3u32, watered: false, grows_at: 0 })
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    inkvale.persistence.encode_world(world)
+}
 
-/// Takes the reference pictures of the site at `site`: `DIR/PREFIX-paint.jpg` and so on.
+/// Takes the reference pictures of the site at `site`: `DIR/PREFIX-pencil.jpg` and so on.
 /// Nothing is checked here: the pictures are for a person.
 pub fn take_shots(mut b: Browser, site: str, dir: str, prefix: str)
     needs { std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
     fails { Stuck } {
-    for i in 0..SHOTS.len() {
-        let (name, presses) = SHOTS[i]
-        b.goto("${site}/")?
-        let _ = b.eval("localStorage.clear()")?
+    for stage in [inkvale.content.Stage.Pencil, inkvale.content.Stage.Ink, inkvale.content.Stage.Paint] {
+        b.goto("${site}/no-such-page")?
+        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_at_stage(stage))})")?
         open_game(mut b, site)?
-        press(mut b, "open-settings")?
-        for _ in 0..presses { press(mut b, "set-drawing")? }
-        press(mut b, "panel__close")?
-        // Let the drawing settle into its stage and the wind move the trees.
+        // Let the wind move the trees and the villagers settle.
         std.time.sleep(std.time.millis(3000))
-        b.screenshot("${dir}/${prefix}-${name}.jpg")?
+        b.screenshot("${dir}/${prefix}-${stage.key()}.jpg")?
     }
 }

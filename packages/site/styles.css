@@ -107,10 +107,11 @@ body {
   font-weight: 600;
 }
 
+/* Notices sit under the goal, where no panel covers them. */
 .notices {
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 24px);
+  top: calc(env(safe-area-inset-top) + 104px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -239,4 +240,50 @@ body {
   padding: 8px 12px;
   border-left: 3px solid var(--ink);
   font-size: 1.08em;
+}
+
+/* The goal: always on screen, under the top bar. */
+.goal {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 60px);
+  left: calc(env(safe-area-inset-left) + 10px);
+  max-width: calc(100% - 20px);
+  margin: 0;
+  padding: 5px 11px;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  border: 1.5px solid var(--ink);
+  border-radius: 11px 13px 10px 12px;
+  background: #fbe2a4;
+  pointer-events: none;
+}
+
+.goal__way {
+  font-size: 1.25em;
+  font-weight: 700;
+}
+
+.goal__far {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.quest {
+  align-self: stretch;
+  padding: 6px 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px 8px 11px 9px;
+}
+
+.quest p {
+  margin: 0;
+}
+
+.quest__title {
+  font-weight: 600;
+}
+
+.quest__have {
+  font-variant-numeric: tabular-nums;
 }

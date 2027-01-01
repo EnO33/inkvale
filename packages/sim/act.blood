@@ -16,6 +16,7 @@ pub enum Target {
     Plot { index: u64 }
     Bench
     Villager { who: inkvale.content.Who }
+    Easel
 }
 
 /// Something the player asks the traveller to do.
@@ -28,6 +29,8 @@ pub enum Command {
     Craft { recipe: inkvale.content.Recipe }
     Talk { who: inkvale.content.Who }
     Give { who: inkvale.content.Who, item: inkvale.content.Item }
+    /// Bring the zone's drawing to its next stage, at the easel.
+    Restore
 }
 
 /// Why a command did nothing.
@@ -64,6 +67,12 @@ pub enum Event {
     Friendlier { who: inkvale.content.Who, level: u32 }
     /// The traveller was taught a recipe.
     Learned { recipe: inkvale.content.Recipe }
+    /// The traveller was handed a watering can.
+    CanGiven
+    QuestBegun { quest: inkvale.content.Quest }
+    QuestDone { quest: inkvale.content.Quest }
+    /// The zone's drawing reached a stage.
+    Restored { stage: inkvale.content.Stage }
     Refused { why: Refusal }
 }
 
@@ -93,6 +102,7 @@ pub fn World.target(w: World) -> Option<Target> {
     for i in 0..w.villagers.len() {
         near.push(Near { target: .Villager(w.villagers[i].who), x: w.villagers[i].body.x, z: w.villagers[i].body.z })
     }
+    if w.can_restore().is_some() { near.push(Near { target: .Easel, x: w.zone.easel.x, z: w.zone.easel.z }) }
     let best: Option<Target> = .None
     let nearest = REACH_MM.to_i64() + 1i64
     for i in 0..near.len() {
@@ -112,6 +122,7 @@ pub fn World.spot(w: World, target: Target) -> inkvale.content.Spot {
         .Plot(index) => inkvale.content.Spot { x: w.plots[index].x, z: w.plots[index].z },
         .Bench => w.zone.bench,
         .Villager(who) => inkvale.content.Spot { x: w.villagers[who.index()].body.x, z: w.villagers[who.index()].body.z },
+        .Easel => w.zone.easel,
     }
 }
 
@@ -125,6 +136,7 @@ pub enum Offer {
     /// Use the workbench: the player chooses what to make.
     Craft
     Talk { who: inkvale.content.Who }
+    Restore { stage: inkvale.content.Stage }
 }
 
 /// What can be done with a target right now, if anything still can.
@@ -139,6 +151,10 @@ pub fn World.offer(w: World, target: Target) -> Option<Offer> {
         },
         .Bench => .Some(.Craft),
         .Villager(who) => .Some(.Talk(who)),
+        .Easel => match w.can_restore() {
+            .Some(stage) => .Some(.Restore(stage)),
+            .None => .None,
+        },
     }
 }
 
@@ -158,6 +174,7 @@ pub fn World.command(w: World, target: Target) -> Option<Command> {
         },
         .Bench => .None,
         .Villager(who) => .Some(.Talk(who)),
+        .Easel => .Some(.Restore),
     }
 }
 
@@ -172,6 +189,7 @@ pub fn World.apply(mut w: World, command: Command) -> Vec<Event> {
         .Craft(recipe) => craft(mut w, recipe),
         .Talk(who) => talk(mut w, who),
         .Give { who, item } => give(mut w, who, item),
+        .Restore => restore(mut w),
     }
 }
 

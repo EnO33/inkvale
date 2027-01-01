@@ -89,6 +89,11 @@ pub struct World {
     /// Which recipes the traveller knows, in the order of `inkvale.content.RECIPES`.
     pub known: Vec<bool>
     pub skills: Skills
+    /// How far each quest has come, in the order of `inkvale.content.QUESTS`.
+    pub quests: Vec<Progress>
+    /// How far the drawing of the zone has come, and the tick it last advanced at.
+    pub stage: inkvale.content.Stage
+    pub restored_at: u64
     pub tick: u64
 }
 
@@ -109,6 +114,9 @@ pub fn World.new(zone: inkvale.content.Zone) -> World {
         can: .Missing,
         known: Vec.filled(inkvale.content.RECIPES.len(), false),
         skills: Skills.new(),
+        quests: Vec.filled(inkvale.content.QUESTS.len(), Progress.Waiting),
+        stage: .Pencil,
+        restored_at: 0,
         tick: 0,
     }
 }

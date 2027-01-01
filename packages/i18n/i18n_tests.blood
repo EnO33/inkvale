@@ -4,7 +4,7 @@ namespace inkvale.i18n
 priv fn every_text() -> Vec<Text> {
     let texts: Vec<Text> = [
         .Title, .Tagline, .SceneLabel, .FrameRate(60u32), .Graphics(true), .Graphics(false),
-        .Drawing(.Sketch), .Drawing(.Ink), .Drawing(.Paint), .WalkHint, .ContextLost,
+        .WalkHint, .ContextLost, .Journal, .UnderWay, .Finished, .NoQuests, .AllDone, .CanGiven, .GoalWater, .Away(12u32),
         .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
         .Sow, .Water, .Watered(1u32), .Watered(3u32), .NoCan, .NothingToWater, .SeedChoice,
         .UseBench, .Workbench, .NoRecipes, .CanFitted, .Lacking, .Skills,
@@ -20,6 +20,7 @@ priv fn every_text() -> Vec<Text> {
     for recipe in inkvale.content.RECIPES {
         texts.push(.Recipe(recipe))
         texts.push(.Learned(recipe))
+        texts.push(.GoalMake(recipe))
     }
     for who in inkvale.content.VILLAGERS {
         texts.push(.TalkTo(who))
@@ -33,7 +34,24 @@ priv fn every_text() -> Vec<Text> {
             texts.push(.SkillLevel { skill, level })
         }
     }
+    for quest in inkvale.content.QUESTS {
+        texts.push(.QuestTitle(quest))
+        texts.push(.QuestAsk(quest))
+        texts.push(.QuestBegun(quest))
+        texts.push(.QuestDone(quest))
+        for beat in [inkvale.content.Beat.Ask, inkvale.content.Beat.Remind, inkvale.content.Beat.Thanks] {
+            texts.push(.Line { who: quest.giver(), line: .Quest { quest, beat } })
+        }
+    }
+    for stage in [inkvale.content.Stage.Pencil, inkvale.content.Stage.Ink, inkvale.content.Stage.Paint] {
+        texts.push(.Restored(stage))
+        texts.push(.Restore(stage))
+        texts.push(.GoalRestore(stage))
+    }
     for crop in inkvale.content.CROPS {
+        texts.push(.GoalWait(crop))
+        texts.push(.GoalSow(crop.seed()))
+        texts.push(.Have { item: crop.gives(), have: 1u32, need: 3u32 })
         texts.push(.Harvest(crop))
         texts.push(.Sown(crop))
         texts.push(.Stock { item: crop.seed(), count: 2u32 })
@@ -76,7 +94,7 @@ test "no text is empty in any language" {
 }
 
 test "french and english word their sentences differently" {
-    let texts: Vec<Text> = [.Tagline, .SceneLabel, .FrameRate(30u32), .Graphics(true), .Drawing(.Ink), .WalkHint, .ContextLost]
+    let texts: Vec<Text> = [.Tagline, .SceneLabel, .FrameRate(30u32), .Graphics(true), .Restore(.Ink), .WalkHint, .ContextLost]
     for text in texts {
         assert Lang.En.say(text) != Lang.Fr.say(text)
     }
@@ -157,6 +175,44 @@ test "every level above the first says what it brings" {
                 assert lang.say(.SkillUp { skill, level }).contains(":")
             }
             assert !lang.say(.SkillUp { skill, level: 1u32 }).contains(":")
+        }
+    }
+}
+
+test "what a quest asks to be brought is listed in the journal with its numbers" {
+    let numbers = 0u32
+    for lang in LANGS {
+        for quest in inkvale.content.QUESTS {
+            for ask in quest.asks() {
+                let .Bring { count, .. } = ask else { continue }
+                if count == 1u32 { continue }
+                numbers += 1u32
+                assert lang.say(.QuestAsk(quest)).contains("${count} ")
+            }
+        }
+    }
+    assert numbers > 0u32
+}
+
+test "every quest has its own title, in both languages" {
+    for lang in LANGS {
+        for i in 0..inkvale.content.QUESTS.len() {
+            for j in (i + 1)..inkvale.content.QUESTS.len() {
+                assert lang.say(.QuestTitle(inkvale.content.QUESTS[i])) != lang.say(.QuestTitle(inkvale.content.QUESTS[j]))
+            }
+        }
+    }
+}
+
+test "a quest is asked, recalled and thanked for in three different sentences" {
+    for lang in LANGS {
+        for quest in inkvale.content.QUESTS {
+            if quest.asks().is_empty() { continue }
+            let who = quest.giver()
+            let ask = lang.say(.Line { who, line: .Quest { quest, beat: .Ask } })
+            let remind = lang.say(.Line { who, line: .Quest { quest, beat: .Remind } })
+            let thanks = lang.say(.Line { who, line: .Quest { quest, beat: .Thanks } })
+            assert ask != remind && remind != thanks && ask != thanks
         }
     }
 }

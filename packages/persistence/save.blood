@@ -12,10 +12,12 @@
 /// Version 2: adds the watering can and the garden's plots.
 /// Version 3: adds the recipes the traveller knows and the experience of each skill.
 /// Version 4: adds the villagers: friendship, and what was said and given when.
+/// Version 5: adds the quests and the stage of the zone's drawing. Older saves come
+/// from a time when the meadow was always painted, so they load as painted.
 namespace inkvale.persistence
 
 /// The version `encode_world` writes.
-pub const SAVE_VERSION: u64 = 4
+pub const SAVE_VERSION: u64 = 5
 
 /// Where the game lives in the browser's local storage, and where a save that could
 /// not be read is set aside before a new game overwrites it.
@@ -65,6 +67,18 @@ pub fn encode_world(w: inkvale.sim.World) -> str {
         let v = w.villagers[i]
         if i > 0 { out.push(",") }
         out.push("\"${v.who.key()}\":{\"friendship\":${v.friendship},\"met\":${v.met},\"talked\":${v.talked_day},\"gifted\":${v.gifted_day},\"chats\":${v.chats}}")
+    }
+    out.push("},\"stage\":\"${w.stage.key()}\",\"restored_at\":${w.restored_at},\"quests\":{")
+    let first_quest = true
+    for quest in inkvale.content.QUESTS {
+        let word = match w.progress(quest) {
+            .Waiting => continue,
+            .Begun => "begun",
+            .Done => "done",
+        }
+        if !first_quest { out.push(",") }
+        out.push("\"${quest.key()}\":\"${word}\"")
+        first_quest = false
     }
     out.push("}}")
     out
@@ -131,7 +145,31 @@ priv fn read_world(root: std.json.Cursor, zone: inkvale.content.Zone) -> inkvale
         w.villagers[i].body = inkvale.sim.Player { x: at.x, z: at.z }
     }
     if version >= 4 { read_villagers(mut w, root.field("villagers")?)? }
+    if version >= 5 {
+        w.stage = read_stage(root.field("stage")?.as_str()?)?
+        w.restored_at = root.field("restored_at")?.as_u64()?
+        let quests = root.field("quests")?
+        for quest in inkvale.content.QUESTS {
+            w.quests[quest.index()] = match quests.opt_str(quest.key())? {
+                .None => .Waiting,
+                .Some("begun") => .Begun,
+                .Some("done") => .Done,
+                .Some(_) => fail .Unreadable,
+            }
+        }
+    } else {
+        w.stage = .Paint
+    }
     w
+}
+
+priv fn read_stage(key: str) -> inkvale.content.Stage fails { LoadError } {
+    match key {
+        "pencil" => .Pencil,
+        "ink" => .Ink,
+        "paint" => .Paint,
+        _ => fail .Unreadable,
+    }
 }
 
 /// Reads each villager's friendship and days. A villager the save does not list is a

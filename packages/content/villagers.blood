@@ -154,6 +154,8 @@ pub enum Line {
     Thanks { taste: Taste }
     /// The answer to a second gift on the same day.
     Enough
+    /// A moment of one of their quests.
+    Quest { quest: Quest, beat: Beat }
 }
 
 pub const CHAT_TURNS: u32 = 3u32

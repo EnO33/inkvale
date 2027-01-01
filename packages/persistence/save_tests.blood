@@ -23,6 +23,10 @@ priv fn played() -> inkvale.sim.World {
     w.villagers[1].met = true
     w.villagers[1].talked_day = 1
     w.villagers[1].chats = 2u32
+    w.quests[inkvale.content.Quest.FirstLines.index()] = .Done
+    w.quests[inkvale.content.Quest.MeadowGives.index()] = .Begun
+    w.stage = .Ink
+    w.restored_at = 4242
     w.tick += 12345
     w
 }
@@ -50,13 +54,15 @@ test "a game survives being saved and loaded" {
     let bram = after.villagers[1]
     assert bram.friendship == 27u32 && bram.met && bram.talked_day == 1 && bram.chats == 2u32 && bram.level() == 2u32
     assert !after.villagers[0].met
+    assert after.quests == before.quests && after.progress(.MeadowGives) == .Begun && after.progress(.SteadyHand) == .Waiting
+    assert after.stage == .Ink && after.restored_at == 4242
     assert encode_world(after) == encode_world(before)
 }
 
 test "a new game is written as this text, which every later version must still read" {
     let text = encode_world(meadow())
-    assert text.starts_with("{\"version\":4,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[0,0,")
-    assert text.ends_with(",0],\"can\":\"none\",\"plots\":[null,null,null,null,null,null],\"recipes\":[],\"skills\":{\"foraging\":0,\"farming\":0,\"crafting\":0},\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}}}")
+    assert text.starts_with("{\"version\":5,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[0,0,")
+    assert text.ends_with(",0],\"can\":\"none\",\"plots\":[null,null,null,null,null,null],\"recipes\":[],\"skills\":{\"foraging\":0,\"farming\":0,\"crafting\":0},\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"stage\":\"pencil\",\"restored_at\":0,\"quests\":{}}")
 }
 
 test "a save of the first version is read as it was written" {
@@ -103,6 +109,23 @@ test "a save of the fourth version is read as it was written, and villagers are 
     assert !w.villagers[1].met
     let afternoon = inkvale.content.Who.Maren.place(14u32)
     assert maren.body.x == afternoon.x && maren.body.z == afternoon.z
+    // Before version 5 the meadow was always painted and there were no quests.
+    assert w.stage == .Paint
+    for quest in inkvale.content.QUESTS { assert w.progress(quest) == .Waiting }
+}
+
+test "a save of the fifth version is read as it was written" {
+    let text = "{\"version\":5,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[],\"can\":\"none\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"stage\":\"ink\",\"restored_at\":99,\"quests\":{\"first-lines\":\"done\",\"meadow-gives\":\"begun\",\"from-later\":\"done\"}}"
+    let w = restore(text, inkvale.content.MEADOW)?
+    assert w.stage == .Ink && w.restored_at == 99
+    assert w.progress(.FirstLines) == .Done && w.progress(.MeadowGives) == .Begun && w.progress(.PeasPot) == .Waiting
+}
+
+test "a fifth-version save with a stage or a progress the game does not know is refused" {
+    let head = "{\"version\":5,\"seed\":1,\"tick\":0,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1,\"walked\":0},\"bag\":{},\"plants\":[],\"can\":\"none\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{}"
+    assert load_refusal("${head},\"stage\":\"gold\",\"restored_at\":0,\"quests\":{}}") == .Some(.Unreadable)
+    assert load_refusal("${head},\"stage\":\"ink\",\"restored_at\":0,\"quests\":{\"first-lines\":\"maybe\"}}") == .Some(.Unreadable)
+    assert load_refusal("${head},\"stage\":\"ink\",\"restored_at\":0,\"quests\":{}}") == .None
 }
 
 test "a player saved inside a trunk or outside the zone is moved to where one can stand" {
@@ -125,7 +148,7 @@ test "plants saved in another zone are not mistaken for this one's" {
 }
 
 test "a save from a later version is refused as newer" {
-    assert load_refusal("{\"version\":5,\"whatever\":true}") == .Some(.Newer)
+    assert load_refusal("{\"version\":6,\"whatever\":true}") == .Some(.Newer)
 }
 
 test "text that is not a save is refused" {

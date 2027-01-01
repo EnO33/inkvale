@@ -70,3 +70,11 @@ pub fn Crop.from_key(key: str) -> Option<Crop> {
     }
     .None
 }
+
+/// The crop whose harvest is an item, if there is one.
+pub fn Item.harvested_from(item: Item) -> Option<Crop> {
+    for crop in CROPS {
+        if crop.gives() == item { return .Some(crop) }
+    }
+    .None
+}

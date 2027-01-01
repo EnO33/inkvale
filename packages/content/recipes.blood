@@ -85,3 +85,11 @@ pub fn Recipe.from_key(key: str) -> Option<Recipe> {
     }
     .None
 }
+
+/// The recipe that makes an item, if one does.
+pub fn Item.made_by(item: Item) -> Option<Recipe> {
+    for recipe in RECIPES {
+        if recipe.makes() == .Made(item) { return .Some(recipe) }
+    }
+    .None
+}

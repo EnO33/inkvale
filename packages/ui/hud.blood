@@ -12,7 +12,7 @@ pub enum Press {
     Sort
     Graphics
     Language
-    Drawing
+    OpenJournal
     Export
     /// A file was chosen to import a game from.
     ImportChosen
@@ -38,6 +38,8 @@ pub enum Panel {
     /// A conversation with a villager, and the choice of a gift for them.
     Talk { who: inkvale.content.Who }
     Gift { who: inkvale.content.Who }
+    /// The quests under way and finished.
+    Journal
 }
 
 /// What the HUD shows.
@@ -45,7 +47,6 @@ pub struct Hud {
     pub lang: inkvale.i18n.Lang
     pub fps: u32
     pub high: bool
-    pub stage: inkvale.i18n.Stage
     /// The player has not moved yet.
     pub hint: bool
     pub context_lost: bool
@@ -71,6 +72,52 @@ pub struct Hud {
     pub said: Option<inkvale.content.Line>
     pub friendship: u32
     pub takes_gift: bool
+    /// What to do next and where, while there is a quest to follow.
+    pub goal: Option<Pointer>
+    /// Every quest that has begun, in the game's order.
+    pub journal: Vec<Entry>
+}
+
+/// The goal as the HUD shows it: which way, how far, and what to do there.
+@derive(Copy, Eq, Show)
+pub struct Pointer {
+    /// The way to go, in eighths of a turn clockwise from straight ahead on the screen;
+    /// `HERE` when the goal is at hand.
+    pub way: u32
+    pub metres: u32
+    pub doing: inkvale.i18n.Text
+}
+
+pub const HERE: u32 = 8u32
+
+/// The arrow for a way to go.
+pub fn arrow(way: u32) -> str {
+    match way {
+        0u32 => "\u{2191}",
+        1u32 => "\u{2197}",
+        2u32 => "\u{2192}",
+        3u32 => "\u{2198}",
+        4u32 => "\u{2193}",
+        5u32 => "\u{2199}",
+        6u32 => "\u{2190}",
+        7u32 => "\u{2196}",
+        _ => "\u{25c6}",
+    }
+}
+
+/// A quest as the journal lists it.
+pub struct Entry {
+    pub quest: inkvale.content.Quest
+    pub done: bool
+    /// How much of each item it asks to be brought is in the bag.
+    pub brought: Vec<Brought>
+}
+
+@derive(Copy, Eq, Show)
+pub struct Brought {
+    pub item: inkvale.content.Item
+    pub have: u32
+    pub need: u32
 }
 
 /// A known recipe, and whether everything it needs is at hand.
@@ -94,7 +141,6 @@ pub fn other_lang(lang: inkvale.i18n.Lang) -> inkvale.i18n.Lang {
 priv fn draw_settings(hud: Hud, mut v: web.View<Press>) {
     let lang = hud.lang
     v.button("graphics", lang.say(.Graphics(hud.high)), .Graphics, class: "panel__button set-graphics")
-    v.button("drawing", lang.say(.Drawing(hud.stage)), .Drawing, class: "panel__button set-drawing")
     let other = other_lang(lang)
     // The name is in the language it offers, so it is marked as that language.
     v.el("button", key: "language", class: "panel__button set-language", lang: other.code()) { v =>
@@ -162,6 +208,46 @@ priv fn draw_gifts(hud: Hud, mut v: web.View<Press>) {
     }
 }
 
+/// The quests under way, each with what it asks and how far along it is, then the
+/// titles of those finished.
+priv fn draw_journal(hud: Hud, mut v: web.View<Press>) {
+    let lang = hud.lang
+    if hud.journal.is_empty() {
+        v.cls_text("p", "panel__note", lang.say(.NoQuests))
+        return
+    }
+    let under_way = false
+    let finished = false
+    for i in 0..hud.journal.len() {
+        if hud.journal[i].done { finished = true } else { under_way = true }
+    }
+    if under_way {
+        v.cls_text("h3", "panel__heading", lang.say(.UnderWay))
+        for i in 0..hud.journal.len() {
+            if hud.journal[i].done { continue }
+            let quest = hud.journal[i].quest
+            v.cls("div", "quest") { v =>
+                v.cls_text("p", "quest__title", lang.say(.QuestTitle(quest)))
+                v.cls_text("p", "quest__ask", lang.say(.QuestAsk(quest)))
+                for j in 0..hud.journal[i].brought.len() {
+                    let b = hud.journal[i].brought[j]
+                    v.cls_text("p", "quest__have", lang.say(.Have { item: b.item, have: b.have, need: b.need }))
+                }
+            }
+        }
+    } else {
+        v.cls_text("p", "panel__note", lang.say(if hud.goal.is_some() { .NoQuests } else { .AllDone }))
+    }
+    if finished {
+        v.cls_text("h3", "panel__heading", lang.say(.Finished))
+        v.cls("ul", "skills") { v =>
+            for i in 0..hud.journal.len() {
+                if hud.journal[i].done { v.cls_text("li", "skills__row", lang.say(.QuestTitle(hud.journal[i].quest))) }
+            }
+        }
+    }
+}
+
 /// The open panel: its title, its content and a button to close it.
 priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
     let .Some(panel) = hud.panel else { return }
@@ -172,6 +258,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
         .Craft => hud.lang.say(.Workbench),
         .Talk(who) => hud.lang.say(.Name(who)),
         .Gift(_) => hud.lang.say(.GiftChoice),
+        .Journal => hud.lang.say(.Journal),
     }
     v.el("section", key: "panel", class: "panel", label: title) { v =>
         v.cls("header", "panel__head") { v =>
@@ -185,6 +272,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
             .Craft => draw_bench(hud, mut v),
             .Talk(who) => draw_talk(hud, who, mut v),
             .Gift(_) => draw_gifts(hud, mut v),
+            .Journal => draw_journal(hud, mut v),
         }
     }
 }
@@ -194,8 +282,16 @@ pub fn draw_hud(hud: Hud, mut v: web.View<Press>) {
     v.cls("div", "hud") { v =>
         v.cls_text("span", "hud__fps", lang.say(.FrameRate(hud.fps)))
         v.cls("div", "hud__buttons") { v =>
+            v.button("journal", lang.say(.Journal), .OpenJournal, class: "hud__button open-journal")
             v.button("bag", lang.say(.Bag), .OpenBag, class: "hud__button open-bag")
             v.button("settings", lang.say(.Settings), .OpenSettings, class: "hud__button open-settings")
+        }
+    }
+    if hud.goal is .Some(goal) {
+        v.cls("p", "goal") { v =>
+            v.cls_text("span", "goal__way", arrow(goal.way))
+            if goal.way != HERE { v.cls_text("span", "goal__far", lang.say(.Away(goal.metres))) }
+            v.cls_text("span", "goal__doing", lang.say(goal.doing))
         }
     }
     v.cls("div", "notices") { v =>

@@ -355,3 +355,68 @@ test "every villager is drawn where they stand" {
     let maren = s.world.villagers[0].body
     assert close(s.cast[0].at.x, inkvale.render.metres(maren.x)) && close(s.cast[0].at.z, inkvale.render.metres(maren.z))
 }
+
+test "the way to the goal is read off the screen: ahead is up, and a quarter turn is a side" {
+    // The camera looks along +z; seen from behind, +x is to the left of the screen.
+    assert way_to(0.0, 5.0, 0.0) == 0u32
+    assert way_to(0.0, -5.0, 0.0) == 4u32
+    assert way_to(-5.0, 0.0, 0.0) == 2u32
+    assert way_to(5.0, 0.0, 0.0) == 6u32
+    assert way_to(-5.0, 5.0, 0.0) == 1u32
+    // Turning the camera towards the goal brings it straight ahead.
+    assert way_to(5.0, 0.0, std.f32.HALF_PI) == 0u32
+}
+
+test "a new game points at Maren, and the pointer says so" {
+    let s = init(())
+    let .Some(first) = pointer(s) else { assert false; return }
+    assert first.doing == .TalkTo(.Maren)
+    assert first.metres == 5u32 && first.way != inkvale.ui.HERE
+    let body = s.world.villagers[0].body
+    s.world.put_player(inkvale.sim.Player { x: body.x, z: body.z + 1100i32 })
+    assert (pointer(s) ?? first).way == inkvale.ui.HERE
+}
+
+test "the journal lists the quests that have begun, with what has been brought so far" {
+    let s = init(())
+    assert journal(s).is_empty()
+    s.world.quests[inkvale.content.Quest.FirstLines.index()] = .Done
+    s.world.quests[inkvale.content.Quest.MeadowGives.index()] = .Begun
+    s.world.bag.add(.Twig, 5u32)
+    let entries = journal(s)
+    assert entries.len() == 2
+    assert entries[0].quest == .FirstLines && entries[0].done && entries[0].brought.is_empty()
+    assert entries[1].quest == .MeadowGives && !entries[1].done
+    // No more is counted than was asked for.
+    assert entries[1].brought == [inkvale.ui.Brought { item: .Twig, have: 3u32, need: 3u32 }, inkvale.ui.Brought { item: .Reed, have: 0u32, need: 2u32 }]
+}
+
+test "the goal is worded as the action it leads to" {
+    assert doing_text(.Gather(.Reeds)) == .Gather(.Reeds)
+    assert doing_text(.Make(.Twine)) == .GoalMake(.Twine)
+    assert doing_text(.Wait(.Peas)) == .GoalWait(.Peas)
+    assert doing_text(.Restore(.Ink)) == .GoalRestore(.Ink)
+}
+
+test "a loaded game is shown at the stage it was left at" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    assert s.drawn == 0.0
+    let world = meadow()
+    world.stage = .Paint
+    on_stored_game(mut s, .Some(inkvale.persistence.encode_world(world)), mut cmds)
+    assert s.drawn == 2.0
+}
+
+test "the quests a talk begins and finishes are told as notices" {
+    let s = init(())
+    let body = s.world.villagers[0].body
+    s.world.put_player(inkvale.sim.Player { x: body.x, z: body.z + 1100i32 })
+    s.target = s.world.target()
+    act(mut s)
+    assert s.said == .Some(.Hello)
+    assert s.notices.texts().contains(.QuestDone(.FirstLines))
+    act(mut s)
+    assert s.said == .Some(.Quest { quest: .MeadowGives, beat: .Ask })
+    assert s.notices.texts().contains(.QuestBegun(.MeadowGives))
+}

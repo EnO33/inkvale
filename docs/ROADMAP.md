@@ -69,7 +69,7 @@ pull request each:
 | 4. Farming: plots, seeds, watering, growth, harvest | done |
 | 5. Crafting at the workbench; the watering can upgrade; skills | done |
 | 6. Maren and Bram: models, schedules, dialogue, gifts, friendship | done |
-| 7. Ten quests, the journal, the goal with "where to go", and the test that every quest can be finished | to do |
+| 7. Ten quests, the journal, the goal with "where to go", and the test that every quest can be finished | done |
 | 8. Restoration: the meadow goes from pencil to ink to paint | to do |
 | 9. Polish: the tutorial can be skipped, settings for text size and reduced motion, pictures, documents | to do |
 
