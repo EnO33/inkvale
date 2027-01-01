@@ -1,0 +1,81 @@
+/// Trees, one mesh per species, grown at their usual size around the origin.
+namespace inkvale.render
+
+pub const INK_TRUNK: u32 = 9u32
+pub const INK_FOLIAGE: u32 = 10u32
+/// Neighbouring trees get different outline groups so their crowns are inked apart.
+pub const INK_TREE_GROUPS: u32 = 26u32
+
+priv const TRUNK_SIDES: u32 = 7u32
+
+priv fn foliage(color: math.Vec3, sway: f32) -> Paint {
+    Paint { color, ink: INK_FOLIAGE, sway }
+}
+
+/// A broad crown of overlapping masses on a stout trunk.
+priv fn oak() -> Mesh {
+    let m = Mesh.new()
+    let bark = Paint { color: rgb(0.56, 0.43, 0.34), ink: INK_TRUNK }
+    m.lathe(
+        [Ring { y: 0.0, radius: 0.46 }, Ring { y: 0.3, radius: 0.31 }, Ring { y: 1.7, radius: 0.25 }, Ring { y: 3.3, radius: 0.16 }],
+        TRUNK_SIDES, math.Mat4.IDENTITY, bark,
+    )
+    let leaf = rgb(0.43, 0.62, 0.34)
+    let sunlit = rgb(0.52, 0.69, 0.36)
+    let sway = 0.014
+    m.blob(Blob { centre: rgb(0.0, 4.3, 0.0), radii: rgb(2.1, 1.7, 2.1), lumps: 0.1, seed: 1u32 }, foliage(leaf, sway))
+    m.blob(Blob { centre: rgb(1.4, 3.7, 0.5), radii: rgb(1.4, 1.2, 1.4), lumps: 0.12, seed: 2u32 }, foliage(leaf, sway))
+    m.blob(Blob { centre: rgb(-1.3, 3.9, -0.5), radii: rgb(1.5, 1.2, 1.5), lumps: 0.12, seed: 3u32 }, foliage(leaf, sway))
+    m.blob(Blob { centre: rgb(0.2, 5.3, -0.3), radii: rgb(1.4, 1.2, 1.4), lumps: 0.12, seed: 4u32 }, foliage(sunlit, sway))
+    m.blob(Blob { centre: rgb(-0.3, 3.8, 1.4), radii: rgb(1.3, 1.1, 1.3), lumps: 0.12, seed: 5u32 }, foliage(leaf, sway))
+    m.blob(Blob { centre: rgb(0.5, 3.9, -1.5), radii: rgb(1.3, 1.1, 1.3), lumps: 0.12, seed: 6u32 }, foliage(leaf, sway))
+    m
+}
+
+/// Stacked skirts of needles narrowing to a point.
+priv fn pine() -> Mesh {
+    let m = Mesh.new()
+    let bark = Paint { color: rgb(0.50, 0.37, 0.31), ink: INK_TRUNK }
+    m.lathe([Ring { y: 0.0, radius: 0.34 }, Ring { y: 0.3, radius: 0.24 }, Ring { y: 2.0, radius: 0.18 }], TRUNK_SIDES, math.Mat4.IDENTITY, bark)
+    let sway = 0.01
+    let shaded = foliage(rgb(0.25, 0.44, 0.40), sway)
+    let needles = foliage(rgb(0.30, 0.50, 0.43), sway)
+    m.lathe([Ring { y: 1.4, radius: 1.9 }, Ring { y: 3.8, radius: 0.45 }], 9u32, math.Mat4.IDENTITY, shaded)
+    m.lathe([Ring { y: 3.0, radius: 1.5 }, Ring { y: 5.2, radius: 0.35 }], 9u32, math.Mat4.from_rotation_y(0.4), needles)
+    m.lathe([Ring { y: 4.5, radius: 1.1 }, Ring { y: 6.5, radius: 0.25 }], 9u32, math.Mat4.from_rotation_y(0.9), needles)
+    m.lathe([Ring { y: 5.9, radius: 0.72 }, Ring { y: 8.0, radius: 0.0 }], 9u32, math.Mat4.from_rotation_y(0.2), needles)
+    m
+}
+
+/// A pale, marked trunk under a light, airy crown.
+priv fn birch() -> Mesh {
+    let m = Mesh.new()
+    let bark = Paint { color: rgb(0.91, 0.89, 0.83), ink: INK_TRUNK }
+    let mark = Paint { color: rgb(0.30, 0.28, 0.30), ink: INK_TRUNK }
+    m.lathe(
+        [Ring { y: 0.0, radius: 0.24 }, Ring { y: 0.3, radius: 0.16 }, Ring { y: 4.4, radius: 0.11 }, Ring { y: 6.2, radius: 0.04 }],
+        TRUNK_SIDES, math.Mat4.IDENTITY, bark,
+    )
+    let marks: [f32; 4] = [0.8, 1.7, 2.5, 3.5]
+    for i in 0..marks.len() {
+        let y = marks[i]
+        m.lathe([Ring { y, radius: 0.165 - y * 0.012 }, Ring { y: y + 0.09, radius: 0.163 - y * 0.012 }], TRUNK_SIDES, math.Mat4.IDENTITY, mark)
+    }
+    let leaf = rgb(0.70, 0.77, 0.38)
+    let sunlit = rgb(0.78, 0.82, 0.42)
+    let sway = 0.022
+    m.blob(Blob { centre: rgb(0.0, 5.1, 0.0), radii: rgb(1.3, 1.5, 1.3), lumps: 0.16, seed: 11u32 }, foliage(leaf, sway))
+    m.blob(Blob { centre: rgb(0.9, 4.3, 0.3), radii: rgb(1.0, 1.0, 1.0), lumps: 0.16, seed: 12u32 }, foliage(leaf, sway))
+    m.blob(Blob { centre: rgb(-0.8, 4.5, -0.4), radii: rgb(1.0, 1.1, 1.0), lumps: 0.16, seed: 13u32 }, foliage(leaf, sway))
+    m.blob(Blob { centre: rgb(0.1, 6.3, 0.1), radii: rgb(0.9, 1.0, 0.9), lumps: 0.16, seed: 14u32 }, foliage(sunlit, sway))
+    m
+}
+
+/// The mesh of a species.
+pub fn tree_mesh(kind: inkvale.content.TreeKind) -> Mesh {
+    match kind {
+        .Oak => oak(),
+        .Pine => pine(),
+        .Birch => birch(),
+    }
+}

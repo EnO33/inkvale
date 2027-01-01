@@ -1,0 +1,139 @@
+/// The player's character: a traveller in a long coat and a wide straw hat, built as a
+/// few rigid parts that the pose swings around their joints.
+namespace inkvale.render
+
+priv const INK_COAT: u32 = 3u32
+priv const INK_SKIN: u32 = 4u32
+priv const INK_HAT: u32 = 5u32
+priv const INK_LEG: u32 = 6u32
+priv const INK_ARM: u32 = 7u32
+priv const INK_BAG: u32 = 8u32
+
+priv const HIP_HEIGHT: f32 = 0.86
+priv const HIP_APART: f32 = 0.11
+priv const SHOULDER_HEIGHT: f32 = 1.36
+priv const SHOULDER_APART: f32 = 0.23
+/// Ground covered by one full walk cycle, two steps.
+priv const STRIDE_M: f32 = 2.6
+
+/// A run of vertices inside the figure's buffer.
+@derive(Copy, Eq)
+pub struct Span {
+    pub first: u32
+    pub count: u32
+}
+
+/// Where each part of the figure lives in its vertex buffer.
+@derive(Copy, Eq)
+pub struct FigureParts {
+    pub body: Span
+    pub leg: Span
+    pub arm: Span
+}
+
+/// How the character stands this frame.
+@derive(Copy, Eq)
+pub struct Pose {
+    /// Where the feet are, in metres.
+    pub at: math.Vec3
+    /// The way the character faces: 0 looks along +z, turning towards +x.
+    pub yaw: f32
+    /// Distance walked so far, in metres.
+    pub walked: f32
+    /// 0 standing, 1 at full speed.
+    pub gait: f32
+}
+
+priv fn span_after(m: Mesh, first: u32) -> Span {
+    Span { first, count: m.vertices - first }
+}
+
+/// Coat, head, hair, hat and satchel: everything that moves with the chest.
+priv fn add_body(mut m: Mesh) {
+    let coat = Paint { color: rgb(0.80, 0.38, 0.31), ink: INK_COAT }
+    // The coat is wider than it is deep, and flares towards the hem.
+    let flatten = math.Mat4.from_scale(rgb(1.0, 1.0, 0.72))
+    m.lathe(
+        [
+            Ring { y: 0.60, radius: 0.31 }, Ring { y: 0.92, radius: 0.215 }, Ring { y: 1.28, radius: 0.215 },
+            Ring { y: 1.40, radius: 0.18 }, Ring { y: 1.47, radius: 0.07 },
+        ],
+        10u32, flatten, coat,
+    )
+    let skin = Paint { color: rgb(0.94, 0.78, 0.64), ink: INK_SKIN }
+    m.lathe([Ring { y: 1.44, radius: 0.055 }, Ring { y: 1.52, radius: 0.05 }], 6u32, math.Mat4.IDENTITY, skin)
+    m.blob(Blob { centre: rgb(0.0, 1.61, 0.01), radii: rgb(0.115, 0.13, 0.12), bands: 5u32, sides: 8u32 }, skin)
+    let hair = Paint { color: rgb(0.33, 0.24, 0.22), ink: INK_HAT }
+    m.blob(Blob { centre: rgb(0.0, 1.63, -0.035), radii: rgb(0.125, 0.125, 0.12), bands: 5u32, sides: 8u32 }, hair)
+    let straw = Paint { color: rgb(0.90, 0.78, 0.50), ink: INK_HAT }
+    m.lathe(
+        [Ring { y: 1.69, radius: 0.33 }, Ring { y: 1.715, radius: 0.135 }, Ring { y: 1.81, radius: 0.12 }, Ring { y: 1.835, radius: 0.07 }],
+        12u32, math.Mat4.IDENTITY, straw,
+    )
+    let leather = Paint { color: rgb(0.63, 0.47, 0.31), ink: INK_BAG }
+    m.blob(Blob { centre: rgb(-0.25, 0.80, -0.03), radii: rgb(0.075, 0.11, 0.13), bands: 4u32, sides: 6u32 }, leather)
+}
+
+/// One leg hanging from its hip joint at the origin: trouser, boot and foot.
+priv fn add_leg(mut m: Mesh) {
+    let trouser = Paint { color: rgb(0.33, 0.37, 0.52), ink: INK_LEG }
+    let boot = Paint { color: rgb(0.42, 0.30, 0.24), ink: INK_LEG }
+    m.lathe([Ring { y: -0.56, radius: 0.08 }, Ring { y: 0.0, radius: 0.105 }], 7u32, math.Mat4.IDENTITY, trouser)
+    m.lathe([Ring { y: -HIP_HEIGHT, radius: 0.075 }, Ring { y: -0.80, radius: 0.085 }, Ring { y: -0.54, radius: 0.088 }], 7u32, math.Mat4.IDENTITY, boot)
+    m.blob(Blob { centre: rgb(0.0, -0.815, 0.07), radii: rgb(0.075, 0.048, 0.125), bands: 4u32, sides: 6u32 }, boot)
+}
+
+/// One arm hanging from its shoulder joint at the origin: sleeve and hand.
+priv fn add_arm(mut m: Mesh) {
+    let sleeve = Paint { color: rgb(0.74, 0.34, 0.29), ink: INK_ARM }
+    let skin = Paint { color: rgb(0.94, 0.78, 0.64), ink: INK_ARM }
+    m.lathe([Ring { y: -0.50, radius: 0.055 }, Ring { y: 0.0, radius: 0.075 }], 6u32, math.Mat4.IDENTITY, sleeve)
+    m.blob(Blob { centre: rgb(0.0, -0.55, 0.0), radii: rgb(0.05, 0.06, 0.05), bands: 4u32, sides: 6u32 }, skin)
+}
+
+/// Builds the figure's mesh and says where each part is in it.
+pub fn figure_mesh() -> (Mesh, FigureParts) {
+    let m = Mesh.new()
+    add_body(mut m)
+    let body = span_after(m, 0u32)
+    add_leg(mut m)
+    let leg = span_after(m, body.count)
+    add_arm(mut m)
+    let arm = span_after(m, body.count + leg.count)
+    (m, FigureParts { body, leg, arm })
+}
+
+/// A part of the figure to draw and the transform that puts it in the world.
+pub struct Limb {
+    pub span: Span
+    pub place: math.Mat4
+}
+
+/// The five rigid parts of the figure in `pose`: legs swing from the hips and arms from
+/// the shoulders, in opposite phase, and the body bobs once per step and leans into a run.
+pub fn Pose.limbs(pose: Pose, parts: FigureParts) -> [Limb; 5] {
+    let phase = pose.walked / STRIDE_M * std.f32.TAU
+    let swing = std.f32.sin(phase) * 0.78 * pose.gait
+    let bob = std.f32.abs(std.f32.cos(phase)) * 0.045 * pose.gait
+    let stand = math.Mat4.from_translation(pose.at).mul(math.Mat4.from_rotation_y(pose.yaw))
+    let chest = stand.mul(math.Mat4.from_translation(rgb(0.0, bob, 0.0))).mul(lean_about(HIP_HEIGHT, 0.13 * pose.gait))
+    [
+        Limb { span: parts.body, place: chest },
+        Limb { span: parts.leg, place: stand.mul(joint(-HIP_APART, HIP_HEIGHT + bob, swing)) },
+        Limb { span: parts.leg, place: stand.mul(joint(HIP_APART, HIP_HEIGHT + bob, -swing)) },
+        Limb { span: parts.arm, place: chest.mul(joint(-SHOULDER_APART, SHOULDER_HEIGHT, -swing * 0.8)) },
+        Limb { span: parts.arm, place: chest.mul(joint(SHOULDER_APART, SHOULDER_HEIGHT, swing * 0.8)) },
+    ]
+}
+
+/// A joint `side` metres from the middle at `height`, swung forwards or backwards.
+priv fn joint(side: f32, height: f32, swing: f32) -> math.Mat4 {
+    math.Mat4.from_translation(rgb(side, height, 0.0)).mul(math.Mat4.from_rotation_x(swing))
+}
+
+/// A forward lean that pivots at `height` instead of at the feet.
+priv fn lean_about(height: f32, angle: f32) -> math.Mat4 {
+    math.Mat4.from_translation(rgb(0.0, height, 0.0))
+        .mul(math.Mat4.from_rotation_x(angle))
+        .mul(math.Mat4.from_translation(rgb(0.0, -height, 0.0)))
+}

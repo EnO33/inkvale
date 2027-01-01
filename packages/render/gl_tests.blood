@@ -1,0 +1,82 @@
+namespace inkvale.render
+
+priv const VERT: str = "#version 300 es\nvoid main() {}"
+priv const FRAG: str = "#version 300 es\nprecision highp float;\nvoid main() {}"
+
+test "the opcodes shared with blood-web are encoded exactly as blood-web encodes them" {
+    let pixels: Vec<u8> = [1u8, 2u8, 3u8, 4u8]
+    let vertices: Vec<u8> = [9u8, 8u8, 7u8, 6u8, 5u8, 4u8, 3u8, 2u8]
+    let matrix = math.Mat4.from_translation(rgb(1.0, 2.0, 3.0))
+
+    let ours = Frame.new()
+    ours.resize(390.0, 844.0, 2.0)
+    ours.create_program(1u32, VERT, FRAG)
+    ours.create_frag_program(300u32, FRAG)
+    ours.use_program(1u32)
+    ours.create_buffer(2u32, vertices)
+    ours.create_texture_rgba(3u32, 1u32, 1u32, pixels, Sampling { linear: false, repeat: true })
+    ours.bind_target(4u32)
+    ours.viewport(780u32, 1688u32)
+    ours.clear_color(0.5, 0.25, 0.125, 1.0)
+    ours.uniform_1f("u_one", 1.5)
+    ours.uniform_2f("u_two", 1.0, -2.0)
+    ours.uniform_3f("u_three", rgb(1.0, 2.0, 3.0))
+    ours.uniform_4f("u_four", math.Vec4 { x: 1.0, y: 2.0, z: 3.0, w: 4.0 })
+    ours.uniform_mat4("u_matrix", matrix)
+    ours.bind_texture(1u32, 3u32, "u_texture")
+    ours.bind_attrib(2u32, Attrib { loc: 4u32, floats: 4u32, stride: 32u32, offset: 16u32, divisor: 1u32 })
+    ours.draw(0u32, 300u32, 70u32)
+    ours.draw_fullscreen()
+    ours.delete_texture(3u32)
+
+    let theirs = web.GpuBuffer.new()
+    theirs.resize(390.0, 844.0, 2.0)
+    theirs.create_program(1u32, VERT, FRAG)
+    theirs.create_frag_program(300u32, FRAG)
+    theirs.use_program(1u32)
+    theirs.create_buffer(2u32, vertices, false)
+    theirs.create_texture_rgba(3u32, 1u32, 1u32, pixels, web.TextureOptions { linear: false, repeat: true })
+    theirs.bind_fbo(4u32)
+    theirs.viewport(0u32, 0u32, 780u32, 1688u32)
+    theirs.clear_color(0.5, 0.25, 0.125, 1.0)
+    theirs.uniform_1f("u_one", 1.5)
+    theirs.uniform_2f("u_two", 1.0, -2.0)
+    theirs.uniform_3f("u_three", 1.0, 2.0, 3.0)
+    theirs.uniform_4f("u_four", 1.0, 2.0, 3.0, 4.0)
+    let columns: Vec<f32> = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 2.0, 3.0, 1.0]
+    theirs.uniform_mat4("u_matrix", columns)
+    theirs.bind_texture(1u32, 3u32, "u_texture")
+    theirs.bind_attrib_instanced(2u32, 4u32, 4u32, 32u32, 16u32, 1u32)
+    theirs.draw_arrays_instanced(web.GPU_TRIANGLES, 0u32, 300u32, 70u32)
+    theirs.draw_fullscreen()
+    theirs.delete_texture(3u32)
+
+    assert ours.to_vec() == theirs.to_vec()
+}
+
+test "an empty frame is just the header" {
+    assert Frame.new().to_vec() == [0x42u8, 0x57u8, 0x47u8, 0x4cu8, 1u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8]
+}
+
+/// The opcode bytes of a frame, without the header.
+priv fn ops(f: Frame) -> Vec<u8> {
+    let bytes = f.to_vec()
+    bytes.slice(16, bytes.len())
+}
+
+test "the depth opcodes are the ones the patched adapter reads" {
+    let f = Frame.new()
+    f.set_depth(.TestWrite)
+    f.set_depth(.Off)
+    f.clear_depth()
+    f.create_texture_depth(3u32, 300u32, 2u32)
+    f.create_target(1u32, 0u32, 3u32)
+    assert ops(f) == [
+        0xd0u8, 2u8,
+        0xd0u8, 0u8,
+        0xd1u8,
+        // 300 is two bytes as an unsigned LEB128 number.
+        0xd2u8, 3u8, 0xacu8, 2u8, 2u8,
+        0xd3u8, 1u8, 0u8, 3u8,
+    ]
+}

@@ -1,0 +1,128 @@
+/// GLSL of the ink pass: it turns the flat washes into a drawing on paper.
+namespace inkvale.render
+
+/// Reads the scene's washes, outline groups and depth, and draws the final picture:
+/// outlines of varying weight, hatching in the shade, pigment settling into the grain of
+/// the paper, and the sky. `u_stage` walks from pencil sketch (0) through ink (1) to
+/// paint (2). The on-screen stick is drawn here too, so it is inked like everything else.
+pub const INK_FRAG: str = """
+#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 v_uv;
+uniform sampler2D u_scene;
+uniform sampler2D u_depth;
+uniform sampler2D u_paper;
+uniform vec2 u_size;
+uniform vec4 u_lens;
+uniform vec2 u_look;
+uniform vec4 u_stick;
+uniform float u_stick_on;
+out vec4 o_color;
+
+const vec3 PAPER = vec3(0.965, 0.945, 0.895);
+const vec3 INK = vec3(0.13, 0.12, 0.17);
+const vec3 GRAPHITE = vec3(0.38, 0.38, 0.43);
+const int BLANK = 0;
+const int SKY = 1;
+
+float eye_depth(float raw) {
+  float ndc = raw * 2.0 - 1.0;
+  return 2.0 * u_lens.x * u_lens.y / (u_lens.y + u_lens.x - ndc * (u_lens.y - u_lens.x));
+}
+
+int group_at(ivec2 p) {
+  return int(texelFetch(u_scene, p, 0).a * 255.0 + 0.5) >> 2;
+}
+
+// Whether the surface at p, whose raw depth is `raw_there`, belongs to a lower outline
+// group and touches this one.
+float seam(ivec2 p, float raw_there, int group, float depth) {
+  int other = group_at(p);
+  if (other == BLANK || other >= group) return 0.0;
+  return abs(eye_depth(raw_there) - depth) < 0.05 * depth ? 1.0 : 0.0;
+}
+
+// How strongly p is an outline, judged from its two neighbours along `step`.
+float outline(ivec2 p, ivec2 step, int group, float raw, float depth) {
+  ivec2 top = ivec2(u_size) - 1;
+  ivec2 a = clamp(p + step, ivec2(0), top);
+  ivec2 b = clamp(p - step, ivec2(0), top);
+  // Raw depth is linear across a flat surface, so this is zero on a plane and grows
+  // with the relative jump to whatever lies behind: silhouettes and sharp ridges.
+  float raw_a = texelFetch(u_depth, a, 0).r;
+  float raw_b = texelFetch(u_depth, b, 0).r;
+  float jump = (raw_a + raw_b - 2.0 * raw) * depth * (u_lens.y - u_lens.x) / (u_lens.x * u_lens.y);
+  return max(smoothstep(0.02, 0.05, jump), max(seam(a, raw_a, group, depth), seam(b, raw_b, group, depth)));
+}
+
+// Pen strokes across the shade: sparse, then dense, then crossed.
+float hatching(vec2 at, int shade, float gaps) {
+  if (shade == 0) return 0.0;
+  float spacing = shade == 1 ? 7.0 : 5.0;
+  float along = abs(fract(dot(at, vec2(0.80, 0.60)) / spacing) - 0.5) * spacing;
+  float strokes = 1.0 - smoothstep(0.3, 0.95, along);
+  if (shade == 3) {
+    float across = abs(fract(dot(at, vec2(-0.60, 0.80)) / spacing) - 0.5) * spacing;
+    strokes = max(strokes, 1.0 - smoothstep(0.3, 0.95, across));
+  }
+  return strokes * smoothstep(0.28, 0.5, gaps) * (shade == 1 ? 0.6 : 1.0);
+}
+
+vec3 sky(vec2 uv, float px) {
+  vec3 wash = mix(vec3(0.95, 0.93, 0.88), vec3(0.60, 0.77, 0.90), smoothstep(0.45, 1.05, uv.y));
+  float cloud = texture(u_paper, vec2(uv.x * 0.55 + u_look.x, uv.y * 1.1) * vec2(0.9, 0.5)).g;
+  return mix(wash, vec3(1.0), 0.75 * smoothstep(0.5, 0.72, cloud) * smoothstep(0.4, 0.7, uv.y));
+}
+
+void main() {
+  float px = u_lens.z;
+  vec2 frag = gl_FragCoord.xy;
+  vec2 sheet = frag / (256.0 * px);
+  vec4 grain = texture(u_paper, sheet);
+  vec4 tremor = texture(u_paper, sheet * 0.31 + vec2(0.37, 0.11));
+  vec2 shake = tremor.ba - 0.5;
+  ivec2 p = clamp(ivec2(frag + shake * 3.0 * px), ivec2(0), ivec2(u_size) - 1);
+  vec4 here = texelFetch(u_scene, p, 0);
+  int tag = int(here.a * 255.0 + 0.5);
+  int group = tag >> 2;
+  float raw = texelFetch(u_depth, p, 0).r;
+  float depth = eye_depth(raw);
+
+  float line = 0.0;
+  if (group > SKY) {
+    // The pen presses harder in places and on what is close.
+    float reach = px * (0.6 + 0.9 * tremor.r) * mix(1.5, 0.75, smoothstep(5.0, 50.0, depth));
+    int r = max(int(reach + 0.5), 1);
+    line = max(outline(p, ivec2(r, 0), group, raw, depth), outline(p, ivec2(0, r), group, raw, depth));
+    if (u_lens.w > 4.5) {
+      int d = max(int(reach * 0.707 + 0.5), 1);
+      line = max(line, max(outline(p, ivec2(d, d), group, raw, depth), outline(p, ivec2(d, -d), group, raw, depth)));
+    }
+  }
+  float hatch = hatching(frag / px + shake * 5.0, tag & 3, tremor.g);
+
+  float inked = smoothstep(0.0, 1.0, u_look.y);
+  float painted = smoothstep(1.0, 2.0, u_look.y);
+  float tooth = grain.r - 0.5;
+  vec3 wash = group == SKY ? sky(v_uv, px) : here.rgb;
+  // Pigment settles into the hollows of the paper and pools where the wash was wettest.
+  vec3 pigment = wash * (1.0 - 0.13 * tooth);
+  pigment = mix(pigment, pigment * pigment * 1.06, 0.4 * grain.g);
+  vec3 sheet_color = PAPER * (1.0 - 0.07 * tooth);
+  vec3 color = mix(sheet_color, pigment * PAPER, 0.1 * inked + 0.9 * painted);
+
+  vec3 pen = mix(GRAPHITE, INK, inked);
+  float pencil = mix(0.55 + 0.7 * grain.r, 1.0, inked);
+  float mark = max(line * 0.92, hatch * mix(0.5, 0.3, painted)) * pencil;
+  color = mix(color, pen, clamp(mark, 0.0, 1.0));
+
+  if (u_stick_on > 0.5) {
+    float ring = abs(length(frag - u_stick.xy) - 46.0 * px);
+    float knob = length(frag - u_stick.xy - u_stick.zw);
+    float drawn = max(1.0 - smoothstep(0.8 * px, 2.0 * px, ring), 0.6 * (1.0 - smoothstep(16.0 * px, 17.5 * px, knob)));
+    color = mix(color, INK, 0.6 * drawn);
+  }
+  o_color = vec4(color, 1.0);
+}
+"""
