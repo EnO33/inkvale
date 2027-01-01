@@ -63,8 +63,8 @@ graph LR
     target --> offer --> command --> apply --> events
 ```
 
-- A **target** is a plant, a plot, the workbench, a villager or the easel; the nearest
-  within reach wins.
+- A **target** is a plant, a plot, the workbench, a villager or the easel. What the
+  goal points at wins if it is within reach; otherwise the nearest does.
 - An **offer** is what the action button would do, or nothing. The app turns it into
   the button's label.
 - A **command** is applied to the world and answers with **events** (gained, sown,

@@ -15,7 +15,7 @@ test "a new game points at Maren, and the pointer says so" {
     let s = init(())
     let .Some(first) = pointer(s) else { assert false; return }
     assert first.doing == .TalkTo(.Maren)
-    assert first.metres == 5u32 && first.way != inkvale.ui.HERE
+    assert first.metres == 4u32 && first.way == 0u32
     let body = s.world.villagers[0].body
     s.world.put_player(inkvale.sim.Player { x: body.x, z: body.z + 1100i32 })
     assert (pointer(s) ?? first).way == inkvale.ui.HERE
