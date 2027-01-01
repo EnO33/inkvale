@@ -16,18 +16,20 @@ Play the current build: https://eno33.github.io/inkvale/
 
 ## Status
 
-Milestones 1 and 2 are built. The valley has four places joined by signposts (the
-Meadow, Hollow, Mill Brook, Quarry Ridge), each restored from pencil to ink to paint at
-its own easel; five villagers with their days, tastes and quests; foraging, farming,
-fishing, mining, crafting and cooking; tools that gain abilities; a house to repair and
-a yard to furnish; 32 quests with a journal, a map and a goal that always says where to
-go; sound made by code; saves with export and import; French and English. Milestone 3
-is next. See [the roadmap](docs/ROADMAP.md).
+Milestones 1, 2 and 3 are built. The valley has five places joined by signposts (the
+Meadow, Hollow, Mill Brook, Quarry Ridge, the Old Orchard), each restored from pencil
+to ink to paint at its own easel; eight villagers with their days, tastes and quests;
+foraging, farming, fishing, mining, crafting and cooking; tools that gain abilities; a
+house to repair and a yard to furnish; an inn to open and a bell to hang; day and
+night, weather and four seasons; 48 quests with a story that ends and a game that
+goes on, with errands made each day and each season; a sketchbook of everything
+found; a tutorial; sound made by code; saves with export and import; French and
+English. See [the roadmap](docs/ROADMAP.md).
 
 It needs Safari 16.4 or later on iPhone, or a current Chrome or Firefox. It is tested
-in headless Chromium on every change. The owner played milestones 0 and 1 on an iPhone;
-nothing of milestone 2 has been seen on a device yet. See
-[what has not been verified](docs/ROADMAP.md#not-yet-verified-2).
+in headless Chromium on every change. The owner played milestones 0 and 1 on an iPhone
+and the game during milestone 3; what has not been seen on a device or by a person is
+listed, milestone by milestone, in [the roadmap](docs/ROADMAP.md).
 
 ## Working on it
 

@@ -9,9 +9,9 @@ frame rate, and the milestone 2 build has not been on a device.
 
 | Budget | Limit | Now | Where |
 | --- | ---: | ---: | --- |
-| Game module, gzip | 260 KB | 222.5 KB | `tools budget` |
+| Game module, gzip | 260 KB | 224.8 KB | `tools budget` |
 | Scripts, gzip | 45 KB | 40.3 KB | `tools budget` |
-| Styles, gzip | 4 KB | 2.0 KB | `tools budget` |
+| Styles, gzip | 4 KB | 2.2 KB | `tools budget` |
 | Script time per steady frame | 4 ms | 0.5 to 0.6 ms | browser test, DevTools `ScriptDuration` |
 
 The module's limit was 160 KB for milestone 0, when the module weighed 88 KB and held
@@ -20,15 +20,15 @@ villagers, quests, saves, and every text in two languages) and brought it to 148
 The limit was raised on purpose to 220 KB for milestone 2, which used most of it:
 three places, three villagers, four activities and 22 quests brought the module to
 191 KB. Milestone 3 (the hours, the weather, the seasons, a fifth place, three
-villagers, 16 quests, the sketchbook and the errands) brought it to 222.5 KB, and the
-limit was raised on purpose again, to 260 KB.
+villagers, 16 quests, the sketchbook, the errands and the tutorial) brought it to
+224.8 KB, and the limit was raised on purpose again, to 260 KB.
 
 What the limit protects is the first visit, and what it costs was measured:
 
-- **Download.** 222.5 KB is the whole game: at 10 Mbit/s it is under a fifth of a
-  second, at 1.5 Mbit/s a little over a second. The 38 KB of room left is worth a
+- **Download.** 224.8 KB is the whole game: at 10 Mbit/s it is under a fifth of a
+  second, at 1.5 Mbit/s a little over a second. The 35 KB of room left is worth a
   fifth of a second on the slower line. After the first visit the browser has it.
-- **Compile.** `WebAssembly.compile` of the 549 KB module takes 2 to 3 ms in
+- **Compile.** `WebAssembly.compile` of the module (549 KB when measured) takes 2 to 3 ms in
   Chromium, at full speed and with the processor slowed four times (median of
   five). Chromium compiles each function the first time it is called, so this is
   the cost of checking the module, not of compiling all of it. Safari was not
@@ -46,16 +46,16 @@ does not include the GPU's work.
 
 ## What a first visit downloads
 
-Measured on the built site, 2027-01-01:
+Measured on the built site at the end of milestone 3, with `gzip -9` (the budget tool's own gzip gives 224.8 KB for the module):
 
 | File | Raw | Gzip |
 | --- | ---: | ---: |
-| `game.wasm` | 472 KB | 192 KB |
+| `game.wasm` | 557 KB | 227 KB |
 | blood-web boot runtime | 32 KB | 12 KB |
 | blood-web lazy chunks (host, net, motion) | 48 KB | 17 KB |
 | WebGL2 adapter, patched, unminified | 21 KB | 5 KB |
 | Audio adapter, unminified | 23 KB | 6 KB |
-| `index.html` and styles | 7 KB | 2 KB |
+| `index.html` and styles | 9 KB | 3 KB |
 
 The first frame then uploads 1.6 MB generated in the module: 1.1 MB of ground vertices,
 0.3 MB of paper texture, the tree and figure meshes and the shaders.
