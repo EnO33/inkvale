@@ -5,7 +5,9 @@ where marked.
 
 ## Milestone 0: go/no-go prototype
 
-**Status: built and deployed; waiting for the owner's test on an iPhone.**
+**Status: done. The answer is go.** On 2027-01-01 the owner played the deployed build
+in Safari on an iPhone and reported everything working at a constant 60 frames per
+second (the model was not recorded).
 
 The question: can Blood and blood-web draw a credible 3D world in the hand-drawn look,
 in Safari on an iPhone, fast enough?
@@ -26,17 +28,15 @@ in Safari on an iPhone, fast enough?
 
 ### Not yet verified
 
-These could not be checked from the development environment and are the owner's test:
+The owner's test covered Safari on one iPhone: the game runs, draws and holds 60 frames
+per second there. It did not report on each point below, which stay open until someone
+looks:
 
-- **Safari on a real iPhone.** Everything was run in headless Chromium with software
-  WebGL. Safari's WebGL2, its handling of depth textures as framebuffer attachments and
-  as samplers, touch behaviour, the safe areas around the notch and the home indicator,
-  and the page opened from the home screen are untested.
-- **Frame rate on a phone.** Unknown. `docs/PERFORMANCE.md` says what to look at.
-- **The look on a phone's screen**: line weight, hatching and grain at real size and
-  brightness, at high and at low detail.
+- **Which settings were tried.** Whether low detail, each drawing stage, the safe areas
+  and the page opened from the home screen were looked at is not recorded.
+- **Older iPhones.** One device was tried; its model is not recorded.
 - **Touch feel**: the stick's radius and dead zone, the camera's swing, two-finger turn
-  and zoom were tuned with a mouse and synthetic touches.
+  and zoom were tuned with a mouse and synthetic touches. No complaint was reported.
 - **Desktop browsers other than Chromium**, and landscape.
 - **A lost WebGL context** (the phone takes the GPU away): the code path exists and is
   unit-tested, but was never triggered in a browser.
@@ -53,22 +53,28 @@ These could not be checked from the development environment and are the owner's 
 
 ## Milestone 1: playable slice
 
+**Status: in progress.**
+
 One zone, 2 villagers, foraging, farming and crafting, 10 quests, friendship, one tool
 upgrade, one restored zone, French and English, saves. **Stop for feedback.**
 
-Planned order:
+The slice is described in `GAME_DESIGN.md`, "The milestone 1 slice". Order of work, one
+pull request each:
 
-1. Save format for the world, with versions and migrations; export and import.
-2. Interaction: the contextual action, tap to walk, the goal marker with "where to go".
-3. Items, the inventory (sortable), foraging in the meadow.
-4. Restoration per place: the stage varies across the zone and is animated.
-5. Plots, crops and the watering can; the first tool upgrade.
-6. Crafting at a workbench.
-7. Maren and Bram: schedules, dialogue, gifts, friendship.
-8. Ten quests, with the content test that each can be finished.
-9. Sound: generated effects and ambience, with separate volumes.
-10. Accessibility settings: text size, contrast, reduced motion, colour-blind modes.
-11. The tutorial, skippable.
+| Step | State |
+| --- | --- |
+| 1. Items, inventory, the game clock and foraging in the simulation; the contextual target | to do |
+| 2. Forage plants and props drawn; the action button, notices, the inventory panel | to do |
+| 3. Saves of the game: automatic, versioned with migrations, export and import | to do |
+| 4. Farming: plots, seeds, watering, growth, harvest | to do |
+| 5. Crafting at the workbench; the watering can upgrade; skills | to do |
+| 6. Maren and Bram: models, schedules, dialogue, gifts, friendship | to do |
+| 7. Ten quests, the journal, the goal with "where to go", and the test that every quest can be finished | to do |
+| 8. Restoration: the meadow goes from pencil to ink to paint | to do |
+| 9. Polish: the tutorial can be skipped, settings for text size and reduced motion, pictures, documents | to do |
+
+Left for later milestones: sound, tap to walk, a map, colour-blind and contrast modes,
+item quality.
 
 ## Milestone 2
 

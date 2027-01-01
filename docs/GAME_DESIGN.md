@@ -3,8 +3,7 @@
 Inkvale is a cosy life game in the genre of long-running valley and village games. Its
 world, characters, names, visuals and texts are original.
 
-This document is the plan. What exists today is in [the roadmap](ROADMAP.md): milestone 0
-has the meadow, the traveller and the look, and none of the systems below.
+This document is the plan. What exists today is in [the roadmap](ROADMAP.md).
 
 ## The world
 
@@ -112,6 +111,71 @@ The player's house grows and is furnished; the village changes as places are res
 
 Collections, an illustrated sketchbook that fills with everything found and everyone
 met, seasons with their own plants and fish, and goals without an end after the story.
+
+## The milestone 1 slice
+
+The first playable slice happens in the Meadow, which starts as a pencil sketch.
+
+**Time.** A day of the valley lasts 10 minutes of play. Nothing is lost when the game
+is closed: time only passes while it is open.
+
+**Places.** Around the clearing where the traveller arrives: Maren's easel, a workbench
+and six garden plots. Forage plants grow all over the meadow.
+
+**Items.**
+
+| Kind | Items |
+| --- | --- |
+| Foraged | Twig, pebble, reed, bramble berry, meadow mint, sunbell |
+| Seeds and crops | Radish seed, pea seed; radish, peas |
+| Made at the workbench | Twine, bramble ink, three pigments (sunbell yellow, mint green, berry red), a posy, a rose for the watering can |
+
+**Recipes.**
+
+| Result | Needs |
+| --- | --- |
+| Twine | 2 reeds |
+| Bramble ink | 2 berries, 1 twig |
+| Sunbell yellow, mint green, berry red | 3 sunbells, 3 mint, 3 berries |
+| Posy | 3 sunbells, 1 twine |
+| Can rose | 3 pebbles, 1 twine |
+
+**Foraging.** A plant gives its item when picked and grows back after a day.
+
+**Farming.** A seed goes into a plot; a watered crop grows a stage every two hours of
+the valley (radish, three stages) or three (peas, four stages); each stage needs
+watering once. A ripe crop is harvested by hand. A radish is ready in under three
+minutes of play.
+
+**The tool upgrade.** The watering can starts plain: one plot at a time. Fitted with a
+rose, it waters the plot and its neighbours.
+
+**Skills.** Foraging, farming and crafting each gain experience from their own actions.
+Levels give bonuses and never lock a quest: a second berry from a bramble, plants that
+grow back sooner; crops that grow faster, a bigger harvest; twine by the pair.
+
+**Villagers.** Maren Quill and Bram Oatley each keep a daily schedule between a few
+places, talk, take gifts (each has things they love, like and dislike), and grow
+friendlier in five steps. Friendship never drops.
+
+**Quests.** Ten, each given by a villager and finished by talking to them once its
+conditions hold.
+
+| Quest | Giver | What it asks | What it gives |
+| --- | --- | --- | --- |
+| First lines | Maren | Meet Maren | The way to forage |
+| What the meadow gives | Maren | Bring 3 twigs and 2 reeds | The twine recipe |
+| A steady hand | Maren | Craft a length of twine | The ink recipe |
+| Ink for the survey | Maren | Ink the meadow at the easel (2 bramble inks) | The meadow is inked; the pigment recipes |
+| Colour returns | Maren | Paint the meadow at the easel (one of each pigment) | The meadow is painted |
+| A posy for the desk | Maren | Give Maren a posy | Friendship |
+| Seeds that remember | Bram | Plant 3 radish seeds (he gives them, with a watering can) | Friendship |
+| Water, every morning | Bram | Bring 2 radishes | Pea seeds |
+| A better can | Bram | Fit the watering can with a rose | Friendship |
+| Peas for the pot | Bram | Bring 3 servings of peas | Friendship |
+
+**Restoration.** The meadow is one place with a stage. Inking and painting it happen at
+the easel and spread outwards from it across the whole meadow.
 
 ## What the game never does
 
