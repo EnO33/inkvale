@@ -708,5 +708,23 @@ pub fn test_tutorial(mut b: Browser, mut r: Report, site: str)
     b.wait_for(hud_says("what to pick is ringed in yellow"), 5000, "the lesson is back where the game is")?
     b.wait_for("(localStorage.getItem('inkvale.settings') ?? '').includes('\"tutorial\":true')", 5000, "the setting is stored")?
     r.check(true, "the tutorial's setting is stored")
+
+    // Starting over: a new game opens on the welcome, and the game that was being
+    // played can be brought back, also after the page was reopened.
+    press(mut b, "open-settings")?
+    b.wait_for("!!(${element("set-new-game")})", 5000, "the settings offer a new game")?
+    let _ = b.eval("${element("set-new-game")}.scrollIntoView({ block: \"nearest\" })")?
+    b.screenshot("target/new-game.png")?
+    press(mut b, "set-new-game")?
+    b.wait_for(hud_says("A short tutorial shows you how"), 5000, "a new game opens on the tutorial's welcome")?
+    r.check(b.holds(hud_says("The one you were playing is kept"))?, "starting over says the game in play is kept")
+    b.wait_for("(${STORED_GAME}).includes('\"quests\":{}')", 8000, "the new game is what is stored")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("A short tutorial shows you how"), 10000, "the new game is still there after the page is reopened")?
+    press(mut b, "open-settings")?
+    b.wait_for("!!(${element("set-bring-back")})", 5000, "the game that was set aside is still offered after the page is reopened")?
+    press(mut b, "set-bring-back")?
+    b.wait_for(hud_says("what to pick is ringed in yellow"), 5000, "the game that was being played is back, at its lesson")?
+    r.check(true, "a new game can be undone, also after the page is reopened")
     r.phase("tutorial")
 }

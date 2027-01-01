@@ -48,6 +48,8 @@ priv fn press(mut b: Browser, class: str)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
     fails { Stuck } {
     b.wait_for(element(class), 5000, "the button ${class}")?
+    // A button further down a panel is scrolled to, as a finger would.
+    let _ = b.eval("${element(class)}.scrollIntoView({ block: \"nearest\" })")?
     b.tap(b.centre(element(class))?)?
 }
 

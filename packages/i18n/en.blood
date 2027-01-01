@@ -238,7 +238,9 @@ priv fn english(text: Text) -> str {
         .ExportSave => "Export the game",
         .ImportSave => "Import a game",
         .Imported => "Game imported. The one you were playing is kept, in case you want it back.",
-        .UndoImport => "Undo the import",
+        .BringBack => "Bring back the previous game",
+        .NewGame => "Start a new game",
+        .NewGameStarted => "New game. The one you were playing is kept: the settings can bring it back.",
         .ImportFailed => "That file is not a game of Inkvale.",
         .ImportNewer => "That game comes from a newer version of Inkvale.",
     }

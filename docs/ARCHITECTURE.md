@@ -172,8 +172,12 @@ has a stored example in the tests that must keep loading. To change the format: 
 `SAVE_VERSION`, write the new fields, read them behind `if version >= n`, add an
 example.
 
-An import replaces the game after keeping the one it replaces, so it can be undone,
-also after a reload.
+An import, and a new game started from the settings, replace the game after setting
+aside the one they replace, so that it can be brought back. The game set aside is
+read again when the page opens, so the way back survives a reload (until milestone 3
+it was written to storage and never read back). A game in which nothing has happened
+does not take the place of one already set aside: starting over twice does not lose
+the game that was played.
 
 ## Input
 

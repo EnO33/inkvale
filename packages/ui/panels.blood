@@ -69,8 +69,9 @@ priv fn draw_settings(hud: Hud, mut v: web.View<Press>) {
             v.on(web.CHANGE) { _chosen => .Some(.ImportChosen) }
         }
     }
-    if hud.can_undo_import {
-        v.button("undo-import", lang.say(.UndoImport), .UndoImport, class: "panel__button set-undo-import")
+    v.button("new-game", lang.say(.NewGame), .NewGame, class: "panel__button set-new-game")
+    if hud.can_bring_back {
+        v.button("bring-back", lang.say(.BringBack), .BringBack, class: "panel__button set-bring-back")
     }
 }
 

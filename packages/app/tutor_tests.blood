@@ -1,7 +1,7 @@
 namespace inkvale.app
 
 /// A new game whose storage has answered that there is nothing stored.
-priv fn new_game() -> State {
+priv fn fresh() -> State {
     let s = init(())
     let cmds = web.Cmds.new<Msg>()
     on_stored_game(mut s, .None, mut cmds)
@@ -30,7 +30,7 @@ test "nothing of the tutorial shows before the stored game is known, or with the
 }
 
 test "the lessons follow the first minutes of a game, one thing at a time" {
-    let s = new_game()
+    let s = fresh()
     let cmds = web.Cmds.new<Msg>()
     assert lesson(s) == .Some(.Welcome)
     on_press(mut s, .TutorNext, mut cmds)
@@ -64,7 +64,7 @@ test "the lessons follow the first minutes of a game, one thing at a time" {
 }
 
 test "walking off is as good as pressing Begin" {
-    let s = new_game()
+    let s = fresh()
     let cmds = web.Cmds.new<Msg>()
     let _ = s.keys.set("arrowup", true)
     on_frame(mut s, web.FrameEvent { dt_ms: 100.0 }, mut cmds)
@@ -73,7 +73,7 @@ test "walking off is as good as pressing Begin" {
 }
 
 test "the tutorial can be skipped at any lesson, and the setting brings its last word back" {
-    let s = new_game()
+    let s = fresh()
     let cmds = web.Cmds.new<Msg>()
     on_press(mut s, .TutorSkip, mut cmds)
     assert lesson(s) == .None && !s.settings.tutorial && !hud(s).tutorial
@@ -90,7 +90,7 @@ test "the tutorial can be skipped at any lesson, and the setting brings its last
 }
 
 test "a stored game comes back to the lesson it was at, and a game past the introduction has none" {
-    let s = new_game()
+    let s = fresh()
     let cmds = web.Cmds.new<Msg>()
     let world = inkvale.sim.World.new()
     world.player.walked_mm = 9000u32
@@ -105,7 +105,7 @@ test "a stored game comes back to the lesson it was at, and a game past the intr
 }
 
 test "skipping the introduction in the journal ends the lessons with their last word" {
-    let s = new_game()
+    let s = fresh()
     let cmds = web.Cmds.new<Msg>()
     on_press(mut s, .TutorNext, mut cmds)
     on_press(mut s, .SkipIntro, mut cmds)
@@ -113,7 +113,7 @@ test "skipping the introduction in the journal ends the lessons with their last 
 }
 
 test "a quest begun and finished by a hello is told once, as finished" {
-    let s = new_game()
+    let s = fresh()
     face_maren(mut s)
     act(mut s)
     assert s.notices.texts().contains(.QuestDone(.FirstLines)) && !s.notices.texts().contains(.QuestBegun(.FirstLines))
