@@ -8,7 +8,7 @@ priv fn every_text() -> Vec<Text> {
         .Mind, .Pull, .LineCast, .NoPick, .Bite, .ReeledEmpty, .NoRod, .OutOfCast,
         .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
         .Sow, .Water, .Watered(1u32), .Watered(3u32), .NoCan, .NothingToWater, .SeedChoice,
-        .UseBench, .Workbench, .NoRecipes, .CanFitted, .Lacking, .Skills,
+        .UseBench, .Workbench, .NoRecipes, .UseStove, .Stove, .NoDishes, .CanFitted, .Lacking, .Skills,
         .GiveGift, .GiftChoice, .Friendship(2u32), .SkipIntro,
         .TextSized(.Normal), .TextSized(.Large), .TextSized(.Larger), .Motion(true), .Motion(false), .Contrast(true), .Contrast(false),
         .SaveNewer, .SaveUnreadable, .ExportSave, .ImportSave, .Imported, .UndoImport, .ImportFailed, .ImportNewer,
@@ -166,7 +166,7 @@ test "every item has a singular and a plural name in english, the same only for 
     for item in inkvale.content.ITEMS {
         let same = Lang.En.say(.ItemName { item, count: 1u32 }) == Lang.En.say(.ItemName { item, count: 2u32 })
         // One trout, two trout; one carp, two carp.
-        assert same == (item == .Trout || item == .Carp)
+        assert same == (item == .Trout || item == .Carp || item == .GrilledTrout)
     }
 }
 
@@ -273,4 +273,13 @@ test "a capital goes on the first letter only" {
     assert capitalised("bramble ink") == "Bramble ink"
     assert capitalised("une pomme d'arrosoir") == "Une pomme d'arrosoir"
     assert capitalised("") == "" && capitalised("Ink") == "Ink" && capitalised("écorce") == "écorce"
+}
+
+test "the goal says where a recipe is made: the workbench, or the stove for a dish" {
+    assert Lang.En.say(.GoalMake(.Twine)) == "Make twine at the workbench"
+    assert Lang.En.say(.GoalMake(.MintTea)) == "Cook mint tea at the stove"
+    assert Lang.Fr.say(.GoalMake(.Plank)) == "Fabriquer une planche à l'établi"
+    assert Lang.Fr.say(.GoalMake(.BerryJam)) == "Cuisiner de la confiture de mûres au fourneau"
+    assert Lang.Fr.say(.Recipe(.RadishSalad)) == "Une salade de radis, avec 2 radis et un brin de menthe"
+    assert Lang.En.say(.Recipe(.GrilledTrout)) == "Grilled trout, from a brook trout and a twig"
 }

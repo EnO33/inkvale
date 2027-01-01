@@ -7,7 +7,7 @@ namespace inkvale.sim
 pub enum Doing {
     TalkTo { who: inkvale.content.Who }
     Gather { plant: inkvale.content.Plant }
-    /// Make something at the workbench.
+    /// Make something at the workbench, or cook it at the stove.
     Make { recipe: inkvale.content.Recipe }
     Sow { seed: inkvale.content.Item }
     Water
@@ -181,8 +181,8 @@ priv fn towards_recipe(w: World, recipe: inkvale.content.Recipe) -> Lead {
     for need in recipe.needs() {
         if w.bag.count(need.item) < need.count { return towards_item(w, need.item) }
     }
-    let place = inkvale.content.bench_place(w.place)
-    in_place(place, .Make(recipe), place.zone().bench ?? w.zone.easel)
+    let place = inkvale.content.station_place(recipe.station(), w.place)
+    in_place(place, .Make(recipe), place.zone().station(recipe.station()) ?? w.zone.easel)
 }
 
 /// How to make an ask hold.

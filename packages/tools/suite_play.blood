@@ -368,3 +368,38 @@ pub fn test_mining(mut b: Browser, mut r: Report, site: str)
     b.screenshot("target/ridge.png")?
     r.phase("mining")
 }
+
+/// A saved game in which the traveller stands at Hollow's stove knowing how to make
+/// mint tea, with the mint for one cup.
+priv fn game_at_the_stove() -> str {
+    let world = inkvale.sim.World.new()
+    world.tick = RESTORED_LONG_AGO
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    world.settle_in(.Hollow, inkvale.sim.Player {})
+    let stove = world.zone.stove ?? world.zone.easel
+    world.put_player(inkvale.sim.Player { x: stove.x + 1100i32, z: stove.z + 300i32 })
+    let _ = world.learn(.MintTea)
+    let _ = world.learn(.Twine)
+    world.bag.add(.Mint, 2u32)
+    inkvale.persistence.encode_world(world)
+}
+
+/// Cooking by touch: the stove lists what can be cooked, and a cup of tea is made.
+pub fn test_cooking(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_at_the_stove())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Use the stove"), 10000, "the stove is offered")?
+    press(mut b, "act")?
+    b.wait_for(hud_says("Mint tea, from 2 sprigs of mint"), 5000, "the stove lists the dish the traveller knows")?
+    r.check(!b.holds(hud_says("Twine, from"))?, "the stove does not list what is made at a workbench")
+    check_layout(mut b, mut r)?
+    press(mut b, "make-mint-tea")?
+    b.wait_for("(${STORED_GAME}).includes('\"mint-tea\":1')", 8000, "the tea is in the bag and saved")?
+    r.check(b.holds(hud_says("+1 cup of mint tea"))?, "the dish is announced")
+    b.screenshot("target/stove.png")?
+    r.phase("cooking")
+}

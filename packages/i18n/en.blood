@@ -38,6 +38,9 @@ priv fn english(text: Text) -> str {
         .Stock { item, count } => "${count} ${english_item(item, count != 1u32)}",
         .UseBench => "Use the workbench",
         .Workbench => "Workbench",
+        .UseStove => "Use the stove",
+        .Stove => "Stove",
+        .NoDishes => "You do not know how to cook anything yet.",
         .Recipe(recipe) => "${capitalised(english_made(recipe))}, from ${english_needs(recipe.needs())}",
         .NoRecipes => "You do not know how to make anything yet.",
         .CanFitted => "Your watering can has its rose: it now waters the plots beside it too",
@@ -80,7 +83,10 @@ priv fn english(text: Text) -> str {
             .Ink => "Ink ${english_place_in_sentence(place)}",
             .Paint => "Paint ${english_place_in_sentence(place)}",
         },
-        .GoalMake(recipe) => "Make ${english_made(recipe)} at the workbench",
+        .GoalMake(recipe) => match recipe.station() {
+            .Bench => "Make ${english_made(recipe)} at the workbench",
+            .Stove => "Cook ${english_made(recipe)} at the stove",
+        },
         .GoalSow(seed) => "Sow ${english_item(seed, true)} in the garden",
         .GoalWater => "Water the garden",
         .GoalWait(crop) => match crop {

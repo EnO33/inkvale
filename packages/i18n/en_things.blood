@@ -27,6 +27,7 @@ priv fn english_skill(skill: inkvale.content.Skill) -> str {
         .Crafting => "Crafting",
         .Fishing => "Fishing",
         .Mining => "Mining",
+        .Cooking => "Cooking",
     }
 }
 
@@ -44,6 +45,8 @@ priv fn english_bonus(skill: inkvale.content.Skill, level: u32) -> str {
         (.Fishing, 3u32) => ": shoals come back sooner",
         (.Mining, 2u32) => ": rocks take one strike fewer",
         (.Mining, 3u32) => ": stone and clay give one more",
+        (.Cooking, 2u32) => ": tea and jam come by the pair",
+        (.Cooking, 3u32) => ": soup and stew come by the pair",
         _ => "",
     }
 }
@@ -78,6 +81,12 @@ priv fn english_item(item: inkvale.content.Item, plural: bool) -> str {
         .Quartz => if plural { "quartz crystals" } else { "quartz crystal" },
         .Plank => if plural { "planks" } else { "plank" },
         .OchrePigment => if plural { "pans of quarry ochre" } else { "pan of quarry ochre" },
+        .MintTea => if plural { "cups of mint tea" } else { "cup of mint tea" },
+        .BerryJam => if plural { "jars of bramble jam" } else { "jar of bramble jam" },
+        .RadishSalad => if plural { "radish salads" } else { "radish salad" },
+        .PeaSoup => if plural { "bowls of pea soup" } else { "bowl of pea soup" },
+        .GrilledTrout => "grilled trout",
+        .CarpStew => if plural { "bowls of carp stew" } else { "bowl of carp stew" },
     }
 }
 
@@ -113,5 +122,11 @@ priv fn english_made(recipe: inkvale.content.Recipe) -> str {
         .CanRose => "a rose for the can",
         .Plank => "a plank",
         .OchrePigment => "quarry ochre",
+        .MintTea => "mint tea",
+        .BerryJam => "bramble jam",
+        .RadishSalad => "a radish salad",
+        .PeaSoup => "pea soup",
+        .GrilledTrout => "grilled trout",
+        .CarpStew => "carp stew",
     }
 }

@@ -122,3 +122,64 @@ test "experience only ever adds up, and a level is announced once" {
     assert world.skills.level(.Foraging) == inkvale.content.TOP_LEVEL
     assert ups == 2u32
 }
+
+/// A game in which the traveller stands at Hollow's stove.
+priv fn at_the_stove() -> World {
+    let world = World.new()
+    for place in inkvale.content.PLACES { world.set_page(place, Away { stage: .Ink }) }
+    world.settle_in(.Hollow, Player {})
+    let stove = world.zone.stove ?? world.zone.easel
+    world.put_player(Player { x: stove.x + 1100i32, z: stove.z })
+    world
+}
+
+test "the stove is offered to a traveller beside it, and asks what to cook" {
+    let world = at_the_stove()
+    assert world.target() == .Some(.Stove)
+    assert world.offer(.Stove) == .Some(.Cook) && world.command(.Stove) == .None
+    assert World.new().zone.stove == .None
+}
+
+test "a dish is cooked at the stove and nowhere else" {
+    let world = at_the_stove()
+    let _ = world.learn(.MintTea)
+    world.bag.add(.Mint, 2u32)
+    let events = world.apply(.Craft(.MintTea))
+    assert events.contains(.Gained { item: .MintTea, count: 1u32 })
+    assert world.bag.count(.Mint) == 0u32 && world.skills.xp(.Cooking) == 2u32 && world.skills.xp(.Crafting) == 0u32
+    // The workbench of Hollow does not cook, and the stove does not make twine.
+    world.bag.add(.Mint, 2u32)
+    world.bag.add(.Reed, 2u32)
+    let _ = world.learn(.Twine)
+    assert world.apply(.Craft(.Twine)) == [Event.Refused(.TooFar)]
+    let bench = bench_spot(world)
+    world.put_player(Player { x: bench.x + 1100i32, z: bench.z })
+    assert world.apply(.Craft(.MintTea)) == [Event.Refused(.TooFar)]
+    assert world.apply(.Craft(.Twine)).contains(.Gained { item: .Twine, count: 1u32 })
+}
+
+test "a practised cook fills two cups, and a seasoned one two bowls" {
+    let world = at_the_stove()
+    let _ = world.learn(.MintTea)
+    let _ = world.learn(.PeaSoup)
+    world.skills.set(.Cooking, 6u32)
+    world.bag.add(.Mint, 2u32)
+    assert world.apply(.Craft(.MintTea)).contains(.Gained { item: .MintTea, count: 2u32 })
+    world.bag.add(.Peas, 4u32)
+    world.bag.add(.Radish, 2u32)
+    assert world.apply(.Craft(.PeaSoup)).contains(.Gained { item: .PeaSoup, count: 1u32 })
+    world.skills.set(.Cooking, 18u32)
+    assert world.apply(.Craft(.PeaSoup)).contains(.Gained { item: .PeaSoup, count: 2u32 })
+}
+
+test "the goal for a dish is its ingredients first, then the stove in Hollow" {
+    let world = at_the_stove()
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    world.quests[inkvale.content.Quest.SomethingWarm.index()] = .Begun
+    let _ = world.learn(.MintTea)
+    let .Some(first) = world.goal() else { assert false; return }
+    assert first.doing == .Gather(.MintPatch)
+    world.bag.add(.Mint, 2u32)
+    let .Some(cook) = world.goal() else { assert false; return }
+    assert cook.doing == .Make(.MintTea) && cook.place == .Hollow && cook.at == (world.zone.stove ?? world.zone.easel)
+}

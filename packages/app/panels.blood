@@ -9,10 +9,14 @@ priv fn seeds(s: State) -> Vec<inkvale.ui.Held> {
 }
 
 /// The recipes the traveller knows, and whether each can be made right now.
+/// The recipes the traveller knows for the station whose panel is open: dishes at the
+/// stove, everything else at the workbench.
 priv fn recipes(s: State) -> Vec<inkvale.ui.Makeable> {
+    let station: inkvale.content.Station = if s.panel == .Some(.Cook) { .Stove } else { .Bench }
     let known: Vec<inkvale.ui.Makeable> = []
     for recipe in inkvale.content.RECIPES {
-        if s.world.knows(recipe) { known.push(inkvale.ui.Makeable { recipe, ready: s.world.can_make(recipe) }) }
+        if recipe.station() != station || !s.world.knows(recipe) { continue }
+        known.push(inkvale.ui.Makeable { recipe, ready: s.world.can_make(recipe) })
     }
     known
 }

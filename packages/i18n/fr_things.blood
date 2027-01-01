@@ -46,6 +46,7 @@ priv fn french_skill(skill: inkvale.content.Skill) -> str {
         .Crafting => "Artisanat",
         .Fishing => "Pêche",
         .Mining => "Extraction",
+        .Cooking => "Cuisine",
     }
 }
 
@@ -63,6 +64,8 @@ priv fn french_bonus(skill: inkvale.content.Skill, level: u32) -> str {
         (.Fishing, 3u32) => "\u{00a0}: les bancs reviennent plus vite",
         (.Mining, 2u32) => "\u{00a0}: les rochers cèdent un coup plus tôt",
         (.Mining, 3u32) => "\u{00a0}: la pierre et l'argile donnent un de plus",
+        (.Cooking, 2u32) => "\u{00a0}: le thé et la confiture se font par deux",
+        (.Cooking, 3u32) => "\u{00a0}: la soupe et le ragoût se font par deux",
         _ => "",
     }
 }
@@ -97,14 +100,20 @@ priv fn french_item(item: inkvale.content.Item, plural: bool) -> str {
         .Quartz => if plural { "cristaux de quartz" } else { "cristal de quartz" },
         .Plank => if plural { "planches" } else { "planche" },
         .OchrePigment => if plural { "godets d'ocre de carrière" } else { "godet d'ocre de carrière" },
+        .MintTea => if plural { "tasses de thé à la menthe" } else { "tasse de thé à la menthe" },
+        .BerryJam => if plural { "pots de confiture de mûres" } else { "pot de confiture de mûres" },
+        .RadishSalad => if plural { "salades de radis" } else { "salade de radis" },
+        .PeaSoup => if plural { "bols de soupe de pois" } else { "bol de soupe de pois" },
+        .GrilledTrout => if plural { "truites grillées" } else { "truite grillée" },
+        .CarpStew => if plural { "bols de ragoût de carpe" } else { "bol de ragoût de carpe" },
     }
 }
 
 /// Whether an item's name is feminine, which decides "un" or "une".
 priv fn french_feminine(item: inkvale.content.Item) -> bool {
     match item {
-        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad | .Trout | .Carp | .Stone | .Clay | .Copper | .Plank => true,
-        .Pebble | .Reed | .Mint | .Radish | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Minnow | .Quartz => false,
+        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad | .Trout | .Carp | .Stone | .Clay | .Copper | .Plank | .MintTea | .RadishSalad | .GrilledTrout => true,
+        .Pebble | .Reed | .Mint | .Radish | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Minnow | .Quartz | .BerryJam | .PeaSoup | .CarpStew => false,
     }
 }
 
@@ -137,6 +146,12 @@ priv fn french_made(recipe: inkvale.content.Recipe) -> str {
         .CanRose => "une pomme d'arrosoir",
         .Plank => "une planche",
         .OchrePigment => "de l'ocre de carrière",
+        .MintTea => "du thé à la menthe",
+        .BerryJam => "de la confiture de mûres",
+        .RadishSalad => "une salade de radis",
+        .PeaSoup => "de la soupe de pois",
+        .GrilledTrout => "de la truite grillée",
+        .CarpStew => "du ragoût de carpe",
     }
 }
 
@@ -153,6 +168,12 @@ priv fn french_made_the(recipe: inkvale.content.Recipe) -> str {
         .CanRose => "la pomme d'arrosoir",
         .Plank => "la planche",
         .OchrePigment => "l'ocre de carrière",
+        .MintTea => "le thé à la menthe",
+        .BerryJam => "la confiture de mûres",
+        .RadishSalad => "la salade de radis",
+        .PeaSoup => "la soupe de pois",
+        .GrilledTrout => "la truite grillée",
+        .CarpStew => "le ragoût de carpe",
     }
 }
 

@@ -73,7 +73,7 @@ priv fn draw_seeds(hud: Hud, mut v: web.View<Press>) {
 /// One button per known recipe; a recipe that lacks something cannot be pressed.
 priv fn draw_bench(hud: Hud, mut v: web.View<Press>) {
     if hud.recipes.is_empty() {
-        v.cls_text("p", "panel__note", hud.lang.say(.NoRecipes))
+        v.cls_text("p", "panel__note", hud.lang.say(if hud.panel == .Some(.Cook) { .NoDishes } else { .NoRecipes }))
         return
     }
     for i in 0..hud.recipes.len() {
@@ -170,6 +170,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
         .Settings => hud.lang.say(.Settings),
         .Seeds => hud.lang.say(.SeedChoice),
         .Craft => hud.lang.say(.Workbench),
+        .Cook => hud.lang.say(.Stove),
         .Talk(who) => hud.lang.say(.Name(who)),
         .Gift(_) => hud.lang.say(.GiftChoice),
         .Journal => hud.lang.say(.Journal),
@@ -184,7 +185,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
             .Bag => draw_bag(hud, mut v),
             .Settings => draw_settings(hud, mut v),
             .Seeds => draw_seeds(hud, mut v),
-            .Craft => draw_bench(hud, mut v),
+            .Craft | .Cook => draw_bench(hud, mut v),
             .Talk(who) => draw_talk(hud, who, mut v),
             .Gift(_) => draw_gifts(hud, mut v),
             .Journal => draw_journal(hud, mut v),

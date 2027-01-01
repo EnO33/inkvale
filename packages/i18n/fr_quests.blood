@@ -29,6 +29,9 @@ priv fn french_title(quest: inkvale.content.Quest) -> str {
         .FollowVein => "Suivre la veine",
         .RidgeInk => "Un bord pour la carrière",
         .RidgePaint => "Les couleurs de la roche",
+        .SomethingWarm => "Quelque chose de chaud",
+        .GardenTable => "Du jardin à la table",
+        .ProperSupper => "Un vrai souper",
     }
 }
 
@@ -181,6 +184,21 @@ priv fn french_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.Be
             .Ask => "La roche n'est pas grise. Ceux qui le disent n'ont pas regardé. Deux godets d'ocre de carrière, un de rouge mûre, un de vert menthe, et le chevalet.",
             .Remind => "Deux ocres, un rouge, un vert. L'ocre, c'est deux mottes d'argile, à un établi.",
             .Thanks => "Regardez-moi ça. De la rouille, du miel, un peu de mousse. Je savais que c'était là-dessous. Bon. Au travail, vous comme moi.",
+        },
+        .SomethingWarm => match beat {
+            .Ask => "J'ai les mains bleues et glacées à force de cuve. Le vieux fourneau de la place tire encore, vous savez. Le thé à la menthe, c'est deux brins de menthe dans de l'eau chaude\u{00a0}: vous m'en feriez une tasse\u{00a0}?",
+            .Remind => "Une tasse de thé à la menthe. Deux brins de menthe, au fourneau, de l'autre côté de la place.",
+            .Thanks => "Ah, ça va mieux. Vous savez donc cuisiner. Essayez la confiture de mûres, ensuite\u{00a0}: trois mûres, et de la patience.",
+        },
+        .GardenTable => match beat {
+            .Ask => "Depuis que le fourneau du Creux fonctionne, je pense à une salade de radis. Deux radis et un brin de menthe, ce n'est rien du tout. Vous m'en feriez une\u{00a0}?",
+            .Remind => "Une salade de radis\u{00a0}: deux radis et un brin de menthe, au fourneau du Creux.",
+            .Thanks => "Croquante, fraîche, et poussée à vingt pas d'ici. Il y a une soupe, aussi\u{00a0}: des pois et un radis. Je vous explique.",
+        },
+        .ProperSupper => match beat {
+            .Ask => "Une truite ne demande qu'un feu et une brindille verte pour la retourner. Vous m'en grilleriez 2\u{00a0}? J'ai mangé assez de soupers froids.",
+            .Remind => "Deux truites grillées. Une truite et une brindille chacune, au fourneau du Creux.",
+            .Thanks => "Voilà un souper. Si jamais vous prenez une carpe, faites-en un ragoût avec des pois et un radis. C'est la recette de ma mère.",
         },
     }
 }

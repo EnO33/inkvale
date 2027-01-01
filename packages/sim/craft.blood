@@ -1,4 +1,4 @@
-/// The workbench: what the traveller knows how to make, and making it.
+/// The workbench and the stove: what the traveller knows how to make, and making it.
 namespace inkvale.sim
 
 /// Experience each made thing is worth.
@@ -25,16 +25,29 @@ pub fn World.can_make(w: World, recipe: inkvale.content.Recipe) -> bool {
     true
 }
 
+/// The skill that making a recipe practises.
+priv fn skill_of(recipe: inkvale.content.Recipe) -> inkvale.content.Skill {
+    match recipe.station() {
+        .Bench => .Crafting,
+        .Stove => .Cooking,
+    }
+}
+
 /// How many of its item a recipe gives: practised hands twist twine, and later press
-/// ink, by the pair.
+/// ink, by the pair; a practised cook fills two cups or two jars, and later two bowls.
 priv fn batch(w: World, recipe: inkvale.content.Recipe) -> u32 {
-    let level = w.skills.level(.Crafting)
-    if (recipe == .Twine && level >= 2u32) || (recipe == .Ink && level >= 3u32) { 2u32 } else { 1u32 }
+    let level = w.skills.level(skill_of(recipe))
+    let doubled = match recipe {
+        .Twine | .MintTea | .BerryJam => level >= 2u32,
+        .Ink | .PeaSoup | .CarpStew => level >= 3u32,
+        _ => false,
+    }
+    if doubled { 2u32 } else { 1u32 }
 }
 
 priv fn craft(mut w: World, recipe: inkvale.content.Recipe) -> Vec<Event> {
-    let .Some(bench) = w.zone.bench else { return refused(.TooFar) }
-    if !reaches(w, bench.x, bench.z) { return refused(.TooFar) }
+    let .Some(station) = w.zone.station(recipe.station()) else { return refused(.TooFar) }
+    if !reaches(w, station.x, station.z) { return refused(.TooFar) }
     if !w.knows(recipe) { return refused(.UnknownRecipe) }
     if recipe.makes() == .CanRose && w.can != .Plain {
         return refused(if w.can == .Missing { .NoCan } else { .AlreadyFitted })
@@ -55,6 +68,6 @@ priv fn craft(mut w: World, recipe: inkvale.content.Recipe) -> Vec<Event> {
             events.push(Event.CanFitted)
         }
     }
-    earn(mut w, .Crafting, CRAFT_XP, mut events)
+    earn(mut w, skill_of(recipe), CRAFT_XP, mut events)
     events
 }
