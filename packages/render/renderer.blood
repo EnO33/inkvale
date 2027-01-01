@@ -173,7 +173,8 @@ pub struct Renderer {
     priv rock_whole: Vec<u32> = []
     priv furniture_vertices: Vec<u32> = []
     /// Whether the props the GPU holds show the house repaired.
-    priv house_repaired: bool = false
+    /// What was built or mended in the world the place's picture was made for.
+    priv works: u32 = 0u32
     /// Which plants could be picked when their instances were last uploaded.
     priv ripe_signature: u64 = std.u64.MAX
 }
@@ -196,7 +197,7 @@ priv fn pixels(css: f32, scale: f32) -> u32 {
 pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> Vec<u8> {
     let f = Frame.new()
     if !r.loaded { load(mut r, mut f) }
-    if r.place != .Some(world.place) || r.house_repaired != world.house_repaired { load_place(mut r, mut f, world) }
+    if r.place != .Some(world.place) || r.works != world.works() { load_place(mut r, mut f, world) }
     let w = pixels(view.css_w, view.detail.scale)
     let h = pixels(view.css_h, view.detail.scale)
     f.resize(view.css_w, view.css_h, view.detail.scale)

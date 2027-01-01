@@ -103,6 +103,7 @@ pub fn Place.zone(place: Place) -> Zone {
             fixtures: [
                 Fixed { what: .House, at: Spot { x: -5000i32, z: 5600i32 } },
                 Fixed { what: .Racks, at: Spot { x: 7200i32, z: -600i32 } },
+                Fixed { what: .Inn, at: Spot { x: 6200i32, z: -6000i32 } },
             ],
             pond: .None,
             yard: .Some(Spot { x: -1600i32, z: 1700i32 }),

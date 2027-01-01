@@ -128,13 +128,14 @@ priv fn french_item(item: inkvale.content.Item, plural: bool) -> str {
         .BakedApple => if plural { "pommes au four" } else { "pomme au four" },
         .PearCompote => if plural { "pots de compote de poires" } else { "pot de compote de poires" },
         .Crate => if plural { "cagettes" } else { "cagette" },
+        .MulledJuice => if plural { "chopes de jus de pomme chaud" } else { "chope de jus de pomme chaud" },
     }
 }
 
 /// Whether an item's name is feminine, which decides "un" or "une".
 priv fn french_feminine(item: inkvale.content.Item) -> bool {
     match item {
-        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad | .Trout | .Carp | .Stone | .Clay | .Copper | .Plank | .MintTea | .RadishSalad | .GrilledTrout | .Table | .Shelf | .Lantern | .WildGarlic | .Chamomile | .Chestnut | .Rosehip | .Dace | .Perch | .Tench | .Apple | .Pear | .BakedApple | .Crate => true,
+        .Twig | .Berry | .Sunbell | .RadishSeed | .PeaSeed | .Peas | .Twine | .Woad | .Trout | .Carp | .Stone | .Clay | .Copper | .Plank | .MintTea | .RadishSalad | .GrilledTrout | .Table | .Shelf | .Lantern | .WildGarlic | .Chamomile | .Chestnut | .Rosehip | .Dace | .Perch | .Tench | .Apple | .Pear | .BakedApple | .Crate | .MulledJuice => true,
         .Pebble | .Reed | .Mint | .Radish | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Minnow | .Quartz | .BerryJam | .PeaSoup | .CarpStew | .Stool | .FlowerPot | .Rug | .Pike | .PearCompote => false,
     }
 }
@@ -183,6 +184,7 @@ priv fn french_made(recipe: inkvale.content.Recipe) -> str {
         .BakedApple => "une pomme au four",
         .PearCompote => "de la compote de poires",
         .Crate => "une cagette",
+        .MulledJuice => "du jus de pomme chaud",
     }
 }
 
@@ -214,6 +216,7 @@ priv fn french_made_the(recipe: inkvale.content.Recipe) -> str {
         .BakedApple => "la pomme au four",
         .PearCompote => "la compote de poires",
         .Crate => "la cagette",
+        .MulledJuice => "le jus de pomme chaud",
     }
 }
 

@@ -119,7 +119,7 @@ priv fn load_place(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
     // Which plants are ripe and which rocks are whole here is sent by the next refresh.
     r.ripe_signature = std.u64.MAX
     r.place = .Some(world.place)
-    r.house_repaired = world.house_repaired
+    r.works = world.works()
 }
 
 /// One instance: where it stands, its size, and its turn, tint, outline group and the

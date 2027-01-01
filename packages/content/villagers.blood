@@ -10,9 +10,10 @@ pub enum Who {
     Tomas
     Ilse
     Pell
+    Corvina
 }
 
-pub const VILLAGERS: [Who; 6] = [.Maren, .Bram, .Sidonie, .Tomas, .Ilse, .Pell]
+pub const VILLAGERS: [Who; 7] = [.Maren, .Bram, .Sidonie, .Tomas, .Ilse, .Pell, .Corvina]
 
 pub fn Who.index(who: Who) -> u64 {
     match who {
@@ -22,6 +23,7 @@ pub fn Who.index(who: Who) -> u64 {
         .Tomas => 3,
         .Ilse => 4,
         .Pell => 5,
+        .Corvina => 6,
     }
 }
 
@@ -34,6 +36,7 @@ pub fn Who.key(who: Who) -> str {
         .Tomas => "tomas",
         .Ilse => "ilse",
         .Pell => "pell",
+        .Corvina => "corvina",
     }
 }
 
@@ -51,42 +54,50 @@ pub fn Who.taste(who: Who, item: Item) -> Taste {
         // Maren draws: she loves what fills her desk and likes what has a colour.
         .Maren => match item {
             .Posy | .Ink | .MintTea => .Loves,
-            .Sunbell | .Mint | .YellowPigment | .GreenPigment | .RedPigment | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew | .BakedApple | .PearCompote => .Likes,
+            .Sunbell | .Mint | .YellowPigment | .GreenPigment | .RedPigment | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew | .BakedApple | .PearCompote | .MulledJuice => .Likes,
             .Pebble | .Twig => .Dislikes,
             _ => .Neutral,
         },
         // Bram gardens: he loves what was grown and likes what can be eaten or sown.
         .Bram => match item {
             .Radish | .Peas | .RadishSalad | .PeaSoup | .WildGarlic | .Chestnut => .Loves,
-            .Berry | .Mint | .RadishSeed | .PeaSeed | .MintTea | .BerryJam | .GrilledTrout | .CarpStew | .BakedApple | .PearCompote | .Apple | .Pear => .Likes,
+            .Berry | .Mint | .RadishSeed | .PeaSeed | .MintTea | .BerryJam | .GrilledTrout | .CarpStew | .BakedApple | .PearCompote | .MulledJuice | .Apple | .Pear => .Likes,
             .Ink | .Pebble => .Dislikes,
             _ => .Neutral,
         },
         // Sidonie dyes: she loves a finished colour and likes whatever a colour can be got from.
         .Sidonie => match item {
             .BluePigment | .YellowPigment | .RedPigment | .GreenPigment | .BerryJam | .Chamomile | .Rosehip => .Loves,
-            .Woad | .Sunbell | .Berry | .Mint | .Posy | .MintTea | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew | .BakedApple | .PearCompote => .Likes,
+            .Woad | .Sunbell | .Berry | .Mint | .Posy | .MintTea | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew | .BakedApple | .PearCompote | .MulledJuice => .Likes,
             .Pebble | .Radish => .Dislikes,
             _ => .Neutral,
         },
         // Tomas fishes, or used to: he loves a good fish and likes what goes with one.
         .Tomas => match item {
             .Trout | .Carp | .GrilledTrout | .CarpStew | .Dace | .Perch | .Tench | .Pike => .Loves,
-            .Minnow | .Mint | .Radish | .Peas | .Twine | .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .BakedApple | .PearCompote => .Likes,
+            .Minnow | .Mint | .Radish | .Peas | .Twine | .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .BakedApple | .PearCompote | .MulledJuice => .Likes,
             .Ink | .BluePigment => .Dislikes,
             _ => .Neutral,
         },
         // Ilse makes tools: she loves good material and likes whatever is well made.
         .Ilse => match item {
             .Copper | .Quartz | .CarpStew => .Loves,
-            .Stone | .Plank | .Twine | .Trout | .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .BakedApple | .PearCompote | .Crate => .Likes,
+            .Stone | .Plank | .Twine | .Trout | .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .BakedApple | .PearCompote | .MulledJuice | .Crate => .Likes,
             .Posy | .Sunbell => .Dislikes,
             _ => .Neutral,
         },
         // Pell keeps the orchard and its bees: sweet things, and whatever flowers.
         .Pell => match item {
-            .BakedApple | .PearCompote | .BerryJam | .Chamomile => .Loves,
+            .BakedApple | .PearCompote | .MulledJuice | .BerryJam | .Chamomile => .Loves,
             .Apple | .Pear | .Berry | .Sunbell | .Posy | .MintTea | .Mint | .Crate | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew => .Likes,
+            .Pebble | .Stone | .Ink => .Dislikes,
+            _ => .Neutral,
+        },
+        // Corvina keeps the inn: she loves a dish that took some doing, and likes
+        // anything that can go in a pot.
+        .Corvina => match item {
+            .CarpStew | .PeaSoup | .GrilledTrout | .PearCompote => .Loves,
+            .MintTea | .BerryJam | .RadishSalad | .BakedApple | .MulledJuice | .Radish | .Peas | .Apple | .Pear | .Mint | .WildGarlic | .Chestnut | .Trout | .Carp => .Likes,
             .Pebble | .Stone | .Ink => .Dislikes,
             _ => .Neutral,
         },
@@ -170,6 +181,13 @@ pub fn Who.keepsake(who: Who, level: u32) -> Keepsake {
             4u32 => .Items { item: .Apple, count: 6u32 },
             _ => .Items { item: .PearCompote, count: 2u32 },
         },
+        .Corvina => match level {
+            1u32 => .Items { item: .MintTea, count: 1u32 },
+            2u32 => .Items { item: .MulledJuice, count: 2u32 },
+            3u32 => .Items { item: .PeaSoup, count: 1u32 },
+            4u32 => .Items { item: .BerryJam, count: 2u32 },
+            _ => .Items { item: .CarpStew, count: 1u32 },
+        },
     }
 }
 
@@ -177,7 +195,7 @@ pub fn Who.keepsake(who: Who, level: u32) -> Keepsake {
 pub fn Who.home(who: Who) -> Place {
     match who {
         .Maren | .Bram => .Meadow,
-        .Sidonie => .Hollow,
+        .Sidonie | .Corvina => .Hollow,
         .Tomas => .MillBrook,
         .Ilse => .QuarryRidge,
         .Pell => .OldOrchard,
@@ -237,6 +255,13 @@ pub fn Who.day(who: Who) -> Vec<Stay> {
             Stay { from_hour: 6u32, at: Spot { x: 2600i32, z: -2900i32 } },
             Stay { from_hour: 13u32, at: Spot { x: -5600i32, z: 4000i32 } },
             Stay { from_hour: 19u32, at: Spot { x: -1000i32, z: 8000i32 } },
+        ],
+        // In front of the inn in the morning, at the village stove in the afternoon,
+        // out on the road in the evening, looking at her windows.
+        .Corvina => [
+            Stay { from_hour: 6u32, at: Spot { x: 3300i32, z: -3800i32 } },
+            Stay { from_hour: 13u32, at: Spot { x: -2600i32, z: -4700i32 } },
+            Stay { from_hour: 19u32, at: Spot { x: 4300i32, z: -2900i32 } },
         ],
     }
 }

@@ -28,13 +28,14 @@ pub enum Recipe {
     BakedApple
     PearCompote
     Crate
+    MulledJuice
 }
 
-pub const RECIPES: [Recipe; 25] = [
+pub const RECIPES: [Recipe; 26] = [
     .Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .CanRose, .BluePigment, .Plank, .OchrePigment,
     .MintTea, .BerryJam, .RadishSalad, .PeaSoup, .GrilledTrout, .CarpStew,
     .Stool, .Table, .Shelf, .FlowerPot, .Rug, .Lantern,
-    .BakedApple, .PearCompote, .Crate,
+    .BakedApple, .PearCompote, .Crate, .MulledJuice,
 ]
 
 /// Where something is made.
@@ -48,7 +49,7 @@ pub enum Station {
 
 pub fn Recipe.station(recipe: Recipe) -> Station {
     match recipe {
-        .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew | .BakedApple | .PearCompote => .Stove,
+        .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew | .BakedApple | .PearCompote | .MulledJuice => .Stove,
         _ => .Bench,
     }
 }
@@ -96,6 +97,7 @@ pub fn Recipe.index(recipe: Recipe) -> u64 {
         .BakedApple => 22,
         .PearCompote => 23,
         .Crate => 24,
+        .MulledJuice => 25,
     }
 }
 
@@ -126,6 +128,7 @@ pub fn Recipe.makes(recipe: Recipe) -> Product {
         .BakedApple => .Made(.BakedApple),
         .PearCompote => .Made(.PearCompote),
         .Crate => .Made(.Crate),
+        .MulledJuice => .Made(.MulledJuice),
     }
 }
 
@@ -156,6 +159,7 @@ pub fn Recipe.needs(recipe: Recipe) -> Vec<Need> {
         .BakedApple => [Need { item: .Apple, count: 2u32 }, Need { item: .Berry, count: 1u32 }],
         .PearCompote => [Need { item: .Pear, count: 2u32 }, Need { item: .Mint, count: 1u32 }],
         .Crate => [Need { item: .Plank, count: 2u32 }, Need { item: .Twine, count: 1u32 }],
+        .MulledJuice => [Need { item: .Apple, count: 3u32 }],
     }
 }
 
@@ -187,6 +191,7 @@ pub fn Recipe.key(recipe: Recipe) -> str {
         .BakedApple => "baked-apple",
         .PearCompote => "pear-compote",
         .Crate => "crate",
+        .MulledJuice => "mulled-juice",
     }
 }
 

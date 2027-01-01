@@ -95,5 +95,20 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
             },
             .Enough | .Quest { .. } => "Un cadeau par jour, c'est bien assez. Après, les abeilles sont jalouses.",
         },
+        .Corvina => match line {
+            .Hello => "Attention à la marche, c'est la seule chose qui marche encore dans cette auberge. Corvina Ash. Je tenais La Page Tachée, du temps où il y avait quelqu'un pour qui la tenir.",
+            .Chat(turn) => match turn {
+                0u32 => "Une auberge, c'est une cuisine qui a appris à écouter.",
+                1u32 => "Sidonie paie en couleurs. Tomas paie en poissons. Ilse répare les gonds et dit qu'on est quittes. Je n'ai jamais vu une seule pièce.",
+                _ => "On reconnaît une bonne vallée au temps que les gens passent à table une fois les assiettes vides.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Ça, c'est de la cuisine. Asseyez-vous\u{00a0}: vous ne partirez pas avant de m'avoir dit ce que vous avez mis dedans.",
+                .Likes => "Voilà qui fera très bien l'affaire. Ça file droit au garde-manger.",
+                .Neutral => "Merci, mon petit. Je lui trouverai bien un usage.",
+                .Dislikes => "Je vais ranger ça... quelque part. Merci d'y avoir pensé.",
+            },
+            .Enough | .Quest { .. } => "Un par jour, mon petit. Je n'ai pas tant d'étagères.",
+        },
     }
 }

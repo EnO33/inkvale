@@ -108,6 +108,7 @@ priv fn english_item(item: inkvale.content.Item, plural: bool) -> str {
         .BakedApple => if plural { "baked apples" } else { "baked apple" },
         .PearCompote => if plural { "pots of pear compote" } else { "pot of pear compote" },
         .Crate => if plural { "crates" } else { "crate" },
+        .MulledJuice => if plural { "mugs of mulled apple juice" } else { "mug of mulled apple juice" },
     }
 }
 
@@ -158,6 +159,7 @@ priv fn english_made(recipe: inkvale.content.Recipe) -> str {
         .BakedApple => "a baked apple",
         .PearCompote => "pear compote",
         .Crate => "a crate",
+        .MulledJuice => "mulled apple juice",
     }
 }
 

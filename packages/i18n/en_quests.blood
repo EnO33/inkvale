@@ -41,6 +41,11 @@ priv fn english_title(quest: inkvale.content.Quest) -> str {
         .SweetTooth => "A sweet tooth",
         .OrchardInk => "Every branch in its place",
         .OrchardPaint => "The colours of the orchard",
+        .InnWelcome => "A cold hearth",
+        .FullPot => "A pot on the fire",
+        .SomethingToDrink => "Something to drink",
+        .LightInWindow => "A light in the window",
+        .OpenHouse => "Open house",
     }
 }
 
@@ -253,6 +258,30 @@ priv fn english_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.B
             .Ask => "One more thing, and it's the best one. Red for the apples, green for the leaves, yellow for the pears and the bees. Would you give the orchard its colours?",
             .Remind => "Two reds, a green and a yellow, at the easel.",
             .Thanks => "Oh. Oh, look at it. I'd forgotten apples were that red. I'm going to stand here a while, if you don't mind.",
+        },
+        .InnWelcome => match beat {
+            .Ask | .Remind => "Come round to the inn door. It won't bite. It can't: the hinges have seized.",
+            .Thanks => "So you're the one with the ink. Then listen: a village isn't back until there's somewhere to sit down together. I mean to open this door again, and I'll need a hand.",
+        },
+        .FullPot => match beat {
+            .Ask => "First rule of an inn: something hot, ready, always. My hearth is cold, but the village stove isn't. Bring me 2 bowls of pea soup and I'll have something to ladle.",
+            .Remind => "Two bowls of pea soup. Bram knows peas; the stove knows the rest.",
+            .Thanks => "Thick enough to stand a spoon in. Good. That's the pot seen to.",
+        },
+        .SomethingToDrink => match beat {
+            .Ask => "Second rule: nobody makes a toast with soup. Three apples, warmed through slowly, with whatever the pot remembers of the last batch: there, now you know how. Bring me 2 mugs.",
+            .Remind => "Two mugs of mulled apple juice. Three apples each, at the stove. Pell has the apples.",
+            .Thanks => "Smell that. That's what an evening smells like. Thank you.",
+        },
+        .LightInWindow => match beat {
+            .Ask => "Third rule: people must be able to find the door after dark. Sidonie tells me you can make a lantern. Would you make one for my window?",
+            .Remind => "One lantern: a copper nugget and a quartz crystal, at a workbench.",
+            .Thanks => "There. Up it goes. Now the road knows where we are. Take these for the walk home.",
+        },
+        .OpenHouse => match beat {
+            .Ask => "One thing left, and it's the only one that matters: the first supper. A grilled trout for Tomas, a radish salad for Bram, a baked apple for Pell. Bring me those three and I'll open the door.",
+            .Remind => "A grilled trout, a radish salad and a baked apple. Then we open.",
+            .Thanks => "Then it's done. The Blotted Page is open, and it stays open. Come by every day: there's always a dish put aside for you. On the house. You built the house.",
         },
     }
 }
