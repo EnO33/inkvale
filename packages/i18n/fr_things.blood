@@ -1,0 +1,78 @@
+/// French names of things: items, places and skills, with their articles and agreements.
+namespace inkvale.i18n
+
+/// A place's name as a title, with its article.
+priv fn french_place(place: inkvale.content.Place) -> str {
+    match place {
+        .Meadow => "La Prairie",
+        .Hollow => "Le Creux",
+    }
+}
+
+/// A place's name inside a sentence, as the object of a verb.
+priv fn french_place_in_sentence(place: inkvale.content.Place) -> str {
+    match place {
+        .Meadow => "la Prairie",
+        .Hollow => "le Creux",
+    }
+}
+
+/// "To" or "in" a place: the article contracts with a masculine name.
+priv fn french_to_place(place: inkvale.content.Place) -> str {
+    match place {
+        .Meadow => "à la Prairie",
+        .Hollow => "au Creux",
+    }
+}
+
+/// A past participle agreed with a place's name.
+priv fn french_agreed(place: inkvale.content.Place, participle: str) -> str {
+    match place {
+        .Meadow => "${participle}e",
+        .Hollow => participle,
+    }
+}
+
+priv fn french_skill(skill: inkvale.content.Skill) -> str {
+    match skill {
+        .Foraging => "Cueillette",
+        .Farming => "Jardinage",
+        .Crafting => "Artisanat",
+    }
+}
+
+/// What a level of a skill brings, as the end of a sentence; empty for a level that
+/// brings nothing new.
+priv fn french_bonus(skill: inkvale.content.Skill, level: u32) -> str {
+    match (skill, level) {
+        (.Foraging, 2u32) => "\u{00a0}: les ronces donnent maintenant deux mûres",
+        (.Foraging, 3u32) => "\u{00a0}: les plantes repoussent plus vite",
+        (.Farming, 2u32) => "\u{00a0}: vos cultures poussent plus vite",
+        (.Farming, 3u32) => "\u{00a0}: chaque récolte donne un de plus",
+        (.Crafting, 2u32) => "\u{00a0}: la ficelle se fait par deux",
+        (.Crafting, 3u32) => "\u{00a0}: l'encre se fait par deux",
+        _ => "",
+    }
+}
+
+/// An item's name. French counts zero and one as singular, and adjectives agree.
+priv fn french_item(item: inkvale.content.Item, plural: bool) -> str {
+    match item {
+        .Twig => if plural { "brindilles" } else { "brindille" },
+        .Pebble => if plural { "galets" } else { "galet" },
+        .Reed => if plural { "roseaux" } else { "roseau" },
+        .Berry => if plural { "mûres" } else { "mûre" },
+        .Mint => if plural { "brins de menthe" } else { "brin de menthe" },
+        .Sunbell => if plural { "clochettes dorées" } else { "clochette dorée" },
+        .RadishSeed => if plural { "graines de radis" } else { "graine de radis" },
+        .PeaSeed => if plural { "graines de pois" } else { "graine de pois" },
+        .Radish => "radis",
+        .Peas => if plural { "portions de petits pois" } else { "portion de petits pois" },
+        .Twine => if plural { "longueurs de ficelle" } else { "longueur de ficelle" },
+        .Ink => if plural { "flacons d'encre de mûre" } else { "flacon d'encre de mûre" },
+        .YellowPigment => if plural { "godets de jaune clochette" } else { "godet de jaune clochette" },
+        .GreenPigment => if plural { "godets de vert menthe" } else { "godet de vert menthe" },
+        .RedPigment => if plural { "godets de rouge mûre" } else { "godet de rouge mûre" },
+        .Posy => if plural { "petits bouquets" } else { "petit bouquet" },
+    }
+}
