@@ -63,13 +63,13 @@ body {
 
 .hud__buttons {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
   gap: 6px;
   pointer-events: auto;
 }
 
-.hud__button {
+.hud__button,
+.panel__button,
+.act {
   min-height: 44px;
   padding: 0 14px;
   border: 1.5px solid var(--ink);
@@ -80,28 +80,123 @@ body {
   touch-action: manipulation;
 }
 
-.hud__button:active {
+.hud__button:active,
+.panel__button:active,
+.act:active {
   background: var(--ink);
   color: var(--paper);
 }
 
-.hud__button:focus-visible {
+.hud__button:focus-visible,
+.panel__button:focus-visible,
+.act:focus-visible {
   outline: 3px solid #2d6cdf;
   outline-offset: 2px;
 }
 
-.notice {
+/* The action button sits where a right thumb rests. */
+.act {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 14px);
+  bottom: calc(env(safe-area-inset-bottom) + 86px);
+  min-height: 56px;
+  max-width: 60%;
+  padding: 0 18px;
+  border-width: 2px;
+  background: #fbe2a4;
+  font-weight: 600;
+}
+
+.notices {
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 28px);
+  bottom: calc(env(safe-area-inset-bottom) + 24px);
   transform: translateX(-50%);
-  margin: 0;
-  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   width: max-content;
   max-width: calc(100% - 32px);
+  pointer-events: none;
+}
+
+.notice {
+  margin: 0;
+  padding: 6px 14px;
   border: 1.5px solid var(--ink);
   border-radius: 12px 10px 13px 9px;
   background: var(--wash);
   text-align: center;
-  pointer-events: none;
+}
+
+/* A panel is a sheet that comes up from the bottom and leaves the world in view. */
+.panel {
+  position: absolute;
+  left: calc(env(safe-area-inset-left) + 8px);
+  right: calc(env(safe-area-inset-right) + 8px);
+  bottom: calc(env(safe-area-inset-bottom) + 8px);
+  max-height: 62%;
+  overflow-y: auto;
+  padding: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 16px 12px 18px 13px;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  gap: 8px;
+}
+
+.panel__title {
+  margin: 0;
+  font-size: 1.25em;
+}
+
+.panel__note {
+  margin: 0;
+}
+
+.bag {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.bag__row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px 8px 11px 9px;
+}
+
+/* Rarity is shown by the line, not by colour alone. */
+.bag__row--uncommon {
+  border-style: dashed;
+}
+
+.bag__row--rare {
+  border-width: 3px;
+  border-style: double;
+}
+
+.bag__count {
+  min-width: 1.6em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }

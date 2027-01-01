@@ -15,5 +15,49 @@ priv fn english(text: Text) -> str {
         },
         .WalkHint => "Drag anywhere to walk",
         .ContextLost => "The drawing was interrupted. It will come back in a moment.",
+        .ItemName { item, count } => english_item(item, count != 1u32),
+        .Gained { item, count } => "+${count} ${english_item(item, count != 1u32)}",
+        .Gather(plant) => match plant {
+            .TwigPile => "Gather twigs",
+            .Stones => "Pick up pebbles",
+            .Reeds => "Cut reeds",
+            .Bramble => "Pick berries",
+            .MintPatch => "Pick mint",
+            .Sunbells => "Pick sunbells",
+        },
+        .NotRipe => "Nothing to pick yet",
+        .TooFar => "Too far away",
+        .Bag => "Bag",
+        .Settings => "Settings",
+        .Close => "Close",
+        .SortedBy(order) => match order {
+            .Kind => "Sorted by kind",
+            .Name => "Sorted by name",
+            .Count => "Sorted by number",
+        },
+        .BagEmpty => "Your bag is empty. The meadow has plenty to gather.",
+    }
+}
+
+/// An item's name. English counts exactly one as singular.
+priv fn english_item(item: inkvale.content.Item, plural: bool) -> str {
+    match item {
+        .Twig => if plural { "twigs" } else { "twig" },
+        .Pebble => if plural { "pebbles" } else { "pebble" },
+        .Reed => if plural { "reeds" } else { "reed" },
+        .Berry => if plural { "bramble berries" } else { "bramble berry" },
+        .Mint => if plural { "sprigs of mint" } else { "sprig of mint" },
+        .Sunbell => if plural { "sunbells" } else { "sunbell" },
+        .RadishSeed => if plural { "radish seeds" } else { "radish seed" },
+        .PeaSeed => if plural { "pea seeds" } else { "pea seed" },
+        .Radish => if plural { "radishes" } else { "radish" },
+        .Peas => if plural { "servings of peas" } else { "serving of peas" },
+        .Twine => if plural { "lengths of twine" } else { "length of twine" },
+        .Ink => if plural { "bottles of bramble ink" } else { "bottle of bramble ink" },
+        .YellowPigment => if plural { "pans of sunbell yellow" } else { "pan of sunbell yellow" },
+        .GreenPigment => if plural { "pans of mint green" } else { "pan of mint green" },
+        .RedPigment => if plural { "pans of berry red" } else { "pan of berry red" },
+        .Posy => if plural { "posies" } else { "posy" },
+        .CanRose => if plural { "can roses" } else { "can rose" },
     }
 }

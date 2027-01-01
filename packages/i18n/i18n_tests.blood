@@ -2,10 +2,18 @@ namespace inkvale.i18n
 
 /// One of each text, with the fields that change its wording.
 priv fn every_text() -> Vec<Text> {
-    [
+    let texts: Vec<Text> = [
         .Title, .Tagline, .SceneLabel, .FrameRate(60u32), .Graphics(true), .Graphics(false),
         .Drawing(.Sketch), .Drawing(.Ink), .Drawing(.Paint), .WalkHint, .ContextLost,
+        .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
     ]
+    for item in inkvale.content.ITEMS {
+        texts.push(.ItemName { item, count: 1u32 })
+        texts.push(.ItemName { item, count: 2u32 })
+        texts.push(.Gained { item, count: 3u32 })
+    }
+    for plant in inkvale.content.PLANTS { texts.push(.Gather(plant)) }
+    texts
 }
 
 test "no text is empty in any language" {
@@ -46,4 +54,24 @@ test "a visitor is greeted in their language when the game speaks it" {
     assert Lang.for_locale("en-GB") == .En
     assert Lang.for_locale("de-DE") == .En
     assert Lang.for_locale("") == .En
+}
+
+test "english counts one as singular and zero as plural" {
+    assert Lang.En.say(.Gained { item: .Twig, count: 1u32 }) == "+1 twig"
+    assert Lang.En.say(.Gained { item: .Twig, count: 2u32 }) == "+2 twigs"
+    assert Lang.En.say(.ItemName { item: .Radish, count: 0u32 }) == "radishes"
+}
+
+test "french counts zero and one as singular, and its adjectives agree" {
+    assert Lang.Fr.say(.ItemName { item: .Sunbell, count: 0u32 }) == "clochette dorée"
+    assert Lang.Fr.say(.Gained { item: .Sunbell, count: 1u32 }) == "+1 clochette dorée"
+    assert Lang.Fr.say(.Gained { item: .Sunbell, count: 2u32 }) == "+2 clochettes dorées"
+    assert Lang.Fr.say(.Gained { item: .Reed, count: 4u32 }) == "+4 roseaux"
+    assert Lang.Fr.say(.ItemName { item: .Radish, count: 5u32 }) == "radis"
+}
+
+test "every item has a singular and a plural name in english" {
+    for item in inkvale.content.ITEMS {
+        assert Lang.En.say(.ItemName { item, count: 1u32 }) != Lang.En.say(.ItemName { item, count: 2u32 })
+    }
 }

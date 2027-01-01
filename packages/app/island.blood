@@ -31,6 +31,14 @@ pub struct State {
     /// The player has walked at least once, so the hint can go.
     pub walked: bool
     pub context_lost: bool
+    /// What the traveller can act on right now.
+    pub target: Option<inkvale.sim.Target>
+    pub notices: Notices
+    /// The panel open over the game, if any.
+    pub panel: Option<inkvale.ui.Panel>
+    pub order: inkvale.i18n.BagOrder
+    /// Something the HUD shows changed since it was last drawn.
+    pub stale: bool
 }
 
 /// What can happen to the island.
@@ -67,6 +75,11 @@ priv fn init(move _props: ()) -> State {
         meter: Meter {},
         walked: false,
         context_lost: false,
+        target: .None,
+        notices: Notices {},
+        panel: .None,
+        order: .Kind,
+        stale: false,
     }
 }
 
@@ -110,6 +123,11 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
             cmds.skip_draw()
         }
         .Key { key, held } => {
+            if held && inkvale.ui.is_act_key(key) {
+                act(mut s)
+                cmds.prevent_default()
+                return
+            }
             if s.keys.set(key, held) { cmds.prevent_default() }
             cmds.skip_draw()
         }
@@ -144,27 +162,67 @@ priv fn on_stored(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>) {
     announce_lang(s, mut cmds)
 }
 
+/// Does what the action button offers and tells the player what came of it.
+priv fn act(mut s: State) {
+    let .Some(target) = s.target else { return }
+    for event in s.world.apply(target.command()) {
+        if notice_of(event) is .Some(text) { s.notices.push(text) }
+    }
+}
+
+/// What to tell the player about something the simulation did.
+priv fn notice_of(event: inkvale.sim.Event) -> Option<inkvale.i18n.Text> {
+    match event {
+        .Gained { item, count } => .Some(.Gained { item, count }),
+        .Refused(why) => match why {
+            .TooFar => .Some(.TooFar),
+            .NotRipe => .Some(.NotRipe),
+            .NothingThere => .None,
+        },
+    }
+}
+
+/// What the action button says for a target.
+priv fn offer(world: inkvale.sim.World, target: inkvale.sim.Target) -> inkvale.i18n.Text {
+    match target {
+        .Node(index) => .Gather(world.nodes[index].plant),
+    }
+}
+
 priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>) {
     match press {
-        .Drawing => {
-            s.stage = match s.stage {
-                .Sketch => .Ink,
-                .Ink => .Paint,
-                .Paint => .Sketch,
-            }
-            return
-        }
+        .Act => act(mut s),
+        .OpenBag => s.panel = toggled(s.panel, .Bag),
+        .OpenSettings => s.panel = toggled(s.panel, .Settings),
+        .Close => s.panel = .None,
+        .Sort => s.order = inkvale.ui.next_order(s.order),
+        .Drawing => s.stage = match s.stage {
+            .Sketch => .Ink,
+            .Ink => .Paint,
+            .Paint => .Sketch,
+        },
         .Graphics => {
             s.settings.graphics = match s.settings.graphics {
                 .Low => .High,
                 .High => .Low,
             }
+            save_settings(s, mut cmds)
         }
         .Language => {
             s.settings.lang = .Some(inkvale.ui.other_lang(s.lang()))
             announce_lang(s, mut cmds)
+            save_settings(s, mut cmds)
         }
     }
+}
+
+/// The panel to show after the button of `panel` was pressed: pressing the button of
+/// the open panel closes it.
+priv fn toggled(open: Option<inkvale.ui.Panel>, panel: inkvale.ui.Panel) -> Option<inkvale.ui.Panel> {
+    if open == .Some(panel) { .None } else { .Some(panel) }
+}
+
+priv fn save_settings(s: State, mut cmds: web.Cmds<Msg>) {
     if s.may_save { cmds.storage_set(inkvale.persistence.SETTINGS_KEY, s.settings.encode()) }
 }
 
@@ -207,8 +265,16 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
         s.before = s.world.player
         s.world.step(wish)
     }
-    let started = !s.walked && s.world.player.moving
-    if started { s.walked = true }
+    if !s.walked && s.world.player.moving {
+        s.walked = true
+        s.stale = true
+    }
+    let target = s.world.target()
+    if target != s.target {
+        s.target = target
+        s.stale = true
+    }
+    if s.notices.age(dt_ms) { s.stale = true }
 
     s.pose = next_pose(s.pose, s.world, s.before, s.pace.blend(), dt_s)
     key_turn(mut s.camera, s.keys.turn(), dt_s)
@@ -229,11 +295,35 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
             pose: s.pose,
             stage: s.drawn,
             stick,
+            mark: mark(s),
         }
         cmds.gpu(STAGE, s.renderer.draw(s.world, view))
     }
     // The HUD is redrawn only when something it shows changed.
-    if !s.meter.frame(e.dt_ms) && !started { cmds.skip_draw() }
+    if s.meter.frame(e.dt_ms) { s.stale = true }
+    if !s.stale { cmds.skip_draw() }
+    s.stale = false
+}
+
+/// Where the mark of the current target lies on the ground.
+priv fn mark(s: State) -> Option<math.Vec3> {
+    let .Some(target) = s.target else { return .None }
+    let spot = s.world.spot(target)
+    .Some(math.Vec3 {
+        x: inkvale.render.metres(spot.x),
+        y: inkvale.render.metres(s.world.terrain.height_at(spot.x, spot.z)),
+        z: inkvale.render.metres(spot.z),
+    })
+}
+
+/// What the bag holds, in the player's order.
+priv fn held(s: State) -> Vec<inkvale.ui.Held> {
+    let held: Vec<inkvale.ui.Held> = []
+    for item in inkvale.content.ITEMS {
+        let count = s.world.bag.count(item)
+        if count > 0u32 { held.push(inkvale.ui.Held { item, count }) }
+    }
+    inkvale.ui.sorted(move held, s.order, s.lang())
 }
 
 priv fn hud(s: State) -> inkvale.ui.Hud {
@@ -244,6 +334,14 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         stage: s.stage,
         hint: !s.walked,
         context_lost: s.context_lost,
+        action: match s.target {
+            .Some(target) => .Some(offer(s.world, target)),
+            .None => .None,
+        },
+        notices: s.notices.texts(),
+        panel: s.panel,
+        bag: held(s),
+        order: s.order,
     }
 }
 

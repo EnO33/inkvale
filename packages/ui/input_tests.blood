@@ -122,3 +122,43 @@ test "the language button offers the other language" {
     assert other_lang(.En) == .Fr
     assert other_lang(.Fr) == .En
 }
+
+test "the act keys are space, enter and e" {
+    assert is_act_key(" ") && is_act_key("Enter") && is_act_key("e") && is_act_key("E")
+    assert !is_act_key("w") && !is_act_key("ArrowUp")
+}
+
+priv fn some_held() -> Vec<Held> {
+    [
+        Held { item: .Twine, count: 2u32 },
+        Held { item: .Twig, count: 2u32 },
+        Held { item: .Berry, count: 7u32 },
+        Held { item: .Reed, count: 1u32 },
+    ]
+}
+
+priv fn items_of(held: Vec<Held>) -> Vec<inkvale.content.Item> {
+    let items: Vec<inkvale.content.Item> = []
+    for i in 0..held.len() { items.push(held[i].item) }
+    items
+}
+
+test "by kind, the bag follows the game's own order" {
+    assert items_of(sorted(some_held(), .Kind, .En)) == [.Twig, .Reed, .Berry, .Twine]
+}
+
+test "by number, the most plentiful comes first and ties keep the game's order" {
+    assert items_of(sorted(some_held(), .Count, .En)) == [.Berry, .Twig, .Twine, .Reed]
+}
+
+test "by name, the bag follows the player's language" {
+    // bramble berries, length of twine (2: lengths), reed, twigs
+    assert items_of(sorted(some_held(), .Name, .En)) == [.Berry, .Twine, .Reed, .Twig]
+    // brindilles, longueurs de ficelle, mûres, roseau
+    assert items_of(sorted(some_held(), .Name, .Fr)) == [.Twig, .Twine, .Berry, .Reed]
+}
+
+test "the sort button walks through every order and comes back" {
+    assert next_order(next_order(next_order(.Kind))) == .Kind
+    assert next_order(.Kind) != next_order(.Name)
+}

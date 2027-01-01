@@ -143,6 +143,7 @@ priv fn test_view(detail: Detail) -> View {
         pose: Pose { at: math.Vec3.ZERO, yaw: 0.0, walked: 0.0, gait: 0.0 },
         stage: 2.0,
         stick: .None,
+        mark: .None,
     }
 }
 
@@ -189,4 +190,47 @@ test "every tree of the zone is drawn once" {
         total += count
     }
     assert total.to_u64() == world.trees.len()
+}
+
+test "every wild plant has something to pick" {
+    for plant in inkvale.content.PLANTS {
+        let mesh = plant_mesh(plant)
+        assert mesh.pick.vertices > 0u32 && mesh.pick.vertices % 3u32 == 0u32
+        assert mesh.stand.vertices % 3u32 == 0u32
+    }
+}
+
+test "a slab is a box of twelve flat triangles" {
+    let m = Mesh.new()
+    m.slab(rgb(1.0, 2.0, 3.0), math.Mat4.IDENTITY, Paint { color: rgb(1.0, 1.0, 1.0), ink: 1u32 })
+    assert m.vertices == 36u32
+    for v in 0..m.vertices.to_u64() {
+        let base = v * VERTEX_FLOATS.to_u64()
+        assert std.f32.abs(float_at(m.data(), base)) == 1.0
+        assert std.f32.abs(float_at(m.data(), base + 1)) == 2.0
+        assert std.f32.abs(float_at(m.data(), base + 2)) == 3.0
+    }
+}
+
+test "picking a plant uploads the plants again, once" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let _ = renderer.draw(world, test_view(detail))
+    let steady = renderer.draw(world, test_view(detail))
+    world.player = inkvale.sim.Player { x: world.nodes[0].x, z: world.nodes[0].z + 300i32 }
+    let _ = world.apply(.Forage(0))
+    let after = renderer.draw(world, test_view(detail))
+    assert after.len() > steady.len()
+    assert renderer.draw(world, test_view(detail)).len() == steady.len()
+}
+
+test "the mark is drawn only when there is something to act on" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let _ = renderer.draw(world, test_view(detail))
+    let without = renderer.draw(world, test_view(detail))
+    let marked = View { mark: .Some(rgb(1.0, 0.0, 1.0)), ..test_view(detail) }
+    assert renderer.draw(world, marked).len() > without.len()
 }

@@ -10,6 +10,14 @@ pub enum Stage {
     Paint
 }
 
+/// The orders the bag can be listed in.
+@derive(Copy, Eq, Show)
+pub enum BagOrder {
+    Kind
+    Name
+    Count
+}
+
 @derive(Copy, Eq, Show)
 pub enum Text {
     /// The name of the game.
@@ -27,4 +35,21 @@ pub enum Text {
     WalkHint
     /// Shown while the browser has taken the graphics context away.
     ContextLost
+    /// An item's name alone, singular or plural as `count` calls for.
+    ItemName { item: inkvale.content.Item, count: u32 }
+    /// A notice that items went into the bag, such as "+2 twigs".
+    Gained { item: inkvale.content.Item, count: u32 }
+    /// The action button beside a wild plant.
+    Gather { plant: inkvale.content.Plant }
+    /// A notice that a plant has nothing to pick yet.
+    NotRipe
+    /// A notice that something is out of reach.
+    TooFar
+    /// The buttons that open the bag and the settings, and the one that closes a panel.
+    Bag
+    Settings
+    Close
+    /// The button that changes the bag's order, showing the order in use.
+    SortedBy { order: BagOrder }
+    BagEmpty
 }

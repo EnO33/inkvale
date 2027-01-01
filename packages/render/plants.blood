@@ -1,0 +1,140 @@
+/// Wild plants, each in two parts: what always stands, and what is there to pick.
+namespace inkvale.render
+
+pub const INK_PLANT: u32 = 34u32
+pub const INK_PICK: u32 = 35u32
+
+/// The two meshes of a wild plant, around the origin at its usual size.
+pub struct PlantMesh {
+    /// What stays when the plant has been picked.
+    pub stand: Mesh
+    /// What is there to pick.
+    pub pick: Mesh
+}
+
+priv fn at(x: f32, y: f32, z: f32) -> math.Mat4 {
+    math.Mat4.from_translation(rgb(x, y, z))
+}
+
+/// A thin stem from the ground at `(x, z)`, `tall` metres high, leaning by `lean` radians
+/// towards the direction `turn`.
+priv fn stem(mut m: Mesh, x: f32, z: f32, tall: f32, girth: f32, lean: f32, turn: f32, paint: Paint) -> math.Mat4 {
+    let place = at(x, 0.0, z).mul(math.Mat4.from_rotation_y(turn)).mul(math.Mat4.from_rotation_x(lean))
+    m.lathe([Ring { y: 0.0, radius: girth }, Ring { y: tall, radius: girth * 0.45 }], 5u32, place, paint)
+    place
+}
+
+/// Dry twigs lying across each other.
+priv fn twig_pile() -> PlantMesh {
+    let pick = Mesh.new()
+    let bark = Paint { color: rgb(0.58, 0.44, 0.33), ink: INK_PICK }
+    let turns: [f32; 5] = [0.2, 1.4, 2.3, 3.6, 5.0]
+    for i in 0..turns.len() {
+        let lift = 0.03 + i.to_f32() * 0.022
+        let place = at(0.0, lift, 0.0).mul(math.Mat4.from_rotation_y(turns[i])).mul(math.Mat4.from_rotation_x(1.5)).mul(at(0.0, -0.35, 0.0))
+        pick.lathe([Ring { y: 0.0, radius: 0.024 }, Ring { y: 0.7, radius: 0.012 }], 5u32, place, bark)
+    }
+    PlantMesh { stand: Mesh.new(), pick }
+}
+
+/// A few rounded pebbles.
+priv fn stones() -> PlantMesh {
+    let pick = Mesh.new()
+    let pale = Paint { color: rgb(0.74, 0.72, 0.68), ink: INK_PICK }
+    let dark = Paint { color: rgb(0.62, 0.61, 0.62), ink: INK_PICK }
+    pick.blob(Blob { centre: rgb(0.0, 0.07, 0.0), radii: rgb(0.17, 0.10, 0.13), lumps: 0.16, seed: 21u32, bands: 4u32, sides: 7u32 }, pale)
+    pick.blob(Blob { centre: rgb(0.2, 0.05, 0.1), radii: rgb(0.11, 0.075, 0.10), lumps: 0.16, seed: 22u32, bands: 4u32, sides: 7u32 }, dark)
+    pick.blob(Blob { centre: rgb(-0.06, 0.045, 0.2), radii: rgb(0.09, 0.06, 0.08), lumps: 0.16, seed: 23u32, bands: 4u32, sides: 7u32 }, pale)
+    PlantMesh { stand: Mesh.new(), pick }
+}
+
+/// Tall stems with brown heads; cut, they leave stubs.
+priv fn reeds() -> PlantMesh {
+    let stand = Mesh.new()
+    let pick = Mesh.new()
+    let stubble = Paint { color: rgb(0.66, 0.70, 0.42), ink: INK_PLANT }
+    let blade = Paint { color: rgb(0.72, 0.78, 0.46), ink: INK_PICK, sway: 0.16 }
+    let head = Paint { color: rgb(0.52, 0.36, 0.26), ink: INK_PICK, sway: 0.16 }
+    let spots: [(f32, f32); 7] = [(0.0, 0.0), (0.14, 0.05), (-0.12, 0.09), (0.05, -0.15), (-0.08, -0.1), (0.17, -0.09), (-0.17, -0.02)]
+    for i in 0..spots.len() {
+        let (x, z) = spots[i]
+        let turn = i.to_f32() * 0.9
+        let _ = stem(mut stand, x, z, 0.16, 0.02, 0.1, turn, stubble)
+        let tall = 0.95 + (i % 3).to_f32() * 0.17
+        let place = stem(mut pick, x, z, tall, 0.018, 0.08 + (i % 2).to_f32() * 0.06, turn, blade)
+        pick.blob(Blob { centre: place.transform_point3(rgb(0.0, tall, 0.0)), radii: rgb(0.026, 0.08, 0.026), bands: 4u32, sides: 5u32 }, head)
+    }
+    PlantMesh { stand, pick }
+}
+
+/// A low thorny bush, dotted with dark berries when it has any.
+priv fn bramble() -> PlantMesh {
+    let stand = Mesh.new()
+    let pick = Mesh.new()
+    let leaf = Paint { color: rgb(0.36, 0.52, 0.34), ink: INK_PLANT, sway: 0.03 }
+    stand.blob(Blob { centre: rgb(0.0, 0.3, 0.0), radii: rgb(0.48, 0.32, 0.42), lumps: 0.2, seed: 31u32, bands: 5u32, sides: 8u32 }, leaf)
+    stand.blob(Blob { centre: rgb(0.34, 0.22, 0.12), radii: rgb(0.3, 0.22, 0.28), lumps: 0.2, seed: 32u32, bands: 4u32, sides: 7u32 }, leaf)
+    stand.blob(Blob { centre: rgb(-0.3, 0.2, -0.16), radii: rgb(0.28, 0.2, 0.28), lumps: 0.2, seed: 33u32, bands: 4u32, sides: 7u32 }, leaf)
+    let berry = Paint { color: rgb(0.38, 0.19, 0.40), ink: INK_PICK }
+    let fruit: [math.Vec3; 7] = [
+        rgb(0.1, 0.62, 0.12), rgb(-0.2, 0.55, 0.2), rgb(0.3, 0.5, -0.12), rgb(0.48, 0.36, 0.24),
+        rgb(-0.44, 0.34, -0.02), rgb(0.0, 0.5, -0.36), rgb(-0.22, 0.4, 0.36),
+    ]
+    for i in 0..fruit.len() {
+        pick.blob(Blob { centre: fruit[i], radii: rgb(0.05, 0.05, 0.05), bands: 4u32, sides: 6u32 }, berry)
+    }
+    PlantMesh { stand, pick }
+}
+
+/// A mat of leaves with upright sprigs to pick.
+priv fn mint_patch() -> PlantMesh {
+    let stand = Mesh.new()
+    let pick = Mesh.new()
+    let mat = Paint { color: rgb(0.46, 0.66, 0.50), ink: INK_PLANT }
+    stand.blob(Blob { centre: rgb(0.0, 0.05, 0.0), radii: rgb(0.3, 0.07, 0.26), lumps: 0.25, seed: 41u32, bands: 4u32, sides: 8u32 }, mat)
+    stand.blob(Blob { centre: rgb(0.22, 0.04, 0.16), radii: rgb(0.18, 0.05, 0.18), lumps: 0.25, seed: 42u32, bands: 4u32, sides: 7u32 }, mat)
+    let sprig = Paint { color: rgb(0.56, 0.78, 0.62), ink: INK_PICK, sway: 0.1 }
+    let spots: [(f32, f32); 6] = [(0.0, 0.0), (0.16, 0.08), (-0.14, 0.1), (0.06, -0.16), (-0.1, -0.1), (0.24, -0.04)]
+    for i in 0..spots.len() {
+        let (x, z) = spots[i]
+        let tall = 0.26 + (i % 3).to_f32() * 0.05
+        let place = stem(mut pick, x, z, tall, 0.012, 0.12, i.to_f32() * 1.1, sprig)
+        for leaf in 1..4u32 {
+            let up = tall * leaf.to_f32() / 3.0
+            pick.blob(Blob { centre: place.transform_point3(rgb(0.0, up, 0.0)), radii: rgb(0.055, 0.025, 0.04), bands: 3u32, sides: 5u32 }, sprig)
+        }
+    }
+    PlantMesh { stand, pick }
+}
+
+/// A rosette of leaves with yellow bells nodding on thin stalks.
+priv fn sunbells() -> PlantMesh {
+    let stand = Mesh.new()
+    let pick = Mesh.new()
+    let leaf = Paint { color: rgb(0.50, 0.68, 0.40), ink: INK_PLANT }
+    stand.blob(Blob { centre: rgb(0.0, 0.04, 0.0), radii: rgb(0.24, 0.05, 0.2), lumps: 0.25, seed: 51u32, bands: 4u32, sides: 8u32 }, leaf)
+    let stalk = Paint { color: rgb(0.56, 0.70, 0.40), ink: INK_PICK, sway: 0.14 }
+    let bell = Paint { color: rgb(0.96, 0.80, 0.28), ink: INK_PICK, sway: 0.14 }
+    let spots: [(f32, f32); 3] = [(0.0, 0.02), (0.13, -0.08), (-0.12, -0.05)]
+    for i in 0..spots.len() {
+        let (x, z) = spots[i]
+        let tall = 0.36 + i.to_f32() * 0.06
+        let place = stem(mut pick, x, z, tall, 0.011, 0.14, i.to_f32() * 2.1, stalk)
+        // The bell hangs mouth down from the tip of its stalk.
+        let hang = place.mul(at(0.0, tall, 0.0)).mul(math.Mat4.from_rotation_x(2.6))
+        pick.lathe([Ring { y: 0.0, radius: 0.012 }, Ring { y: 0.05, radius: 0.045 }, Ring { y: 0.11, radius: 0.058 }], 7u32, hang, bell)
+    }
+    PlantMesh { stand, pick }
+}
+
+/// The meshes of a wild plant.
+pub fn plant_mesh(plant: inkvale.content.Plant) -> PlantMesh {
+    match plant {
+        .TwigPile => twig_pile(),
+        .Stones => stones(),
+        .Reeds => reeds(),
+        .Bramble => bramble(),
+        .MintPatch => mint_patch(),
+        .Sunbells => sunbells(),
+    }
+}

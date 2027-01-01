@@ -16,5 +16,49 @@ priv fn french(text: Text) -> str {
         },
         .WalkHint => "Glissez le doigt pour marcher",
         .ContextLost => "Le dessin a été interrompu. Il revient dans un instant.",
+        .ItemName { item, count } => french_item(item, count > 1u32),
+        .Gained { item, count } => "+${count} ${french_item(item, count > 1u32)}",
+        .Gather(plant) => match plant {
+            .TwigPile => "Ramasser des brindilles",
+            .Stones => "Ramasser des galets",
+            .Reeds => "Couper des roseaux",
+            .Bramble => "Cueillir des mûres",
+            .MintPatch => "Cueillir de la menthe",
+            .Sunbells => "Cueillir des clochettes dorées",
+        },
+        .NotRipe => "Rien à cueillir pour l'instant",
+        .TooFar => "Trop loin",
+        .Bag => "Sac",
+        .Settings => "Réglages",
+        .Close => "Fermer",
+        .SortedBy(order) => match order {
+            .Kind => "Trié par sorte",
+            .Name => "Trié par nom",
+            .Count => "Trié par quantité",
+        },
+        .BagEmpty => "Votre sac est vide. La prairie ne demande qu'à être cueillie.",
+    }
+}
+
+/// An item's name. French counts zero and one as singular, and adjectives agree.
+priv fn french_item(item: inkvale.content.Item, plural: bool) -> str {
+    match item {
+        .Twig => if plural { "brindilles" } else { "brindille" },
+        .Pebble => if plural { "galets" } else { "galet" },
+        .Reed => if plural { "roseaux" } else { "roseau" },
+        .Berry => if plural { "mûres" } else { "mûre" },
+        .Mint => if plural { "brins de menthe" } else { "brin de menthe" },
+        .Sunbell => if plural { "clochettes dorées" } else { "clochette dorée" },
+        .RadishSeed => if plural { "graines de radis" } else { "graine de radis" },
+        .PeaSeed => if plural { "graines de pois" } else { "graine de pois" },
+        .Radish => "radis",
+        .Peas => if plural { "portions de petits pois" } else { "portion de petits pois" },
+        .Twine => if plural { "longueurs de ficelle" } else { "longueur de ficelle" },
+        .Ink => if plural { "flacons d'encre de mûre" } else { "flacon d'encre de mûre" },
+        .YellowPigment => if plural { "godets de jaune clochette" } else { "godet de jaune clochette" },
+        .GreenPigment => if plural { "godets de vert menthe" } else { "godet de vert menthe" },
+        .RedPigment => if plural { "godets de rouge mûre" } else { "godet de rouge mûre" },
+        .Posy => if plural { "petits bouquets" } else { "petit bouquet" },
+        .CanRose => if plural { "pommes d'arrosoir" } else { "pomme d'arrosoir" },
     }
 }

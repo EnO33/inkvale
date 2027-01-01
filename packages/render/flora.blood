@@ -4,7 +4,7 @@ namespace inkvale.render
 pub const INK_TRUNK: u32 = 9u32
 pub const INK_FOLIAGE: u32 = 10u32
 /// Neighbouring trees get different outline groups so their crowns are inked apart.
-pub const INK_TREE_GROUPS: u32 = 26u32
+pub const INK_TREE_GROUPS: u32 = 12u32
 
 priv const TRUNK_SIDES: u32 = 7u32
 
