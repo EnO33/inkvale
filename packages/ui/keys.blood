@@ -1,0 +1,50 @@
+/// The keyboard: letters and the vertical arrows walk, the horizontal arrows turn the
+/// camera. Both WASD and ZQSD walk, so QWERTY and AZERTY keyboards work without a setting.
+namespace inkvale.ui
+
+/// The keys being held.
+@derive(Copy, Eq)
+pub struct Keys {
+    priv ahead: bool = false
+    priv back: bool = false
+    priv left: bool = false
+    priv right: bool = false
+    priv turn_left: bool = false
+    priv turn_right: bool = false
+}
+
+pub fn Keys.new() -> Keys {
+    Keys {}
+}
+
+/// Records a key going down or up. Returns whether the game uses that key.
+pub fn Keys.set(mut k: Keys, key: str, held: bool) -> bool {
+    match std.text.ascii_lower_str(key) {
+        "w" | "z" | "arrowup" => k.ahead = held,
+        "s" | "arrowdown" => k.back = held,
+        "a" | "q" => k.left = held,
+        "d" => k.right = held,
+        "arrowleft" => k.turn_left = held,
+        "arrowright" => k.turn_right = held,
+        _ => return false,
+    }
+    true
+}
+
+/// One for a held key, zero for a released one.
+priv fn weight(held: bool) -> f32 {
+    if held { 1.0 } else { 0.0 }
+}
+
+/// The walk the keys ask for, right and up the screen; a diagonal is as long as a side.
+pub fn Keys.push(k: Keys) -> (f32, f32) {
+    let right = weight(k.right) - weight(k.left)
+    let up = weight(k.ahead) - weight(k.back)
+    let length = std.f32.hypot(right, up)
+    if length > 1.0 { (right / length, up / length) } else { (right, up) }
+}
+
+/// The camera turn the keys ask for: -1, 0 or 1.
+pub fn Keys.turn(k: Keys) -> f32 {
+    weight(k.turn_right) - weight(k.turn_left)
+}
