@@ -1,0 +1,257 @@
+/// Errands: what villagers ask for outside the story. One is made each day and one
+/// each season, out of what the traveller can get at that moment, so that none is
+/// ever out of reach. An errand never runs out: the next day's waits for it.
+namespace inkvale.sim
+
+@derive(Copy, Eq, Show)
+pub enum ErrandKind {
+    /// Something everyday, asked on a day and kept until it is brought.
+    Daily
+    /// What only the season gives, kept until it is brought or the season turns.
+    Seasonal
+}
+
+pub const ERRAND_KINDS: [ErrandKind; 2] = [.Daily, .Seasonal]
+
+/// Something a villager asks the traveller to bring.
+@derive(Copy, Eq, Show)
+pub struct Errand {
+    pub who: inkvale.content.Who
+    pub first: inkvale.content.Need
+    pub second: Option<inkvale.content.Need>
+    /// The day it was made on.
+    pub day: u64
+    /// Whether its asker has said it yet.
+    pub told: bool
+    pub done: bool
+}
+
+/// Friendship an errand earns, and the seeds it is thanked with.
+priv const DAILY_POINTS: u32 = 6u32
+priv const SEASONAL_POINTS: u32 = 15u32
+priv const THANKS_SEEDS: u32 = 2u32
+/// Separate streams of chance for the two kinds.
+priv const DAILY_SEED: u64 = 20270601
+priv const SEASONAL_SEED: u64 = 20270602
+
+pub fn World.errand(w: World, kind: ErrandKind) -> Option<Errand> {
+    match kind {
+        .Daily => w.daily,
+        .Seasonal => w.seasonal,
+    }
+}
+
+priv fn set_errand(mut w: World, kind: ErrandKind, errand: Option<Errand>) {
+    match kind {
+        .Daily => w.daily = errand,
+        .Seasonal => w.seasonal = errand,
+    }
+}
+
+/// What an errand asks for, as a list.
+pub fn Errand.needs(e: Errand) -> Vec<inkvale.content.Need> {
+    let needs: Vec<inkvale.content.Need> = [e.first]
+    if e.second is .Some(second) { needs.push(second) }
+    needs
+}
+
+/// Whether the bag holds everything an errand asks for.
+pub fn World.errand_ready(w: World, errand: Errand) -> bool {
+    for need in errand.needs() {
+        if w.bag.count(need.item) < need.count { return false }
+    }
+    true
+}
+
+/// Whether villagers have errands yet: once the Meadow has its colours back.
+priv fn errands_begun(w: World) -> bool {
+    w.progress(.ColourReturns) == .Done
+}
+
+/// The season a day falls in, counted from the first spring.
+priv fn season_number(day: u64) -> u64 {
+    (std.num.max(day, 1) - 1) / inkvale.content.DAYS_PER_SEASON
+}
+
+/// The places the traveller can walk to from where they are, by place index.
+priv fn reachable(w: World) -> Vec<bool> {
+    let reached = Vec.filled(inkvale.content.PLACES.len(), false)
+    reached[w.place.index()] = true
+    let queue: Vec<inkvale.content.Place> = [w.place]
+    let next = 0
+    while next < queue.len() {
+        let here = queue[next]
+        next += 1
+        for exit in here.zone().exits {
+            if reached[exit.to.index()] || !w.way_open(exit) { continue }
+            reached[exit.to.index()] = true
+            queue.push(exit.to)
+        }
+    }
+    reached
+}
+
+/// Everything the traveller could get hold of now without seeds, by item index: what
+/// grows, swims and is mined in the places they can walk to with the tools they have,
+/// and whatever the recipes they know make out of that. With `seasonal` the plants
+/// and fish that keep to this season count too.
+pub fn World.within_reach(w: World, seasonal: bool) -> Vec<bool> {
+    let can_get = Vec.filled(inkvale.content.ITEMS.len(), false)
+    let reached = reachable(w)
+    let season = w.season()
+    for place in inkvale.content.PLACES {
+        if !reached[place.index()] { continue }
+        let zone = place.zone()
+        for plant in inkvale.content.PLANTS {
+            if !zone.grows(plant) { continue }
+            if plant.season() is .Some(its) {
+                if !seasonal || its != season { continue }
+            }
+            can_get[plant.gives().index()] = true
+        }
+        if zone.pond is .Some(pond) {
+            for swim in pond.shoals() {
+                if w.rod == .Missing || (swim.deep && w.rod != .Long) { continue }
+                if !swim.seasonal {
+                    can_get[swim.fish.index()] = true
+                } else if seasonal {
+                    can_get[season.fish().index()] = true
+                }
+            }
+        }
+        if zone.rocks > 0u32 && w.pick != .Missing {
+            for rock in inkvale.content.ROCKS { can_get[rock.gives().index()] = true }
+        }
+    }
+    // What can be made of what can be got, until nothing more comes of it.
+    let grew = true
+    while grew {
+        grew = false
+        for recipe in inkvale.content.RECIPES {
+            let .Made(item) = recipe.makes() else { continue }
+            if can_get[item.index()] || !w.knows(recipe) { continue }
+            if !reached[inkvale.content.station_place(recipe.station(), w.place).index()] { continue }
+            let makeable = true
+            for need in recipe.needs() {
+                if !can_get[need.item.index()] { makeable = false }
+            }
+            if makeable {
+                can_get[item.index()] = true
+                grew = true
+            }
+        }
+    }
+    can_get
+}
+
+/// How many of an item an errand asks for: fewer of what is harder to come by.
+priv fn asked(item: inkvale.content.Item) -> u32 {
+    let by_rarity = match item.rarity() {
+        .Common => 3u32,
+        .Uncommon => 2u32,
+        .Rare => 1u32,
+    }
+    match item.kind() {
+        .Foraged | .Mined => by_rarity,
+        _ => std.num.min(by_rarity, 2u32),
+    }
+}
+
+/// The villagers the traveller has met, who are the ones who ask.
+priv fn askers(w: World) -> Vec<inkvale.content.Who> {
+    let met: Vec<inkvale.content.Who> = []
+    for i in 0..w.villagers.len() {
+        if w.villagers[i].met { met.push(w.villagers[i].who) }
+    }
+    met
+}
+
+/// An everyday errand for a day: someone the traveller has met asks for something
+/// within reach that they like, or failing that for anything they do not dislike.
+priv fn daily_errand(w: World, day: u64) -> Option<Errand> {
+    let met = askers(w)
+    if met.is_empty() { return .None }
+    let draw = std.rand.splitmix_word(DAILY_SEED, day)
+    let who = met[draw % met.len()]
+    let can_get = w.within_reach(false)
+    let liked: Vec<inkvale.content.Item> = []
+    let fine: Vec<inkvale.content.Item> = []
+    for item in inkvale.content.ITEMS {
+        if !can_get[item.index()] || item.kind() == .Furniture { continue }
+        match who.taste(item) {
+            .Loves | .Likes => liked.push(item),
+            .Neutral => fine.push(item),
+            .Dislikes => {}
+        }
+    }
+    let pool = if liked.is_empty() { fine } else { liked }
+    if pool.is_empty() { return .None }
+    let item = pool[(draw >> 20u64) % pool.len()]
+    .Some(Errand { who, first: inkvale.content.Need { item, count: asked(item) }, second: .None, day, told: false, done: false })
+}
+
+/// The season's errand: its plant, and its fish for a traveller who can fish.
+priv fn seasonal_errand(w: World, day: u64) -> Option<Errand> {
+    let met = askers(w)
+    if met.is_empty() { return .None }
+    let who = met[std.rand.splitmix_word(SEASONAL_SEED, season_number(day)) % met.len()]
+    let can_get = w.within_reach(true)
+    let season = w.season()
+    let plant = inkvale.content.Need { item: season.plant().gives(), count: 3u32 }
+    let fish = inkvale.content.Need { item: season.fish(), count: 1u32 }
+    let has_plant = can_get[plant.item.index()]
+    let has_fish = can_get[fish.item.index()]
+    if !has_plant && !has_fish { return .None }
+    let first = if has_plant { plant } else { fish }
+    let second: Option<inkvale.content.Need> = if has_plant && has_fish { .Some(fish) } else { .None }
+    .Some(Errand { who, first, second, day, told: false, done: false })
+}
+
+/// At the start of a day, makes the errands that are due: an everyday one when there
+/// is none under way, and the season's when the season is new.
+priv fn renew_errands(mut w: World) {
+    let day = w.day()
+    if day == w.errands_day { return }
+    w.errands_day = day
+    if !errands_begun(w) { return }
+    let under_way = match w.daily {
+        .Some(errand) => !errand.done,
+        .None => false,
+    }
+    if !under_way { w.daily = daily_errand(w, day) }
+    let this_season = match w.seasonal {
+        .Some(errand) => season_number(errand.day) == season_number(day),
+        .None => false,
+    }
+    if !this_season { w.seasonal = seasonal_errand(w, day) }
+}
+
+/// What a talk with `who` does for an errand of theirs: they say it, say it again,
+/// or take what it asks for and thank the traveller with friendship and seeds.
+priv fn errand_talk(mut w: World, who: inkvale.content.Who, mut events: Vec<Event>) -> Option<inkvale.content.Line> {
+    for kind in ERRAND_KINDS {
+        let .Some(errand) = w.errand(kind) else { continue }
+        if errand.who != who || errand.done { continue }
+        let seasonal = kind == .Seasonal
+        if !errand.told {
+            set_errand(mut w, kind, .Some(Errand { told: true, ..errand }))
+            events.push(Event.ErrandAsked(who))
+            return .Some(.Errand { seasonal, beat: .Ask, first: errand.first, second: errand.second })
+        }
+        if !w.errand_ready(errand) {
+            return .Some(.Errand { seasonal, beat: .Remind, first: errand.first, second: errand.second })
+        }
+        for need in errand.needs() {
+            let _ = w.bag.take(need.item, need.count)
+        }
+        set_errand(mut w, kind, .Some(Errand { done: true, ..errand }))
+        events.push(Event.ErrandDone(who))
+        befriend(mut w, who.index(), if seasonal { SEASONAL_POINTS } else { DAILY_POINTS }, mut events)
+        // Seeds, so that the garden never runs dry: both kinds for the season's
+        // errand, one kind by turns for an everyday one.
+        if seasonal || errand.day % 2 == 0 { gain(mut w, .RadishSeed, THANKS_SEEDS, mut events) }
+        if seasonal || errand.day % 2 == 1 { gain(mut w, .PeaSeed, THANKS_SEEDS, mut events) }
+        return .Some(.Errand { seasonal, beat: .Thanks, first: errand.first, second: errand.second })
+    }
+    .None
+}

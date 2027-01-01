@@ -82,3 +82,10 @@ priv fn capitalised(move text: str) -> str {
 priv fn two_digits(n: u32) -> str {
     if n < 10u32 { "0${n}" } else { "${n}" }
 }
+
+/// One need or two as a list, for the sentences that name what an errand asks for.
+priv fn both(first: inkvale.content.Need, second: Option<inkvale.content.Need>) -> Vec<inkvale.content.Need> {
+    let needs: Vec<inkvale.content.Need> = [first]
+    if second is .Some(other) { needs.push(other) }
+    needs
+}

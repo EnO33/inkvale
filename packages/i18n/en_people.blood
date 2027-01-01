@@ -3,6 +3,7 @@ namespace inkvale.i18n
 
 priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str {
     if line is .Quest { quest, beat } { return english_quest_line(quest, beat) }
+    if line is .Errand { seasonal, beat, first, second } { return english_errand_line(seasonal, beat, both(first, second)) }
     match who {
         .Maren => match line {
             .Hello => "Oh! A traveller. I'm Maren. I was mapping this valley when it faded, and I mean to map it back.",
@@ -17,7 +18,7 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
                 .Neutral => "Thank you. I'll find a use for it.",
                 .Dislikes => "Ah. Well, it's the thought that counts.",
             },
-            .Enough | .Quest { .. } => "One gift a day is plenty, truly.",
+            .Enough | .Quest { .. } | .Errand { .. } => "One gift a day is plenty, truly.",
         },
         .Bram => match line {
             .Hello => "Well now, a new face! I'm Bram. I keep the seeds, what's left of them. Mind the beds, won't you.",
@@ -32,7 +33,7 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
                 .Neutral => "Thank you kindly.",
                 .Dislikes => "Hm. I'll put it... somewhere.",
             },
-            .Enough | .Quest { .. } => "Keep it for tomorrow. I'm spoiled enough as it is.",
+            .Enough | .Quest { .. } | .Errand { .. } => "Keep it for tomorrow. I'm spoiled enough as it is.",
         },
         .Sidonie => match line {
             .Hello => "A face with some colour in it! I'm Sidonie. I dye cloth, or I did, while there were colours to be had. Welcome to Hollow, such as it is.",
@@ -47,7 +48,7 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
                 .Neutral => "Kind of you. I'll put it by.",
                 .Dislikes => "Hm. It'll make a fine grey, I suppose.",
             },
-            .Enough | .Quest { .. } => "Tomorrow, dear. My shelves are only so long.",
+            .Enough | .Quest { .. } | .Errand { .. } => "Tomorrow, dear. My shelves are only so long.",
         },
         .Tomas => match line {
             .Hello => "Mind the bank, it's soft. I'm Tomas. I fished this pond every day of my life, until it went still. Now I mostly look at it.",
@@ -62,7 +63,7 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
                 .Neutral => "Thank you. I'll keep it dry.",
                 .Dislikes => "Hm. Not one for the pond, that.",
             },
-            .Enough | .Quest { .. } => "One's plenty for a day. Keep the rest.",
+            .Enough | .Quest { .. } | .Errand { .. } => "One's plenty for a day. Keep the rest.",
         },
         .Ilse => match line {
             .Hello => "Careful where you put your feet. I'm Ilse. I make tools, and I mend the ones people bring back broken. Mostly I mend.",
@@ -77,7 +78,7 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
                 .Neutral => "Thanks. It'll find a shelf.",
                 .Dislikes => "Pretty. Can't hammer pretty.",
             },
-            .Enough | .Quest { .. } => "One a day. I've a forge to run, not a market stall.",
+            .Enough | .Quest { .. } | .Errand { .. } => "One a day. I've a forge to run, not a market stall.",
         },
         .Pell => match line {
             .Hello => "Shh, slowly. The bees don't know you yet. I'm Pell. I look after these trees, or they look after me. We've never settled it.",
@@ -92,7 +93,7 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
                 .Neutral => "Thank you. I'll find it a place in the basket.",
                 .Dislikes => "Hm. The bees and I will have to think about that one.",
             },
-            .Enough | .Quest { .. } => "One gift a day is plenty. Any more and the bees get jealous.",
+            .Enough | .Quest { .. } | .Errand { .. } => "One gift a day is plenty. Any more and the bees get jealous.",
         },
         .Corvina => match line {
             .Hello => "Mind the step, it's the only thing in this inn that still works. Corvina Ash. I kept the Blotted Page, back when there was anyone to keep it for.",
@@ -107,7 +108,7 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
                 .Neutral => "Thank you, dear. I'll find a use for it.",
                 .Dislikes => "I'll put that... somewhere. Thank you for the thought.",
             },
-            .Enough | .Quest { .. } => "One a day, dear. I've only so many shelves.",
+            .Enough | .Quest { .. } | .Errand { .. } => "One a day, dear. I've only so many shelves.",
         },
         .Wren => match line {
             .Hello => "You walk like someone with somewhere to be. Good. I'm Wren. I rang the hours here for sixty years, until there were no hours left to ring.",
@@ -122,7 +123,25 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
                 .Neutral => "Thank you. At my age everything is a keepsake.",
                 .Dislikes => "Hm. I shall put it where I put my stick.",
             },
-            .Enough | .Quest { .. } => "One a day. I've learned to make good things last.",
+            .Enough | .Quest { .. } | .Errand { .. } => "One a day. I've learned to make good things last.",
         },
+    }
+}
+
+/// What anyone says of an errand of theirs. An everyday errand is a small thing and
+/// is asked like one; the season's is asked with the season in mind.
+priv fn english_errand_line(seasonal: bool, beat: inkvale.content.Beat, needs: Vec<inkvale.content.Need>) -> str {
+    let what = english_needs(needs)
+    if seasonal {
+        return match beat {
+            .Ask => "There are things the valley only gives in this season. Could you bring me ${what}? If the season turns first, no matter.",
+            .Remind => "${capitalised(what)}, while the season lasts. If it turns, I'll think of something else.",
+            .Thanks => "The very taste of the season. Thank you. Take these seeds: the garden can always use them.",
+        }
+    }
+    match beat {
+        .Ask => "A small errand, if you have the time: could you bring me ${what}?",
+        .Remind => "No hurry. ${capitalised(what)}, whenever you have them.",
+        .Thanks => "Just what I needed. Thank you. Here, a few seeds for your garden.",
     }
 }

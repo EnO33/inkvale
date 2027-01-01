@@ -102,6 +102,8 @@ priv fn notice_of(event: inkvale.sim.Event) -> Option<inkvale.i18n.Text> {
         .ReeledEmpty => .Some(.ReeledEmpty),
         .QuestBegun(quest) => .Some(.QuestBegun(quest)),
         .QuestDone(quest) => .Some(.QuestDone(quest)),
+        .ErrandAsked(who) => .Some(.ErrandBegun(who)),
+        .ErrandDone(who) => .Some(.ErrandDone(who)),
         .Discovered(item) => .Some(.Discovered(item)),
         .PageFilled(kind) => .Some(.PageFilled(kind)),
         .Restored { place, stage } => .Some(.Restored { place, stage }),

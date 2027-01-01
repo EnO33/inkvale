@@ -113,6 +113,9 @@ pub enum Event {
     ReeledEmpty
     QuestBegun { quest: inkvale.content.Quest }
     QuestDone { quest: inkvale.content.Quest }
+    /// A villager said an errand of theirs, or took what it asked for.
+    ErrandAsked { who: inkvale.content.Who }
+    ErrandDone { who: inkvale.content.Who }
     /// Something was held for the first time: it is in the sketchbook now.
     Discovered { item: inkvale.content.Item }
     /// The sketchbook's page for a kind of item is complete.

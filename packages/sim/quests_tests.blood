@@ -120,13 +120,13 @@ test "inking and painting use up their cost, one stage at a time, and then there
 test "the goal starts at Maren and follows the quest under way" {
     let world = World.new()
     let first = world.goal() ?? no_goal(world)
-    assert first.quest == .FirstLines && first.doing == .TalkTo(.Maren)
+    assert first.quest == .Some(.FirstLines) && first.doing == .TalkTo(.Maren)
     assert first.at == world.spot(.Villager(.Maren))
     come_to(mut world, .Maren)
     let _ = world.apply(.Talk(.Maren))
     let _ = world.apply(.Talk(.Maren))
     let gather = world.goal() ?? first
-    assert gather.quest == .MeadowGives && gather.doing == .Gather(.TwigPile)
+    assert gather.quest == .Some(.MeadowGives) && gather.doing == .Gather(.TwigPile)
     world.bag.add(.Twig, 3u32)
     assert (world.goal() ?? first).doing == .Gather(.Reeds)
     world.bag.add(.Reed, 2u32)
@@ -194,7 +194,7 @@ priv fn node_at(w: World, at: inkvale.content.Spot) -> u64 {
 
 /// A goal that no test expects, for the tests that need one to compare with.
 priv fn no_goal(w: World) -> Goal {
-    Goal { quest: .PeasPot, doing: .Water, place: .Meadow, at: w.zone.easel }
+    Goal { quest: .Some(.PeasPot), doing: .Water, place: .Meadow, at: w.zone.easel }
 }
 
 /// Does what the goal says, once the traveller is where it points: the thing itself in
@@ -332,7 +332,7 @@ test "skipping the introduction finishes its quests with their rewards, and only
     assert world.knows(.Twine) && world.knows(.Ink) && world.bag.is_empty()
     assert world.progress(.InkSurvey) == .Waiting && world.progress(.SeedsRemember) == .Waiting
     // The next thing to do is to be given the first quest after the introduction.
-    assert (world.goal() ?? no_goal(world)).quest == .InkSurvey
+    assert (world.goal() ?? no_goal(world)).quest == .Some(.InkSurvey)
     assert world.apply(.SkipIntroduction).is_empty()
 }
 

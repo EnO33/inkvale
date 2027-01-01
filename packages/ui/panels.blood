@@ -135,6 +135,33 @@ priv fn draw_gifts(hud: Hud, mut v: web.View<Press>) {
     }
 }
 
+/// The errands: what each asks and how much of it is in the bag, or who to see to
+/// hear one that has not been said yet.
+priv fn draw_errands(hud: Hud, mut v: web.View<Press>) {
+    if hud.errands.is_empty() { return }
+    let lang = hud.lang
+    v.cls_text("h3", "panel__heading", lang.say(.Errands))
+    for i in 0..hud.errands.len() {
+        let who = hud.errands[i].who
+        let seasonal = hud.errands[i].seasonal
+        let told = hud.errands[i].told
+        let first = hud.errands[i].first
+        let second = hud.errands[i].second
+        v.cls("div", "quest errand") { v =>
+            v.cls_text("p", "quest__title", lang.say(.ErrandFor { who, seasonal }))
+            if told {
+                v.cls_text("p", "quest__ask", lang.say(.ErrandAsk { who, first, second }))
+                for j in 0..hud.errands[i].brought.len() {
+                    let b = hud.errands[i].brought[j]
+                    v.cls_text("p", "quest__have", lang.say(.Have { item: b.item, have: b.have, need: b.need }))
+                }
+            } else {
+                v.cls_text("p", "quest__ask", lang.say(.ErrandWaiting(who)))
+            }
+        }
+    }
+}
+
 /// The quests under way, each with what it asks and how far along it is, then the
 /// titles of those finished.
 priv fn draw_journal(hud: Hud, mut v: web.View<Press>) {
@@ -142,6 +169,7 @@ priv fn draw_journal(hud: Hud, mut v: web.View<Press>) {
     if hud.can_skip_intro {
         v.button("skip-intro", lang.say(.SkipIntro), .SkipIntro, class: "panel__button skip-intro")
     }
+    draw_errands(hud, mut v)
     if hud.journal.is_empty() {
         v.cls_text("p", "panel__note", lang.say(.NoQuests))
         return
@@ -166,7 +194,10 @@ priv fn draw_journal(hud: Hud, mut v: web.View<Press>) {
             }
         }
     } else {
-        v.cls_text("p", "panel__note", lang.say(if hud.goal.is_some() { .NoQuests } else { .AllDone }))
+        // With nothing under way, either every quest there is has been finished, or
+        // someone is waiting to give the next.
+        let all_done = hud.journal.len() == inkvale.content.QUESTS.len()
+        v.cls_text("p", "panel__note", lang.say(if all_done { .AllDone } else { .NoQuests }))
     }
     if finished {
         v.cls_text("h3", "panel__heading", lang.say(.Finished))

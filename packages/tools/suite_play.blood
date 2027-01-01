@@ -610,3 +610,47 @@ pub fn test_sketchbook(mut b: Browser, mut r: Report, site: str)
     r.check(true, "the sketchbook is saved")
     r.phase("sketchbook")
 }
+
+/// A saved game whose story is finished, on the morning of its sixth day, with the
+/// traveller in front of whoever has the day's errand.
+priv fn game_with_an_errand() -> str {
+    let world = inkvale.sim.World.new()
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    for i in 0..world.villagers.len() { world.villagers[i].met = true }
+    world.tick = 5 * 24 * inkvale.sim.TICKS_PER_HOUR
+    world.step(inkvale.sim.Intent {})
+    let .Some(errand) = world.daily else { return inkvale.persistence.encode_world(world) }
+    world.settle_in(errand.who.home(), inkvale.sim.Player {})
+    let body = world.villagers[errand.who.index()].body
+    world.put_player(inkvale.sim.Player { x: body.x + 700i32, z: body.z + 700i32, face_x: -700i32, face_z: -700i32 })
+    inkvale.persistence.encode_world(world)
+}
+
+/// Errands by touch: the day's errand is heard from its asker, listed in the journal
+/// with the season's, and saved.
+pub fn test_errands(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_with_an_errand())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Talk to "), 10000, "with the story finished, the goal is whoever has an errand")?
+    press(mut b, "open-journal")?
+    b.wait_for(hud_says("has something to ask you"), 5000, "the journal says who has an errand to say")?
+    r.check(b.holds(hud_says("The season's errand, for"))?, "the journal lists the season's errand too")
+    press(mut b, "panel__close")?
+    press(mut b, "act")?
+    b.wait_for(hud_says("A small errand, if you have the time"), 5000, "the asker says the errand")?
+    r.check(b.holds(hud_says("New errand, for"))?, "a new errand is announced")
+    press(mut b, "panel__close")?
+    press(mut b, "open-journal")?
+    b.wait_for(hud_says("An errand for"), 5000, "the journal lists the errand")?
+    r.check(b.holds(hud_says(": 0 of "))?, "the journal counts what the errand asks for")
+    check_layout(mut b, mut r)?
+    b.screenshot("target/errands.png")?
+    press(mut b, "panel__close")?
+    b.wait_for("(${STORED_GAME}).includes('\"told\":true')", 8000, "the errand is saved as said")?
+    r.check(true, "the errand is saved")
+    r.phase("errands")
+}

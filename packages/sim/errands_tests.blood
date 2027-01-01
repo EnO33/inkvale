@@ -1,0 +1,201 @@
+namespace inkvale.sim
+
+/// A game whose story is finished, on the morning of a day of its own, with
+/// yesterday's errands behind it.
+priv fn after_the_story(day: u64) -> World {
+    let world = World.new()
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    for place in inkvale.content.PLACES { world.set_page(place, Away { stage: .Paint }) }
+    for i in 0..world.villagers.len() { world.villagers[i].met = true }
+    for recipe in inkvale.content.RECIPES { let _ = world.learn(recipe) }
+    world.can = .Rose
+    world.rod = .Long
+    world.pick = .Tempered
+    world.house_repaired = true
+    world.tick = (day - 1) * 24 * TICKS_PER_HOUR
+    world.step(Intent {})
+    world
+}
+
+/// Whether an item keeps to one season.
+priv fn of_a_season(item: inkvale.content.Item) -> bool {
+    for season in inkvale.content.SEASONS {
+        if season.plant().gives() == item || season.fish() == item { return true }
+    }
+    false
+}
+
+test "nobody has an errand before the Meadow has its colours back" {
+    let world = World.new()
+    for _ in 0..(24 * TICKS_PER_HOUR / 500) { world.tick += 499; world.step(Intent {}) }
+    assert world.daily == .None && world.seasonal == .None && world.errands_day == world.day()
+    world.quests[inkvale.content.Quest.ColourReturns.index()] = .Done
+    world.villagers[0].met = true
+    world.tick += 24 * TICKS_PER_HOUR
+    world.step(Intent {})
+    // It is still spring, whose plant grows in the Meadow itself.
+    assert world.season() == .Spring && world.daily.is_some() && world.seasonal.is_some()
+    // In summer, with no way out of the Meadow, the season has nothing to ask for.
+    world.tick += 3 * 24 * TICKS_PER_HOUR
+    world.step(Intent {})
+    assert world.season() == .Summer && world.daily.is_some() && world.seasonal == .None
+}
+
+test "what is within reach of a new traveller is what grows wild in the Meadow" {
+    let world = World.new()
+    let can_get = world.within_reach(false)
+    for item in inkvale.content.ITEMS {
+        let wild = match item.grows_on() {
+            .Some(plant) => inkvale.content.Place.Meadow.zone().grows(plant) && plant.season().is_none(),
+            .None => false,
+        }
+        assert can_get[item.index()] == wild
+    }
+    // With the season's things counted, the wild garlic of spring is too.
+    assert world.within_reach(true)[inkvale.content.Item.WildGarlic.index()]
+}
+
+test "with every way open and every tool, everything but what needs seeds is within reach" {
+    let world = after_the_story(6)
+    let can_get = world.within_reach(true)
+    for item in [inkvale.content.Item.Apple, inkvale.content.Item.Carp, inkvale.content.Item.Quartz, inkvale.content.Item.Lantern, inkvale.content.Item.BakedApple, inkvale.content.Item.Ink] {
+        assert can_get[item.index()]
+    }
+    // Nothing grown from seed, and nothing made of it, is ever asked for.
+    for item in [inkvale.content.Item.Radish, inkvale.content.Item.Peas, inkvale.content.Item.RadishSalad, inkvale.content.Item.PeaSoup, inkvale.content.Item.CarpStew, inkvale.content.Item.RadishSeed] {
+        assert !can_get[item.index()]
+    }
+    // Day 6 is in summer: its plant and fish, and no other season's.
+    assert world.season() == .Summer
+    assert can_get[inkvale.content.Item.Chamomile.index()] && can_get[inkvale.content.Item.Perch.index()]
+    assert !can_get[inkvale.content.Item.WildGarlic.index()] && !can_get[inkvale.content.Item.Pike.index()]
+    let everyday = world.within_reach(false)
+    for item in inkvale.content.ITEMS { assert !(everyday[item.index()] && of_a_season(item)) }
+}
+
+test "an errand is said, recalled until the bag holds it, then thanked for with friendship and seeds" {
+    let world = after_the_story(6)
+    let .Some(errand) = world.daily else { assert false; return }
+    assert !errand.told && !errand.done && errand.day == 6 && errand.second == .None
+    let who = errand.who
+    let body = world.villagers[who.index()].body
+    world.settle_in(who.home(), Player {})
+    world.put_player(Player { x: body.x + 600i32, z: body.z })
+    let before = world.villagers[who.index()].friendship
+    let asked = world.apply(.Talk(who))
+    assert asked.contains(.Said { who, line: .Errand { seasonal: false, beat: .Ask, first: errand.first, second: .None } })
+    assert asked.contains(.ErrandAsked(who))
+    assert world.apply(.Talk(who)).contains(.Said { who, line: .Errand { seasonal: false, beat: .Remind, first: errand.first, second: .None } })
+    world.bag.add(errand.first.item, errand.first.count + 1u32)
+    let seeds = world.bag.count(.RadishSeed) + world.bag.count(.PeaSeed)
+    let thanked = world.apply(.Talk(who))
+    assert thanked.contains(.Said { who, line: .Errand { seasonal: false, beat: .Thanks, first: errand.first, second: .None } })
+    assert thanked.contains(.ErrandDone(who))
+    assert world.bag.count(errand.first.item) == 1u32
+    assert world.bag.count(.RadishSeed) + world.bag.count(.PeaSeed) == seeds + 2u32
+    assert world.villagers[who.index()].friendship >= before + 6u32
+    let .Some(done) = world.daily else { assert false; return }
+    assert done.done
+    // Done, it is not asked again: the next talk is about something else.
+    for event in world.apply(.Talk(who)) {
+        assert !(event is .ErrandAsked { .. }) && !(event is .ErrandDone { .. })
+    }
+}
+
+test "an everyday errand waits as long as it takes; the next comes the day after it is done" {
+    let world = after_the_story(6)
+    let .Some(first) = world.daily else { assert false; return }
+    world.tick += 3 * 24 * TICKS_PER_HOUR
+    world.step(Intent {})
+    assert world.day() == 9 && world.daily == .Some(first)
+    world.daily = .Some(Errand { done: true, ..first })
+    world.step(Intent {})
+    assert world.daily == .Some(Errand { done: true, ..first })
+    world.tick += 24 * TICKS_PER_HOUR
+    world.step(Intent {})
+    let .Some(next) = world.daily else { assert false; return }
+    assert next.day == 10 && !next.done && !next.told
+}
+
+test "the season's errand asks for the season's plant and fish, and turns with the season" {
+    let world = after_the_story(6)
+    let .Some(summer) = world.seasonal else { assert false; return }
+    assert summer.first == inkvale.content.Need { item: .Chamomile, count: 3u32 }
+    assert summer.second == .Some(inkvale.content.Need { item: .Perch, count: 1u32 })
+    // Done or not, it stays for the rest of the season.
+    world.seasonal = .Some(Errand { done: true, ..summer })
+    world.tick += 2 * 24 * TICKS_PER_HOUR
+    world.step(Intent {})
+    assert world.season() == .Summer && world.seasonal == .Some(Errand { done: true, ..summer })
+    world.tick += 24 * TICKS_PER_HOUR
+    world.step(Intent {})
+    assert world.season() == .Autumn
+    let .Some(autumn) = world.seasonal else { assert false; return }
+    assert autumn.first.item == .Chestnut && autumn.second == .Some(inkvale.content.Need { item: .Tench, count: 1u32 }) && !autumn.done
+    // A traveller without a rod is asked for the plant alone.
+    let ashore = after_the_story(6)
+    ashore.rod = .Missing
+    ashore.tick += 4 * 24 * TICKS_PER_HOUR
+    ashore.step(Intent {})
+    let .Some(plain) = ashore.seasonal else { assert false; return }
+    assert plain.first.item == .Chestnut && plain.second == .None
+}
+
+test "whatever a traveller has unlocked, every errand asks someone they know for something within reach" (seed: u64, mut random: std.Tape) {
+    let world = World.new()
+    world.quests[inkvale.content.Quest.ColourReturns.index()] = .Done
+    // Places are inked outwards from the Meadow, as they are in play.
+    world.stage = .Paint
+    let inked = random.pick(inkvale.content.PLACES.len())
+    for place in inkvale.content.PLACES {
+        if place.index() > 0 && place.index() <= inked { world.set_page(place, Away { stage: .Ink }) }
+    }
+    world.villagers[random.pick(world.villagers.len())].met = true
+    for i in 0..world.villagers.len() {
+        if random.bool() { world.villagers[i].met = true }
+    }
+    for recipe in inkvale.content.RECIPES {
+        if random.bool() { let _ = world.learn(recipe) }
+    }
+    world.rod = [Rod.Missing, Rod.Reed, Rod.Long][random.pick(3)]
+    world.pick = [Pick.Missing, Pick.Plain, Pick.Tempered][random.pick(3)]
+    world.tick = random.int_span(1, 40).to_u64() * 24 * TICKS_PER_HOUR
+    world.step(Intent {})
+    let .Some(daily) = world.daily else { assert false; return }
+    assert world.villagers[daily.who.index()].met && daily.who.taste(daily.first.item) != .Dislikes
+    assert world.within_reach(false)[daily.first.item.index()] && daily.first.count >= 1u32 && daily.second == .None
+    assert daily.first.item.kind() != .Furniture && !of_a_season(daily.first.item)
+    // Spring's plant grows in the Meadow itself, so a season's errand is always there
+    // in spring; in another season it waits for the place its plant grows in.
+    let season = world.within_reach(true)
+    for need in (match world.seasonal { .Some(errand) => errand.needs(), .None => [] }) {
+        assert season[need.item.index()] && of_a_season(need.item)
+    }
+    assert world.seasonal.is_some() || world.season() != .Spring
+}
+
+test "the test player, left to it after the story, runs every errand the days bring" {
+    let world = after_the_story(6)
+    let done = 0u32
+    let until = world.tick + 6 * 24 * TICKS_PER_HOUR
+    while world.tick < until {
+        let .Some(goal) = world.goal() else {
+            world.step(Intent {})
+            continue
+        }
+        assert goal.quest == .None
+        let near = if goal.doing is .Fish { .. } && goal.place == world.place { 450i64 } else { (REACH_MM - 100i32).to_i64() }
+        if distance((world.player.x - goal.at.x).to_i64(), (world.player.z - goal.at.z).to_i64()) > near {
+            step_towards(mut world, goal.at)
+            continue
+        }
+        for event in follow(mut world, goal) {
+            assert !(event is .Refused { .. })
+            if event is .ErrandDone { .. } { done += 1u32 }
+        }
+        world.step(Intent {})
+    }
+    // Six days: an everyday errand on each but the last, whose errand may still be
+    // under way, and the season's for summer and for autumn.
+    assert done >= 6u32
+}

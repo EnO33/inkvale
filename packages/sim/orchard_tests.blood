@@ -74,7 +74,7 @@ test "Pell asks for fruit, and the goal leads to the trees that bear it" {
     world.quests[inkvale.content.Quest.CratesForPell.index()] = .Waiting
     world.quests[inkvale.content.Quest.SweetTooth.index()] = .Waiting
     let .Some(goal) = world.goal() else { assert false; return }
-    assert goal.quest == .Windfalls && goal.doing == .Gather(.AppleTree) && goal.place == .OldOrchard
+    assert goal.quest == .Some(.Windfalls) && goal.doing == .Gather(.AppleTree) && goal.place == .OldOrchard
     let found = false
     for i in 0..world.nodes.len() {
         if world.nodes[i].plant == .AppleTree && world.nodes[i].x == goal.at.x && world.nodes[i].z == goal.at.z { found = true }

@@ -89,6 +89,7 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         can_undo_yard: s.world.yard_undo.is_some(),
         sketch: sketch(s),
         goal: s.pointer,
+        errands: errands(s),
         journal: journal(s),
         map: map(s),
     }
@@ -113,4 +114,19 @@ priv fn sketch(s: State) -> inkvale.ui.Sketch {
         painted: painted.found,
         places: painted.total,
     }
+}
+
+/// The errands the journal lists: those not done yet.
+priv fn errands(s: State) -> Vec<inkvale.ui.Errand> {
+    let listed: Vec<inkvale.ui.Errand> = []
+    for kind in inkvale.sim.ERRAND_KINDS {
+        let .Some(errand) = s.world.errand(kind) else { continue }
+        if errand.done { continue }
+        let brought: Vec<inkvale.ui.Brought> = []
+        for need in errand.needs() {
+            brought.push(inkvale.ui.Brought { item: need.item, have: std.num.min(s.world.bag.count(need.item), need.count), need: need.count })
+        }
+        listed.push(inkvale.ui.Errand { who: errand.who, seasonal: kind == .Seasonal, told: errand.told, first: errand.first, second: errand.second, brought })
+    }
+    listed
 }

@@ -352,6 +352,26 @@ completes a page is announced. The story fills about three quarters of it; the
 rest, the plants and fish of each season above all, is for those who go looking. It
 is the long game: nothing in it is ever lost, and nothing hurries it.
 
+**Errands.** Once the Meadow has its colours back, villagers the traveller has met
+have errands: an everyday one, and one for the season. They are made, not written:
+each morning the game works out what the traveller could get hold of now (what
+grows, swims and is mined in the places they can walk to with the tools they have,
+and whatever their recipes make of that) and someone asks for a little of
+something from that list that they like. The season's errand asks for the season's
+plant and, of a traveller with a rod, its fish.
+
+- Nothing that needs seeds is ever asked for, and an everyday errand never asks for
+  something that keeps to a season, so no errand can be out of reach. A property
+  test checks it over random states of the game, and the test player runs a week
+  of errands after the story.
+- An errand never runs out. The next everyday errand comes the day after the last
+  one was done; the season's is replaced when the season turns, done or not.
+  Ignoring them costs nothing.
+- They are thanked with friendship and with seeds, which is what keeps the garden
+  going once the quests' seeds are used up.
+- The story comes first: the goal only points at an errand when no quest has
+  anything to do. The journal always lists them.
+
 **How long it is.** The test player, who only ever follows the goal, finishes all 48
 quests and paints the five places in 124,737 ticks: about 69 minutes of play, a
 little under seven days of the valley. A person will take longer.

@@ -63,9 +63,9 @@ test "a game survives being saved and loaded" {
 
 test "a new game is written as this text, which every later version must still read" {
     let text = encode_world(meadow())
-    assert text.starts_with("{\"version\":10,\"tick\":0,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{\"meadow\":{\"seed\":20270101,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[0,0,")
+    assert text.starts_with("{\"version\":11,\"tick\":0,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{\"meadow\":{\"seed\":20270101,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[0,0,")
     assert text.contains(",0],\"shoals\":[],\"rocks\":[]},\"hollow\":{\"seed\":20270202,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]},\"mill-brook\":{\"seed\":20270303,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]},\"quarry-ridge\":{\"seed\":20270404,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]},\"old-orchard\":{\"seed\":20270505,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]}},\"can\":\"none\",\"rod\":\"none\",\"pick\":\"none\",\"house\":false,\"yard\":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],\"plots\":[null,null,null,null,null,null],\"recipes\":[],")
-    assert text.ends_with("\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"sidonie\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"tomas\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"ilse\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"pell\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"corvina\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"wren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"quests\":{},\"found\":[]}")
+    assert text.ends_with("\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"sidonie\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"tomas\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"ilse\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"pell\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"corvina\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"wren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"quests\":{},\"found\":[],\"errands\":{\"day\":0,\"daily\":null,\"seasonal\":null}}")
 }
 
 test "a save of the first version is read as it was written" {
@@ -156,7 +156,7 @@ test "plants saved in another zone are not mistaken for this one's" {
 }
 
 test "a save from a later version is refused as newer" {
-    assert load_refusal("{\"version\":11,\"whatever\":true}") == .Some(.Newer)
+    assert load_refusal("{\"version\":12,\"whatever\":true}") == .Some(.Newer)
 }
 
 test "text that is not a save is refused" {
@@ -365,4 +365,27 @@ test "saves from before the sketchbook start it with what the bag and the yard h
         let held = item == .Stool || item == .Apple || item == .Table || item == .Rug
         assert w.has_found(item) == held
     }
+}
+
+test "a save of the eleventh version is read as it was written" {
+    let text = "{\"version\":11,\"tick\":900,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":7},\"bag\":{},\"places\":{},\"can\":\"none\",\"rod\":\"none\",\"pick\":\"none\",\"house\":false,\"yard\":[],\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"quests\":{},\"found\":[],\"errands\":{\"day\":3,\"daily\":{\"who\":\"bram\",\"day\":2,\"told\":true,\"done\":false,\"first\":{\"item\":\"berry\",\"count\":3},\"second\":null},\"seasonal\":{\"who\":\"maren\",\"day\":1,\"told\":false,\"done\":false,\"first\":{\"item\":\"wild-garlic\",\"count\":3},\"second\":{\"item\":\"dace\",\"count\":1}}}}"
+    let w = restore(text)?
+    assert w.errands_day == 3
+    assert w.daily == .Some(inkvale.sim.Errand { who: .Bram, first: inkvale.content.Need { item: .Berry, count: 3u32 }, second: .None, day: 2, told: true, done: false })
+    let .Some(season) = w.seasonal else { assert false; return }
+    assert season.who == .Maren && !season.told && season.first.item == .WildGarlic
+    assert season.second == .Some(inkvale.content.Need { item: .Dace, count: 1u32 })
+    assert encode_world(restore(encode_world(w))?) == encode_world(w)
+}
+
+test "an errand from someone or for something a save's reader does not know is dropped" {
+    let text = "{\"version\":11,\"tick\":900,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":7},\"bag\":{},\"places\":{},\"can\":\"none\",\"rod\":\"none\",\"pick\":\"none\",\"house\":false,\"yard\":[],\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"quests\":{},\"found\":[],\"errands\":{\"day\":3,\"daily\":{\"who\":\"someone-new\",\"day\":2,\"told\":true,\"done\":false,\"first\":{\"item\":\"berry\",\"count\":3},\"second\":null},\"seasonal\":{\"who\":\"maren\",\"day\":1,\"told\":false,\"done\":false,\"first\":{\"item\":\"from-later\",\"count\":3},\"second\":null}}}"
+    let w = restore(text)?
+    assert w.daily == .None && w.seasonal == .None && w.errands_day == 3
+}
+
+test "saves from before there were errands have none, and the day they were made for is unset" {
+    let text = "{\"version\":10,\"tick\":900,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":7},\"bag\":{},\"places\":{},\"can\":\"none\",\"rod\":\"none\",\"pick\":\"none\",\"house\":false,\"yard\":[],\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"quests\":{},\"found\":[]}"
+    let w = restore(text)?
+    assert w.daily == .None && w.seasonal == .None && w.errands_day == 0
 }

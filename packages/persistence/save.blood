@@ -25,10 +25,12 @@
 /// each cell of its yard. What could be undone in the yard is not stored.
 /// Version 10: adds the sketchbook: every item ever held. Older saves know only what
 /// the bag and the yard hold, so that is what their sketchbook starts with.
+/// Version 11: adds the errands: the everyday one and the season's, and the day they
+/// were last made for. Older saves have none; their first day brings some.
 namespace inkvale.persistence
 
 /// The version `encode_world` writes.
-pub const SAVE_VERSION: u64 = 10
+pub const SAVE_VERSION: u64 = 11
 
 /// Where the game lives in the browser's local storage, and where a save that could
 /// not be read is set aside before a new game overwrites it.
@@ -107,8 +109,22 @@ pub fn encode_world(w: inkvale.sim.World) -> str {
         out.push("\"${item.key()}\"")
         first_find = false
     }
-    out.push("]}")
+    out.push("],\"errands\":{\"day\":${w.errands_day},\"daily\":${errand_text(w.daily)},\"seasonal\":${errand_text(w.seasonal)}}}")
     out
+}
+
+/// An errand as JSON; `null` for none.
+priv fn errand_text(errand: Option<inkvale.sim.Errand>) -> str {
+    let .Some(e) = errand else { return "null" }
+    let second = match e.second {
+        .Some(need) => need_text(need),
+        .None => "null",
+    }
+    "{\"who\":\"${e.who.key()}\",\"day\":${e.day},\"told\":${e.told},\"done\":${e.done},\"first\":${need_text(e.first)},\"second\":${second}}"
+}
+
+priv fn need_text(need: inkvale.content.Need) -> str {
+    "{\"item\":\"${need.item.key()}\",\"count\":${need.count}}"
 }
 
 /// A place as JSON: the seed its plants were scattered from, its stage, and when each
@@ -235,6 +251,12 @@ priv fn read_world(root: std.json.Cursor) -> inkvale.sim.World fails { LoadError
             if inkvale.content.Item.from_key(entry.as_str()?) is .Some(item) { w.found[item.index()] = true }
         }
     }
+    if version >= 11 {
+        let errands = root.field("errands")?
+        w.errands_day = errands.field("day")?.as_u64()?
+        w.daily = read_errand(errands.field("daily")?)?
+        w.seasonal = read_errand(errands.field("seasonal")?)?
+    }
     // Whatever is held has been found, in any version.
     w.sketch_what_is_held()
     if version >= 2 {
@@ -346,6 +368,29 @@ priv fn read_yard(mut w: inkvale.sim.World, list: std.json.Cursor) fails { std.j
         let .Some(item) = inkvale.content.Item.from_key(entry.as_str()?) else { continue }
         if item.kind() == .Furniture { w.yard[i] = .Some(item) }
     }
+}
+
+/// Reads an errand. One whose asker or items this version does not know is dropped:
+/// the next day makes another.
+priv fn read_errand(entry: std.json.Cursor) -> Option<inkvale.sim.Errand> fails { LoadError, std.json.Bad } {
+    if entry.kind()? == .Null { return .None }
+    let .Some(who) = inkvale.content.Who.from_key(entry.field("who")?.as_str()?) else { return .None }
+    let .Some(first) = read_need(entry.field("first")?)? else { return .None }
+    let other = entry.field("second")?
+    let second: Option<inkvale.content.Need> = if other.kind()? == .Null { .None } else { read_need(other)? }
+    .Some(inkvale.sim.Errand {
+        who,
+        first,
+        second,
+        day: entry.field("day")?.as_u64()?,
+        told: entry.field("told")?.as_bool()?,
+        done: entry.field("done")?.as_bool()?,
+    })
+}
+
+priv fn read_need(entry: std.json.Cursor) -> Option<inkvale.content.Need> fails { LoadError, std.json.Bad } {
+    let .Some(item) = inkvale.content.Item.from_key(entry.field("item")?.as_str()?) else { return .None }
+    .Some(inkvale.content.Need { item, count: whole(entry.field("count")?.as_u64()?)? })
 }
 
 /// Reads what grows in each plot. Plots the save does not list stay empty.

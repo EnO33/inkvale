@@ -128,3 +128,44 @@ test "the map lists every place with its stage, where the traveller is and where
     assert places[0] == inkvale.ui.Mapped { place: .Meadow, stage: .Ink, here: false, goal: true }
     assert places[1] == inkvale.ui.Mapped { place: .Hollow, stage: .Pencil, here: true, goal: false }
 }
+
+test "the journal lists errands before quests: who to see, then what is asked and brought" {
+    let s = init(())
+    s.world.quests[inkvale.content.Quest.ColourReturns.index()] = .Done
+    s.world.villagers[0].met = true
+    s.world.tick = 24 * inkvale.sim.TICKS_PER_HOUR
+    s.world.step(inkvale.sim.Intent {})
+    let .Some(errand) = s.world.daily else { assert false; return }
+    let waiting = hud(s).errands
+    assert waiting.len() == 2 && waiting[0].who == errand.who && !waiting[0].told && !waiting[0].seasonal && waiting[1].seasonal
+    // Once said, it lists what is asked and how much of it is in the bag.
+    s.world.daily = .Some(inkvale.sim.Errand { told: true, ..errand })
+    s.world.bag.add(errand.first.item, 1u32)
+    let told = hud(s).errands
+    assert told[0].told && told[0].brought == [inkvale.ui.Brought { item: errand.first.item, have: 1u32, need: errand.first.count }]
+    // Done, it is no longer listed.
+    s.world.daily = .Some(inkvale.sim.Errand { done: true, ..errand })
+    assert hud(s).errands.len() == 1 && hud(s).errands[0].seasonal
+}
+
+test "an errand said and an errand done are each told once, with their sound" {
+    let s = init(())
+    s.world.quests[inkvale.content.Quest.ColourReturns.index()] = .Done
+    s.world.villagers[0].met = true
+    s.world.tick = 24 * inkvale.sim.TICKS_PER_HOUR
+    s.world.step(inkvale.sim.Intent {})
+    s.world.seasonal = .None
+    let .Some(errand) = s.world.daily else { assert false; return }
+    // Every quest is finished, so a talk is about the errand.
+    for quest in inkvale.content.QUESTS { s.world.quests[quest.index()] = .Done }
+    let body = s.world.villagers[errand.who.index()].body
+    s.world.settle_in(errand.who.home(), inkvale.sim.Player {})
+    s.world.put_player(inkvale.sim.Player { x: body.x + 600i32, z: body.z })
+    s.mixer.touch()
+    carry_out(mut s, .Talk(errand.who))
+    assert s.notices.texts().contains(.ErrandBegun(errand.who)) && s.mixer.waiting().contains(.QuestBegun)
+    assert s.panel == .Some(.Talk(errand.who))
+    s.world.bag.add(errand.first.item, errand.first.count)
+    carry_out(mut s, .Talk(errand.who))
+    assert s.notices.texts().contains(.ErrandDone(errand.who)) && s.mixer.waiting().contains(.QuestDone)
+}

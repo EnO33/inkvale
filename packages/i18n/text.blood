@@ -161,6 +161,14 @@ pub enum Text {
     /// The time of day, as the HUD's clock shows it, and the day of the game.
     Clock { hour: u32, minute: u32 }
     Day { day: u32 }
+    /// Errands: the journal's heading for them, whose errand one is, that someone
+    /// has one to say, what one asks, and the notices when one is said and done.
+    Errands
+    ErrandFor { who: inkvale.content.Who, seasonal: bool }
+    ErrandWaiting { who: inkvale.content.Who }
+    ErrandAsk { who: inkvale.content.Who, first: inkvale.content.Need, second: Option<inkvale.content.Need> }
+    ErrandBegun { who: inkvale.content.Who }
+    ErrandDone { who: inkvale.content.Who }
     /// The sketchbook: its title, how full it is, the name of a page and how full it
     /// is, what stands for something not found yet, the villagers met and the places
     /// painted, a gain that is a first find, and the notices for a first find that
