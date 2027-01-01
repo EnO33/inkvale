@@ -1,0 +1,74 @@
+/// The game's state as the HUD shows it.
+namespace inkvale.app
+
+/// The seeds the bag holds and how many of each.
+priv fn seeds(s: State) -> Vec<inkvale.ui.Held> {
+    let seeds: Vec<inkvale.ui.Held> = []
+    for seed in s.world.bag.seeds() { seeds.push(inkvale.ui.Held { item: seed, count: s.world.bag.count(seed) }) }
+    seeds
+}
+
+/// The recipes the traveller knows, and whether each can be made right now.
+priv fn recipes(s: State) -> Vec<inkvale.ui.Makeable> {
+    let known: Vec<inkvale.ui.Makeable> = []
+    for recipe in inkvale.content.RECIPES {
+        if s.world.knows(recipe) { known.push(inkvale.ui.Makeable { recipe, ready: s.world.can_make(recipe) }) }
+    }
+    known
+}
+
+priv fn levels(s: State) -> Vec<u32> {
+    let levels: Vec<u32> = []
+    for skill in inkvale.content.SKILLS { levels.push(s.world.skills.level(skill)) }
+    levels
+}
+
+/// What the bag holds, in the player's order.
+priv fn held(s: State) -> Vec<inkvale.ui.Held> {
+    let held: Vec<inkvale.ui.Held> = []
+    for item in inkvale.content.ITEMS {
+        let count = s.world.bag.count(item)
+        if count > 0u32 { held.push(inkvale.ui.Held { item, count }) }
+    }
+    inkvale.ui.sorted(move held, s.order, s.lang())
+}
+
+priv fn hud(s: State) -> inkvale.ui.Hud {
+    inkvale.ui.Hud {
+        lang: s.lang(),
+        fps: s.meter.fps,
+        high: s.settings.graphics == .High,
+        text: s.settings.text,
+        calm: s.calm(),
+        contrast: s.settings.contrast,
+        can_skip_intro: s.world.in_introduction(),
+        hint: !s.walked,
+        context_lost: s.context_lost,
+        action: match s.target {
+            .Some(target) => match s.world.offer(target) {
+                .Some(offer) => .Some(offer_text(offer)),
+                .None => .None,
+            },
+            .None => .None,
+        },
+        notices: s.notices.texts(),
+        panel: s.panel,
+        bag: held(s),
+        order: s.order,
+        can_undo_import: s.before_import.is_some(),
+        seeds: seeds(s),
+        recipes: recipes(s),
+        levels: levels(s),
+        said: s.said,
+        friendship: match s.panel {
+            .Some(.Talk(who)) | .Some(.Gift(who)) => s.world.villagers[who.index()].level(),
+            _ => 0u32,
+        },
+        takes_gift: match s.panel {
+            .Some(.Talk(who)) => s.world.takes_gift(who),
+            _ => false,
+        },
+        goal: s.pointer,
+        journal: journal(s),
+    }
+}

@@ -1,0 +1,90 @@
+/// The draws that the shadow pass and the wash pass share: everything in the world.
+namespace inkvale.render
+
+/// The place of a crop's mesh among the crop buffers.
+priv fn crop_slot(planting: inkvale.sim.Planting) -> u32 {
+    let crop: u32 = match planting.crop {
+        .Radish => 0u32,
+        .Peas => 1u32,
+    }
+    crop * CROP_STAGES + std.num.min(planting.stage, planting.crop.stages())
+}
+
+/// Draws what is in each plot: the dark patch of a watered bed, and the crop.
+priv fn draw_plots(r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    for i in 0..world.plots.len() {
+        let plot = world.plots[i]
+        let .Some(planting) = plot.planting else { continue }
+        let top = metres(world.terrain.height_at(plot.x, plot.z)) + BED_TOP_M
+        f.uniform_mat4("u_model", math.Mat4.from_translation(rgb(metres(plot.x), top, metres(plot.z))))
+        if planting.watered { draw_instanced(mut f, BUFFER_WET, r.wet_vertices, BUFFER_ONE, 1u32) }
+        let slot = crop_slot(planting)
+        draw_instanced(mut f, BUFFER_CROPS + slot, r.crop_vertices[slot.to_u64()], BUFFER_ONE, 1u32)
+    }
+    f.uniform_mat4("u_model", math.Mat4.IDENTITY)
+}
+
+/// Points the scene shader's attributes at a mesh and at its instances.
+priv fn bind_mesh(mut f: Frame, mesh: u32, instances: u32) {
+    f.bind_attrib(mesh, Attrib { loc: 0u32, floats: 3u32, stride: VERTEX_BYTES, offset: 0u32 })
+    f.bind_attrib(mesh, Attrib { loc: 1u32, floats: 3u32, stride: VERTEX_BYTES, offset: 12u32 })
+    f.bind_attrib(mesh, Attrib { loc: 2u32, floats: 3u32, stride: VERTEX_BYTES, offset: 24u32 })
+    f.bind_attrib(mesh, Attrib { loc: 3u32, floats: 2u32, stride: VERTEX_BYTES, offset: 36u32 })
+    f.bind_attrib(instances, Attrib { loc: 4u32, floats: 4u32, stride: INSTANCE_BYTES, offset: 0u32, divisor: 1u32 })
+    f.bind_attrib(instances, Attrib { loc: 5u32, floats: 4u32, stride: INSTANCE_BYTES, offset: 16u32, divisor: 1u32 })
+}
+
+/// Draws an instanced mesh, unless there is nothing of it to draw.
+priv fn draw_instanced(mut f: Frame, mesh: u32, vertices: u32, instances: u32, count: u32) {
+    if vertices == 0u32 || count == 0u32 { return }
+    bind_mesh(mut f, mesh, instances)
+    f.draw(0u32, vertices, count)
+}
+
+/// Draws the ground, what grows and stands on it, the mark and the figure with the
+/// program in use.
+priv fn draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: View) {
+    f.uniform_mat4("u_model", math.Mat4.IDENTITY)
+    f.uniform_1f("u_cuttable", 0.0)
+    draw_instanced(mut f, BUFFER_GROUND, r.ground_vertices, BUFFER_ONE, 1u32)
+    draw_instanced(mut f, BUFFER_PROPS, r.props_vertices, BUFFER_ONE, 1u32)
+    draw_instanced(mut f, BUFFER_GARDEN, r.garden_vertices, BUFFER_ONE, 1u32)
+    draw_plots(r, mut f, world)
+    for k in 0..r.plant_stand.len() {
+        let kind = k.to_u32()
+        draw_instanced(mut f, BUFFER_PLANT_STAND + kind, r.plant_stand[k], BUFFER_PLANT_SPOTS + kind, r.plant_spots[k])
+        draw_instanced(mut f, BUFFER_PLANT_PICK + kind, r.plant_pick[k], BUFFER_PLANT_RIPE + kind, r.plant_ripe[k])
+    }
+    f.uniform_1f("u_cuttable", 1.0)
+    for k in 0..r.tree_vertices.len() {
+        draw_instanced(mut f, BUFFER_TREES + k.to_u32(), r.tree_vertices[k], BUFFER_STANDS + k.to_u32(), r.tree_stands[k])
+    }
+    f.uniform_1f("u_cuttable", 0.0)
+    if view.mark is .Some(at) {
+        let swell = if view.calm { 1.0 } else { 1.0 + MARK_PULSE * std.f32.sin(view.time_s * 4.0) }
+        let lifted = math.Vec3 { x: at.x, y: at.y + MARK_LIFT_M, z: at.z }
+        f.uniform_mat4("u_model", math.Mat4.from_translation(lifted).mul(math.Mat4.from_scale(rgb(swell, 1.0, swell))))
+        draw_instanced(mut f, BUFFER_MARK, r.mark_vertices, BUFFER_ONE, 1u32)
+    }
+    if view.beacon is .Some(at) {
+        // The beacon turns slowly and bobs above whatever the goal is.
+        let moving = if view.calm { 0.0 } else { view.time_s }
+        let lifted = math.Vec3 { x: at.x, y: at.y + BEACON_HEIGHT_M + 0.12 * std.f32.sin(moving * 2.2), z: at.z }
+        f.uniform_mat4("u_model", math.Mat4.from_translation(lifted).mul(math.Mat4.from_rotation_y(moving * 1.4)))
+        draw_instanced(mut f, BUFFER_BEACON, r.beacon_vertices, BUFFER_ONE, 1u32)
+    }
+    draw_figure(mut f, BUFFER_FIGURE, view.pose.limbs(r.figure, Build {}))
+    for i in 0..std.num.min(view.cast.len(), r.cast.len()) {
+        let build = villager_build(inkvale.content.VILLAGERS[i])
+        draw_figure(mut f, BUFFER_CAST + i.to_u32(), view.cast[i].limbs(r.cast[i], build))
+    }
+}
+
+/// Draws the rigid parts of a figure from its buffer.
+priv fn draw_figure(mut f: Frame, buffer: u32, limbs: [Limb; 5]) {
+    bind_mesh(mut f, buffer, BUFFER_ONE)
+    for i in 0..limbs.len() {
+        f.uniform_mat4("u_model", limbs[i].place)
+        f.draw(limbs[i].span.first, limbs[i].span.count, 1u32)
+    }
+}

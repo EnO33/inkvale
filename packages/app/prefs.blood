@@ -1,0 +1,58 @@
+/// The player's settings as the island applies them: language, graphics detail, text
+/// size, motion and contrast.
+namespace inkvale.app
+
+priv const LOCALE_KEY: str = "locale"
+
+/// Whether motion is reduced: the player's choice, else the browser's.
+pub fn State.calm(s: State) -> bool {
+    s.settings.calm ?? s.browser_calm
+}
+
+/// Shows the page as the settings ask: its language, its text size and its contrast.
+priv fn apply_settings(s: State, mut cmds: web.Cmds<Msg>) {
+    announce_lang(s, mut cmds)
+    cmds.set_doc_style("--text-scale", inkvale.ui.text_scale(s.settings.text))
+    if s.settings.contrast { cmds.set_doc_attr("data-contrast", "high") } else { cmds.remove_doc_attr("data-contrast") }
+}
+
+/// The language every text is shown in.
+pub fn State.lang(s: State) -> inkvale.i18n.Lang {
+    s.settings.lang ?? s.browser_lang
+}
+
+/// Tells the page which language its content is now in.
+priv fn announce_lang(s: State, mut cmds: web.Cmds<Msg>) {
+    cmds.set_doc_attr("lang", s.lang().code())
+}
+
+priv fn on_stored(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>) {
+    s.may_save = true
+    let .Some(stored) = text else { return }
+    s.settings = inkvale.persistence.decode(stored) catch {
+        inkvale.persistence.LoadError.Newer => {
+            s.may_save = false
+            inkvale.persistence.Settings {}
+        }
+        inkvale.persistence.LoadError.Unreadable => inkvale.persistence.Settings {},
+    }
+    apply_settings(s, mut cmds)
+}
+
+priv fn save_settings(s: State, mut cmds: web.Cmds<Msg>) {
+    if s.may_save { cmds.storage_set(inkvale.persistence.SETTINGS_KEY, s.settings.encode()) }
+}
+
+/// A setting changed: show the page accordingly and store the choice.
+priv fn change_settings(s: State, mut cmds: web.Cmds<Msg>) {
+    apply_settings(s, mut cmds)
+    save_settings(s, mut cmds)
+}
+
+/// The drawing work asked of the device for a graphics setting.
+pub fn detail(graphics: inkvale.persistence.Graphics, dpr: f32) -> inkvale.render.Detail {
+    match graphics {
+        .High => inkvale.render.Detail { scale: std.f32.min(dpr, 2.0), shadow_px: 2048u32, directions: 8u32 },
+        .Low => inkvale.render.Detail { scale: std.f32.min(dpr, 1.25), shadow_px: 1024u32, directions: 4u32 },
+    }
+}

@@ -1,0 +1,139 @@
+namespace inkvale.app
+
+priv fn close(a: f32, b: f32) -> bool {
+    std.f32.abs(a - b) < 0.001
+}
+
+test "a frame at 60 Hz owes a tick every other frame" {
+    let pace = Pace {}
+    let ticks = 0u32
+    for _ in 0..60u32 { ticks += pace.ticks(1000.0 / 60.0) }
+    assert ticks == 30u32 || ticks == 29u32
+}
+
+test "a slow frame owes several ticks and the remainder carries over" {
+    let pace = Pace {}
+    assert pace.ticks(100.0) == 3u32
+    assert close(pace.blend(), 0.0)
+    assert pace.ticks(50.0) == 1u32
+    assert close(pace.blend(), 0.5)
+}
+
+test "a tab that slept drops its backlog" {
+    let pace = Pace {}
+    assert pace.ticks(5000.0) == 4u32
+    assert pace.blend() == 0.0
+    assert pace.ticks(10.0) == 0u32
+}
+
+test "time never runs backwards" {
+    let pace = Pace {}
+    assert pace.ticks(-50.0) == 0u32
+    assert pace.blend() == 0.0
+}
+
+test "the meter reads sixty frames a second after half a second of them" {
+    let meter = Meter {}
+    let changed = false
+    for _ in 0..31u32 {
+        if meter.frame(1000.0 / 60.0) { changed = true }
+    }
+    assert changed
+    assert meter.fps == 60u32
+}
+
+test "the meter says nothing while its reading holds" {
+    let meter = Meter {}
+    for _ in 0..31u32 { let _ = meter.frame(1000.0 / 60.0) }
+    let changed = false
+    for _ in 0..31u32 {
+        if meter.frame(1000.0 / 60.0) { changed = true }
+    }
+    assert !changed
+}
+
+test "angles wrap into a half turn either side of zero" {
+    assert close(wrap_angle(std.f32.TAU + 0.5), 0.5)
+    assert close(wrap_angle(-std.f32.TAU - 0.5), -0.5)
+    assert close(wrap_angle(std.f32.PI + 0.1), -std.f32.PI + 0.1)
+}
+
+test "turning takes the short way round and stops on the target" {
+    assert close(turn_towards(0.0, 1.0, 0.25), 0.25)
+    assert close(turn_towards(0.0, -1.0, 0.25), -0.25)
+    assert turn_towards(0.9, 1.0, 0.25) == 1.0
+    // From just short of a half turn to just past it: forwards, not all the way back.
+    assert turn_towards(3.0, -3.0, 0.1) > 3.0
+}
+
+test "a heading of zero looks along +z and a quarter turn looks along +x" {
+    assert close(heading(0i32, 1000i32), 0.0)
+    assert close(heading(1000i32, 0i32), std.f32.HALF_PI)
+}
+
+priv fn meadow() -> inkvale.sim.World {
+    inkvale.sim.World.new(inkvale.content.MEADOW)
+}
+
+test "the feet are drawn between two ticks, on the ground" {
+    let world = meadow()
+    let before = world.player
+    world.step(inkvale.sim.Intent { dx: inkvale.sim.FULL })
+    let start = feet(world, before, world.player, 0.0)
+    let half = feet(world, before, world.player, 0.5)
+    let end = feet(world, before, world.player, 1.0)
+    assert close(start.x, 0.0) && close(end.x, 0.14) && close(half.x, 0.07)
+    assert close(half.y, inkvale.render.metres(world.terrain.height_at(70i32, 0i32)))
+}
+
+test "the camera glides after the character without overshooting" {
+    let at = math.Vec3 { x: 10.0, y: 0.0, z: 0.0 }
+    let camera = opening_camera(math.Vec3.ZERO)
+    let pose = inkvale.render.Pose { at, yaw: 0.0, walked: 0.0, gait: 0.0 }
+    let last = camera.focus.x
+    for _ in 0..120u32 {
+        follow(mut camera, pose, .Free, 1.0 / 60.0)
+        assert camera.focus.x >= last && camera.focus.x <= 10.0
+        last = camera.focus.x
+    }
+    assert camera.focus.x > 9.9
+    // A character that stands still does not turn the camera.
+    assert camera.yaw == 0.0
+}
+
+test "the camera swings behind a character walking sideways, but not one walking at it" {
+    let camera = opening_camera(math.Vec3.ZERO)
+    let sideways = inkvale.render.Pose { at: math.Vec3.ZERO, yaw: std.f32.HALF_PI, walked: 0.0, gait: 1.0 }
+    follow(mut camera, sideways, .Free, 0.1)
+    assert camera.yaw > 0.0 && camera.yaw < std.f32.HALF_PI
+    let fixed = opening_camera(math.Vec3.ZERO)
+    let towards = inkvale.render.Pose { yaw: std.f32.PI, ..sideways }
+    follow(mut fixed, towards, .Free, 0.1)
+    assert fixed.yaw == 0.0
+}
+
+test "two fingers cannot zoom past the limits" {
+    let camera = opening_camera(math.Vec3.ZERO)
+    for _ in 0..20u32 { orbit(mut camera, inkvale.ui.Orbit { zoom: 0.5 }) }
+    assert camera.distance == 4.0
+    for _ in 0..20u32 { orbit(mut camera, inkvale.ui.Orbit { zoom: 2.0 }) }
+    assert camera.distance == 16.0
+}
+
+test "the pose eases into a walk and turns towards where the character heads" {
+    let world = meadow()
+    let before = world.player
+    world.step(inkvale.sim.Intent { dx: inkvale.sim.FULL })
+    let pose = inkvale.render.Pose { at: math.Vec3.ZERO, yaw: 0.0, walked: 0.0, gait: 0.0 }
+    let next = next_pose(pose, world, Step { before, now: world.player }, 1.0, 1.0 / 60.0)
+    assert next.gait > 0.0 && next.gait < 1.0
+    assert next.yaw > 0.0 && next.yaw < std.f32.HALF_PI
+    assert close(next.walked, 0.14)
+}
+
+test "with reduced motion the camera follows but does not swing on its own" {
+    let camera = opening_camera(math.Vec3.ZERO)
+    let sideways = inkvale.render.Pose { at: math.Vec3 { x: 3.0, y: 0.0, z: 0.0 }, yaw: std.f32.HALF_PI, walked: 0.0, gait: 1.0 }
+    follow(mut camera, sideways, .Held, 0.1)
+    assert camera.yaw == 0.0 && camera.focus.x > 0.0
+}

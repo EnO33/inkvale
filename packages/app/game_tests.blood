@@ -1,0 +1,116 @@
+namespace inkvale.app
+
+test "nothing is written before the stored game has been read" {
+    let saving = Saving {}
+    saving.touch()
+    assert !saving.due(60000.0)
+    assert !saving.leaving()
+    saving.open(false)
+    assert saving.due(0.0)
+}
+
+test "a change is written with the next frame, and otherwise every five seconds" {
+    let saving = Saving {}
+    saving.open(false)
+    assert !saving.due(16.0)
+    saving.touch()
+    assert saving.due(16.0)
+    assert !saving.due(16.0)
+    assert !saving.due(4900.0)
+    assert saving.due(100.0)
+}
+
+test "a game from a later version is never written over" {
+    let saving = Saving {}
+    saving.open(true)
+    saving.touch()
+    assert !saving.due(60000.0)
+    assert !saving.leaving()
+}
+
+test "leaving the page writes at once" {
+    let saving = Saving {}
+    saving.open(false)
+    assert saving.leaving()
+}
+
+/// A saved game in which the traveller stands east of the start with three twigs.
+priv fn saved_game() -> str {
+    let world = meadow()
+    world.put_player(inkvale.sim.Player { x: 2000i32, z: 1000i32, face_x: 1000i32, face_z: 0i32 })
+    world.bag.add(.Twig, 3u32)
+    inkvale.persistence.encode_world(world)
+}
+
+test "the stored game is played where it was left, and the camera goes there" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    on_stored_game(mut s, .Some(saved_game()), mut cmds)
+    assert s.world.player.x == 2000i32 && s.world.bag.count(.Twig) == 3u32
+    assert close(s.pose.at.x, 2.0) && close(s.camera.focus.x, 2.0)
+    assert close(s.pose.yaw, std.f32.HALF_PI) && close(s.camera.yaw, std.f32.HALF_PI)
+    assert s.saving.leaving()
+}
+
+test "without a stored game a new one starts and may be saved" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    on_stored_game(mut s, .None, mut cmds)
+    assert s.world.player.x == 0i32
+    assert s.saving.leaving()
+    assert cmds.host_count() == 0
+}
+
+test "a stored game from a later version is left alone and the player is told" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    on_stored_game(mut s, .Some("{\"version\":99}"), mut cmds)
+    assert s.notices.texts() == [inkvale.i18n.Text.SaveNewer]
+    assert !s.saving.leaving()
+    assert cmds.host_count() == 0
+}
+
+test "a stored game that cannot be read is set aside before a new one is saved" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    on_stored_game(mut s, .Some("not a game"), mut cmds)
+    assert s.notices.texts() == [inkvale.i18n.Text.SaveUnreadable]
+    assert cmds.host_count() == 1
+    assert s.saving.leaving()
+}
+
+test "an import replaces the game and can be undone" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    on_stored_game(mut s, .None, mut cmds)
+    s.world.bag.add(.Pebble, 1u32)
+    on_import(mut s, .Some(saved_game()), mut cmds)
+    assert s.world.bag.count(.Twig) == 3u32 && s.world.bag.count(.Pebble) == 0u32
+    assert s.before_import.is_some()
+    assert s.notices.texts() == [inkvale.i18n.Text.Imported]
+    undo_import(mut s, mut cmds)
+    assert s.world.bag.count(.Pebble) == 1u32 && s.world.bag.count(.Twig) == 0u32
+    assert s.before_import.is_none()
+}
+
+test "a file that is not a game changes nothing" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    s.world.bag.add(.Pebble, 1u32)
+    on_import(mut s, .Some("{\"hello\":1}"), mut cmds)
+    on_import(mut s, .None, mut cmds)
+    on_import(mut s, .Some("{\"version\":99}"), mut cmds)
+    assert s.world.bag.count(.Pebble) == 1u32
+    assert s.before_import.is_none()
+    assert s.notices.texts() == [inkvale.i18n.Text.ImportFailed, inkvale.i18n.Text.ImportFailed, inkvale.i18n.Text.ImportNewer]
+}
+
+test "a loaded game whose traveller has walked shows no walking hint" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    assert hud(s).hint
+    let world = meadow()
+    for _ in 0..10u32 { world.step(inkvale.sim.Intent { dx: inkvale.sim.FULL }) }
+    on_stored_game(mut s, .Some(inkvale.persistence.encode_world(world)), mut cmds)
+    assert !hud(s).hint
+}

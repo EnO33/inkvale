@@ -1,0 +1,157 @@
+/// What the renderer sends to the GPU once: programs, meshes, the paper, and where
+/// every tree and plant stands. Plants are sent again when what is ripe changes.
+namespace inkvale.render
+
+/// Uploads everything that never changes: programs, meshes, tree instances and paper.
+priv fn load(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    f.create_program(PROGRAM_SCENE, SCENE_VERT, SCENE_FRAG)
+    f.create_program(PROGRAM_SHADOW, SCENE_VERT, SHADOW_FRAG)
+    f.create_frag_program(PROGRAM_INK, INK_FRAG)
+    f.create_texture_rgba(TEXTURE_PAPER, PAPER_PX, PAPER_PX, paint_paper(), Sampling { repeat: true })
+
+    let ground = ground_mesh(world)
+    f.create_buffer(BUFFER_GROUND, ground.data())
+    r.ground_vertices = ground.vertices
+
+    let (figure, parts) = figure_mesh()
+    f.create_buffer(BUFFER_FIGURE, figure.data())
+    r.figure = parts
+
+    let one = std.bytes.Bytes.new()
+    push_instance(mut one, math.Vec3.ZERO, 1.0, [0.0; 4])
+    f.create_buffer(BUFFER_ONE, one.view_of())
+
+    let props = props_mesh(world)
+    f.create_buffer(BUFFER_PROPS, props.data())
+    r.props_vertices = props.vertices
+    let mark = mark_mesh()
+    f.create_buffer(BUFFER_MARK, mark.data())
+    r.mark_vertices = mark.vertices
+    let beacon = beacon_mesh()
+    f.create_buffer(BUFFER_BEACON, beacon.data())
+    r.beacon_vertices = beacon.vertices
+    load_plants(mut r, mut f, world)
+    load_garden(mut r, mut f, world)
+    r.cast = []
+    for who in inkvale.content.VILLAGERS {
+        let (mesh, parts) = villager_mesh(who)
+        f.create_buffer(BUFFER_CAST + who.index().to_u32(), mesh.data())
+        r.cast.push(parts)
+    }
+
+    let kinds = inkvale.content.TREE_KINDS
+    for k in 0..kinds.len() {
+        let mesh = tree_mesh(kinds[k])
+        f.create_buffer(BUFFER_TREES + k.to_u32(), mesh.data())
+        r.tree_vertices[k] = mesh.vertices
+        let stands = std.bytes.Bytes.new()
+        r.tree_stands[k] = push_stands(mut stands, world, kinds[k])
+        f.create_buffer(BUFFER_STANDS + k.to_u32(), stands.view_of())
+    }
+    r.loaded = true
+}
+
+/// One instance: where it stands, its size, and its turn, tint, outline group and the
+/// phase of its sway.
+priv fn push_instance(mut bytes: std.bytes.Bytes, at: math.Vec3, size: f32, look: [f32; 4]) {
+    let floats: [f32; 8] = [at.x, at.y, at.z, size, look[0], look[1], look[2], look[3]]
+    for i in 0..floats.len() { bytes.push_u32_le(std.f32.to_bits(floats[i])) }
+}
+
+/// Writes one instance per tree of `kind` and returns how many there are. Each tree is
+/// sunk a little so its flared foot meets sloping ground.
+priv fn push_stands(mut bytes: std.bytes.Bytes, world: inkvale.sim.World, kind: inkvale.content.TreeKind) -> u32 {
+    let count = 0u32
+    for i in 0..world.trees.len() {
+        let tree = world.trees[i]
+        if tree.kind != kind { continue }
+        let size = tree.size.to_f32() / inkvale.sim.FULL.to_f32()
+        let at = math.Vec3 {
+            x: metres(tree.x),
+            y: metres(world.terrain.height_at(tree.x, tree.z)) - 0.12 * size,
+            z: metres(tree.z),
+        }
+        let turn = tree.turn.to_f32() / 1024.0
+        let look: [f32; 4] = [
+            turn * std.f32.TAU,
+            noise.cell_hash01(i.to_u32(), 7u32) * 2.0 - 1.0,
+            ((i.to_u32() % INK_TREE_GROUPS) * 2u32).to_f32(),
+            turn * 40.0,
+        ]
+        push_instance(mut bytes, at, size, look)
+        count += 1u32
+    }
+    count
+}
+
+/// Uploads the meshes of the wild plants and where every one of them stands.
+priv fn load_plants(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    let kinds = inkvale.content.PLANTS
+    for k in 0..kinds.len() {
+        let mesh = plant_mesh(kinds[k])
+        f.create_buffer(BUFFER_PLANT_STAND + k.to_u32(), mesh.stand.data())
+        f.create_buffer(BUFFER_PLANT_PICK + k.to_u32(), mesh.pick.data())
+        r.plant_stand[k] = mesh.stand.vertices
+        r.plant_pick[k] = mesh.pick.vertices
+        let spots = std.bytes.Bytes.new()
+        r.plant_spots[k] = push_plants(mut spots, world, kinds[k], Growth.Any)
+        f.create_buffer(BUFFER_PLANT_SPOTS + k.to_u32(), spots.view_of())
+    }
+}
+
+/// Uploads the beds, the wet patch and every crop at every stage.
+priv fn load_garden(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    let garden = garden_mesh(world)
+    f.create_buffer(BUFFER_GARDEN, garden.data())
+    r.garden_vertices = garden.vertices
+    let wet = wet_mesh()
+    f.create_buffer(BUFFER_WET, wet.data())
+    r.wet_vertices = wet.vertices
+    r.crop_vertices = Vec.filled(inkvale.content.CROPS.len() * CROP_STAGES.to_u64(), 0u32)
+    for c in 0..inkvale.content.CROPS.len() {
+        let crop = inkvale.content.CROPS[c]
+        for stage in 0..=crop.stages() {
+            let slot = c.to_u32() * CROP_STAGES + stage
+            let mesh = crop_mesh(crop, stage)
+            f.create_buffer(BUFFER_CROPS + slot, mesh.data())
+            r.crop_vertices[slot.to_u64()] = mesh.vertices
+        }
+    }
+}
+
+/// Writes one instance per plant of `kind` that is in `growth`, and returns how many.
+priv fn push_plants(mut bytes: std.bytes.Bytes, world: inkvale.sim.World, kind: inkvale.content.Plant, growth: Growth) -> u32 {
+    let count = 0u32
+    for i in 0..world.nodes.len() {
+        let node = world.nodes[i]
+        if node.plant != kind || (growth == .Ripe && !node.ripe(world.tick)) { continue }
+        let id = i.to_u32()
+        let at = math.Vec3 { x: metres(node.x), y: metres(world.terrain.height_at(node.x, node.z)), z: metres(node.z) }
+        let look: [f32; 4] = [noise.cell_hash01(id, 11u32) * std.f32.TAU, noise.cell_hash01(id, 12u32) * 2.0 - 1.0, 0.0, id.to_f32() * 2.3]
+        push_instance(mut bytes, at, 0.85 + 0.3 * noise.cell_hash01(id, 13u32), look)
+        count += 1u32
+    }
+    count
+}
+
+/// A number that changes whenever the set of plants that can be picked does.
+priv fn ripe_signature(world: inkvale.sim.World) -> u64 {
+    let signature: u64 = 0
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].ripe(world.tick) { signature += (i + 1) * (i + 1) }
+    }
+    signature
+}
+
+/// Uploads again which plants can be picked, when that changed since the last frame.
+priv fn refresh_plants(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    let signature = ripe_signature(world)
+    if signature == r.ripe_signature { return }
+    let kinds = inkvale.content.PLANTS
+    for k in 0..kinds.len() {
+        let ripe = std.bytes.Bytes.new()
+        r.plant_ripe[k] = push_plants(mut ripe, world, kinds[k], Growth.Ripe)
+        f.create_buffer(BUFFER_PLANT_RIPE + k.to_u32(), ripe.view_of())
+    }
+    r.ripe_signature = signature
+}
