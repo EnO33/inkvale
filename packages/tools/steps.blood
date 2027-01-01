@@ -1,0 +1,227 @@
+/// The commands behind each task, and the runner that times them.
+namespace inkvale.tools
+
+/// blood-web's WebGL2 adapter with Inkvale's depth patch, and the SHA-256 it must have.
+/// See vendor/blood-web/README.md before changing either.
+priv const GPU_ADAPTER: str = "vendor/blood-web/blood-gpu.js"
+priv const GPU_ADAPTER_SHA256: str = "4997ff8b0bb5c81652d9b7db56372384a3d254804d59bb3f5bfcf1e983082edf"
+
+/// Seeds tried per property test in `verify`; a plain `blood test` tries eight.
+pub const PROPERTY_SEEDS: str = "200"
+
+/// What `blood lint` prints when nothing at all was found. It exits 0 on advice-only
+/// findings, so its success is read from what it prints.
+pub const LINT_CLEAN: str = "ok: 0 lint findings"
+
+/// This program as a file, which the tasks that need a second process start.
+priv const TOOLS_PROGRAM: str = "./target/tools"
+
+/// One external command with a label for the timing table.
+pub struct Step {
+    pub name: str
+    pub argv: Vec<str>
+    /// When not empty, the step fails unless its output contains this text.
+    pub must_print: str = ""
+    /// When not empty, a command started before the step and stopped after it. It prints
+    /// `PORT <n>` once it listens, and `{port}` in `argv` stands for that number.
+    pub server: Vec<str> = []
+}
+
+/// The port in what a server has printed so far, once its `PORT <n>` line is complete.
+pub fn port_in(printed: str) -> Option<str> {
+    let parts = printed.split("PORT ")
+    if parts.len() < 2 || !parts[1].contains("\n") { return .None }
+    .Some(parts[1].split("\n")[0].trim().clone())
+}
+
+/// A built site: the directory it is in and the sub-path it is served from, such as
+/// `/inkvale` on GitHub Pages, or empty for the root.
+pub struct Built {
+    pub out: str
+    pub base: str
+}
+
+/// The commands that build the island and assemble the site.
+pub fn build_steps(blood: str, site: Built) -> Vec<Step> {
+    [
+        Step {
+            name: "build game.wasm",
+            argv: [
+                blood.clone(), "build", "inkvale.app.bw_call", "-o", "target/game.wasm",
+                "--emit", "cdylib", "--target", "wasm32-unknown-unknown", "--opt", "z", "--lto", "full",
+            ],
+        },
+        Step { name: "build site builder", argv: [blood.clone(), "build", "inkvale.site.main", "-o", "target/site"] },
+        Step { name: "assemble site", argv: ["./target/site", site.out.clone(), site.base.clone()] },
+    ]
+}
+
+/// The commands that test a built site in the browser: this program serves it on a free
+/// port and runs `task` against that address.
+pub fn browser_steps(blood: str, task: str, site: Built) -> Vec<Step> {
+    [
+        Step { name: "build tools", argv: [blood.clone(), "build", "inkvale.tools.main", "-o", TOOLS_PROGRAM] },
+        Step {
+            name: task.clone(),
+            argv: [TOOLS_PROGRAM, task.clone(), "--site", "http://127.0.0.1:{port}${site.base}"],
+            server: [TOOLS_PROGRAM, "serve", "--out", site.out.clone(), "--base", site.base.clone()],
+        },
+    ]
+}
+
+/// Everything CI checks, in order: static checks first because they are the cheapest.
+pub fn verify_steps(blood: str, site: Built) -> Vec<Step> {
+    let steps: Vec<Step> = [
+        Step { name: "check", argv: [blood.clone(), "check", "--all-errors"] },
+        Step { name: "lint", argv: [blood.clone(), "lint"], must_print: LINT_CLEAN },
+        Step { name: "test", argv: [blood.clone(), "test", "--engine", "native"] },
+        Step { name: "property tests", argv: [blood.clone(), "test", "--seeds", PROPERTY_SEEDS, "--engine", "native"] },
+    ]
+    for step in move build_steps(blood, site) { steps.push(move step) }
+    for step in move browser_steps(blood, "browse", site) { steps.push(move step) }
+    steps.push(Step { name: "size budget", argv: [TOOLS_PROGRAM, "budget", "--out", site.out.clone()] })
+    steps
+}
+
+/// A step that ran: its name and wall time.
+pub struct Timing {
+    pub name: str
+    pub ms: u64
+}
+
+/// Renders the timing table as GitHub-flavoured Markdown, slowest step marked.
+pub fn timing_table(timings: Vec<Timing>) -> str {
+    let total: u64 = 0
+    let slowest: u64 = 0
+    for i in 0..timings.len() {
+        total += timings[i].ms
+        if timings[i].ms > timings[slowest].ms { slowest = i }
+    }
+    let out = "| Step | Seconds | Share |\n| --- | ---: | ---: |\n"
+    for i in 0..timings.len() {
+        let t = timings[i]
+        let mark = if i == slowest && timings.len() > 1 { " (slowest)" } else { "" }
+        out.push("| ${t.name}${mark} | ${seconds(t.ms)} | ${t.ms * 100 / std.num.max(total, 1)}% |\n")
+    }
+    out.push("| **total** | **${seconds(total)}** | 100% |\n")
+    out
+}
+
+/// Milliseconds as seconds with one decimal, e.g. `1250` -> `1.2`.
+pub fn seconds(ms: u64) -> str {
+    "${ms / 1000}.${ms % 1000 / 100}"
+}
+
+priv struct StepFailed {
+    name: str
+}
+
+/// Starts a step's server and waits for its port.
+priv fn start_server(step: Step) -> (std.sys.IoChild, str) needs { std.sys.Process, std.sys.Stdio } fails { StepFailed } {
+    std.sys.Stdio.eprintln("$ ${std.text.join(step.server, " ")} &")
+    let cmd = std.sys.command(step.server[0])
+    for i in 1..step.server.len() { std.sys.arg(mut cmd, step.server[i]) }
+    let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped()) catch {
+        std.sys.IoError { .. } => fail StepFailed { name: step.name.clone() }
+    }
+    let printed = std.bytes.Bytes.new()
+    // 100 reads of at most 100 ms.
+    for _ in 0..100u32 {
+        // A read that times out has nothing new: look again.
+        let _ = child.read_stdout_within(mut printed, 100000000) catch { std.sys.IoError { .. } => 0 }
+        if port_in(std.text.from_utf8_lossy(printed.view_of())) is .Some(port) { return (child, port) }
+    }
+    child.abort()
+    std.sys.Stdio.eprintln("tools: the server of '${step.name}' did not print its port")
+    fail StepFailed { name: step.name.clone() }
+}
+
+priv fn run_step(step: Step) -> Timing needs { std.sys.Process, std.sys.Stdio, std.sys.Clock } fails { StepFailed } {
+    if step.server.is_empty() { return run_command(step, "")? }
+    let (server, port) = start_server(step)?
+    let outcome: Result<Timing, StepFailed> = try { .Ok(run_command(step, port)?) } catch { failed => .Err(failed) }
+    server.abort()
+    match outcome {
+        .Ok(timing) => timing,
+        .Err(failed) => fail failed,
+    }
+}
+
+/// Runs a step's command, with `{port}` in its arguments standing for `port`.
+priv fn run_command(step: Step, port: str) -> Timing needs { std.sys.Process, std.sys.Stdio, std.sys.Clock } fails { StepFailed } {
+    let argv: Vec<str> = []
+    for i in 0..step.argv.len() { argv.push(step.argv[i].replace("{port}", port)) }
+    std.sys.Stdio.eprintln("$ ${std.text.join(argv, " ")}")
+    let cmd = std.sys.command(argv[0])
+    for i in 1..argv.len() { std.sys.arg(mut cmd, argv[i]) }
+    let checked = !step.must_print.is_empty()
+    if checked {
+        cmd.stderr = .MergeStdout
+    } else {
+        cmd.stdout = .Inherit
+        cmd.stderr = .Inherit
+    }
+    let timer = std.time.Timer.start()
+    let output = std.sys.Process.run(cmd) catch {
+        std.sys.IoError { .. } => fail StepFailed { name: step.name.clone() },
+        std.sys.Nonzero { output } => {
+            std.sys.Stdio.eprintln(output.stdout)
+            fail StepFailed { name: step.name.clone() }
+        }
+    }
+    if checked {
+        std.sys.Stdio.eprintln(output.stdout.trim())
+        if !output.stdout.contains(step.must_print) { fail StepFailed { name: step.name.clone() } }
+    }
+    Timing { name: step.name.clone(), ms: timer.elapsed_ms() }
+}
+
+/// Whether the vendored adapter is the file the repository pins.
+priv fn check_vendored() -> bool needs { std.sys.Fs, std.sys.Stdio } {
+    let bytes = std.sys.Fs.read(GPU_ADAPTER) catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("tools: cannot read ${GPU_ADAPTER}; run from the repository root")
+            return false
+        }
+    }
+    let digest = std.enc.hex_32(std.crypto.sha256(bytes))
+    if digest != GPU_ADAPTER_SHA256 {
+        std.sys.Stdio.eprintln("tools: ${GPU_ADAPTER} is not the pinned file (sha256 ${digest}); see vendor/blood-web/README.md")
+        return false
+    }
+    true
+}
+
+/// Appends the table to the GitHub job summary when CI provides one.
+priv fn publish_summary(table: str) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let .Some(path) = std.sys.Env.var("GITHUB_STEP_SUMMARY") else { return }
+    let previous = std.sys.Fs.read_text(path) ?? ""
+    std.sys.write_text(path, "${previous}### Verification timings\n\n${table}\n") catch {
+        std.sys.IoError { .. } => std.sys.Stdio.eprintln("tools: cannot write the job summary to ${path}")
+    }
+}
+
+/// Runs `steps` in order and prints how long each took. Returns whether all passed.
+pub fn run_steps(steps: Vec<Step>) -> bool needs { std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Clock } {
+    if !check_vendored() { return false }
+    std.sys.Fs.make_dir_all("target") catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("tools: cannot create target/")
+            return false
+        }
+    }
+    let timings: Vec<Timing> = []
+    for i in 0..steps.len() {
+        let timing = run_step(steps[i]) catch {
+            StepFailed { name } => {
+                std.sys.Stdio.eprintln("tools: step '${name}' failed")
+                return false
+            }
+        }
+        timings.push(move timing)
+    }
+    let table = timing_table(timings)
+    std.sys.Stdio.eprintln("\n${table}")
+    publish_summary(table)
+    true
+}

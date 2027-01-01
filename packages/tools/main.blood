@@ -1,0 +1,126 @@
+/// Repository tooling. Run from the repository root:
+///
+///     blood run inkvale.tools.main -- build --base /inkvale     islands and site
+///     blood run inkvale.tools.main -- verify --base /inkvale    everything CI checks
+///     blood run inkvale.tools.main -- shots --base /inkvale     reference pictures
+///     blood run inkvale.tools.main -- commits --range A..B      commit subjects
+///
+/// `verify` and `shots` build this program as `target/tools` and start it again for the
+/// tasks that need a second process: `serve`, `browse`, `shoot` and `budget`.
+namespace inkvale.tools
+
+@derive(cli.Command)
+@cli.Command(name: "tools")
+pub struct Args {
+    @cli.Command(positional: true, help: "build, verify, shots, commits; or serve, browse, shoot, budget on a built site")
+    task: str,
+    @cli.Command(help: "Directory of the built site", default: "dist")
+    out: str,
+    @cli.Command(help: "Sub-path the site is served from, e.g. /inkvale", default: "")
+    base: str,
+    @cli.Command(help: "Address of a served site, for browse and shoot", default: "")
+    site: str,
+    @cli.Command(help: "Commits to check, as git log takes them; the latest when empty", default: "")
+    range: str,
+}
+
+priv fn blood_bin() -> str needs { std.sys.Env } {
+    std.sys.Env.var("BLOOD_BIN") ?? "blood"
+}
+
+/// Runs the suites against the site served at `site`. Returns whether everything passed.
+priv fn browse(site: str) -> bool
+    needs { std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Random, http.HostLookup, tls.Tls } {
+    let r = Report.start()
+    let b = Browser.launch() catch {
+        Stuck { why } => {
+            r.stopped(why, [])
+            return false
+        }
+    }
+    r.phase("launch Chromium")
+    run_suites(mut b, mut r, site) catch {
+        Stuck { why } => r.stopped(why, b.logs.view_of())
+    }
+    let errors = std.text.join(b.errors, " | ")
+    r.check(errors.is_empty(), "no console errors${if errors.is_empty() { "" } else { ": " }}${errors}")
+    b.close()
+    r.phase("close")
+    std.sys.Stdio.write_out("${r.phases()}\n") ?? ()
+    !r.failed
+}
+
+/// Runs every suite, each in a fresh tab.
+priv fn run_suites(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    test_game(mut b, mut r, site)?
+    b.new_tab()?
+    test_french(mut b, mut r, site)?
+}
+
+/// Takes the reference pictures of the site at `site` into `target/`. Returns whether it could.
+priv fn shoot(site: str) -> bool
+    needs { std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Random, http.HostLookup, tls.Tls } {
+    let b = Browser.launch() catch {
+        Stuck { why } => {
+            std.sys.Stdio.eprintln("shots: ${why}")
+            return false
+        }
+    }
+    let done = true
+    take_shots(mut b, site, "target", "shot") catch {
+        Stuck { why } => {
+            std.sys.Stdio.eprintln("shots: ${why}")
+            done = false
+        }
+    }
+    b.close()
+    done
+}
+
+priv fn serve(out: str, base: str) -> bool needs { std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Stdio } {
+    serve_site(out, base) catch {
+        std.sys.IoError { kind, path } => {
+            std.sys.Stdio.eprintln("serve: ${kind} ${path}")
+            return false
+        }
+        _ => {
+            std.sys.Stdio.eprintln("serve: route conflict")
+            return false
+        }
+    }
+    true
+}
+
+priv fn run(args: Args) -> bool needs { std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Random } {
+    let blood = blood_bin()
+    let site = Built { out: args.out.clone(), base: args.base.clone() }
+    match args.task {
+        "build" => run_steps(build_steps(blood, site)),
+        "verify" => run_steps(verify_steps(blood, site)),
+        "shots" => {
+            let steps = build_steps(blood, site)
+            for step in move browser_steps(blood, "shoot", site) { steps.push(move step) }
+            run_steps(steps)
+        }
+        "commits" => check_commits(args.range),
+        "budget" => check_budget(args.out),
+        "serve" => serve(args.out, args.base),
+        // Chromium is on this machine: its address is a literal, and the link is not encrypted.
+        "browse" => provide { http.LiteralLookup, tls.Disabled } { browse(args.site) },
+        "shoot" => provide { http.LiteralLookup, tls.Disabled } { shoot(args.site) },
+        _ => {
+            std.sys.Stdio.eprintln("tools: unknown task '${args.task}'")
+            false
+        }
+    }
+}
+
+/// Exits 0 when the task passed.
+pub fn main() -> u8 needs { std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Env, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Random } {
+    let args = cli.parse<Args>(std.os.args()) catch {
+        u => return cli.report(u)
+    }
+    if run(args) { 0u8 } else { 1u8 }
+}

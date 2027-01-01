@@ -1,0 +1,79 @@
+/// The size budget: what a first visit downloads, compressed as a web server sends it.
+namespace inkvale.tools
+
+/// A group of files and the most it may weigh after gzip, in bytes.
+pub struct Budget {
+    pub name: str
+    pub suffix: str
+    pub limit: u64
+}
+
+/// The budgets. The game module is 88 KB and blood-web's runtime with the WebGL2
+/// adapter 34 KB on the day they were set; the limits leave room to grow on purpose,
+/// not by accident.
+pub fn budgets() -> Vec<Budget> {
+    [
+        Budget { name: "game module", suffix: ".wasm", limit: 160000 },
+        Budget { name: "scripts", suffix: ".js", limit: 45000 },
+        Budget { name: "styles", suffix: ".css", limit: 4000 },
+    ]
+}
+
+/// A file of the built site: its name and its size after gzip.
+pub struct Weighed {
+    pub name: str
+    pub gzip: u64
+}
+
+/// The total gzip size of the files a budget covers.
+pub fn Budget.weight(b: Budget, files: [Weighed]) -> u64 {
+    let total: u64 = 0
+    for i in 0..files.len() {
+        if files[i].name.ends_with(b.suffix) { total += files[i].gzip }
+    }
+    total
+}
+
+/// One line per budget: what it weighs against what it may, `FAIL` when over.
+pub fn budget_lines(files: [Weighed]) -> Vec<str> {
+    let lines: Vec<str> = []
+    for budget in budgets() {
+        let weight = budget.weight(files)
+        let verdict = if weight <= budget.limit { "PASS" } else { "FAIL" }
+        lines.push("${verdict} ${budget.name}: ${kilobytes(weight)} of ${kilobytes(budget.limit)} KB gzip")
+    }
+    lines
+}
+
+/// Bytes as kilobytes with one decimal.
+pub fn kilobytes(bytes: u64) -> str {
+    "${bytes / 1000}.${bytes % 1000 / 100}"
+}
+
+/// Weighs the assets of the site built in `out` and prints each budget. Returns whether
+/// all hold.
+pub fn check_budget(out: str) -> bool needs { std.sys.Fs, std.sys.Stdio } {
+    let dir = "${out}/assets"
+    let entries = std.sys.Fs.list(dir) catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("budget: cannot list ${dir}; build the site first")
+            return false
+        }
+    }
+    let files: Vec<Weighed> = []
+    for entry in entries {
+        let bytes = std.sys.Fs.read("${dir}/${entry.name}") catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("budget: cannot read ${dir}/${entry.name}")
+                return false
+            }
+        }
+        files.push(Weighed { name: entry.name.clone(), gzip: std.compress.gzip.compress(bytes).len() })
+    }
+    let ok = true
+    for line in budget_lines(files) {
+        std.sys.Stdio.eprintln(line)
+        if line.starts_with("FAIL") { ok = false }
+    }
+    ok
+}

@@ -1,0 +1,376 @@
+/// Chrome DevTools Protocol client: launches a headless Chromium and drives one page of it
+/// over a WebSocket.
+///
+/// The page is an iPhone-sized viewport with touch input and an iPhone user agent. It is
+/// Chromium, not Safari, and proves nothing about a real iPhone.
+namespace inkvale.tools
+
+/// Why a browser test could not go on.
+@derive(Show)
+pub struct Stuck {
+    pub why: str
+}
+
+/// A point of the page, in CSS pixels.
+@derive(Copy, Eq, Show)
+pub struct Point {
+    pub x: f64
+    pub y: f64
+}
+
+/// Width of the emulated screen in CSS pixels: the logical viewport of an iPhone 14.
+pub const VIEW_WIDTH: u32 = 390u32
+/// Height of the emulated screen in CSS pixels.
+pub const VIEW_HEIGHT: u32 = 844u32
+/// Device pixels per CSS pixel on the emulated screen, unless `VIEW_SCALE` says otherwise.
+/// One is enough to test with and nine times less to draw than a phone's three: the
+/// tests run on a software renderer, where every pixel of the ink pass is paid for on
+/// the processor. `VIEW_SCALE=3` gives screenshots as a phone shows them.
+pub const VIEW_DPR: u32 = 1u32
+
+/// The scale asked for by the `VIEW_SCALE` environment variable (1 to 3), else `VIEW_DPR`.
+priv fn view_scale() -> u32 needs { std.sys.Env } {
+    match std.sys.Env.var("VIEW_SCALE") {
+        .Some("2") => 2u32,
+        .Some("3") => 3u32,
+        _ => VIEW_DPR,
+    }
+}
+
+priv const USER_AGENT: str = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+
+/// Where a Chromium may be, after the `CHROME_BIN` environment variable.
+priv const CANDIDATES: [str; 5] = [
+    "/opt/pw-browsers/chromium",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+]
+
+/// Chromium's flags. Software WebGL, and no first-run work or background network services:
+/// they delay start-up and the test only ever talks to localhost.
+priv const FLAGS: [str; 16] = [
+    "--headless=new",
+    "--no-sandbox",
+    "--disable-gpu-sandbox",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--ignore-gpu-blocklist",
+    "--hide-scrollbars",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-extensions",
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--disable-sync",
+    "--disable-default-apps",
+    "--metrics-recording-only",
+    "--remote-debugging-port=0",
+]
+
+/// How long one DevTools command may take.
+priv const COMMAND_MS: u64 = 30000
+
+/// The DevTools WebSocket address in what Chromium has printed on its standard error so
+/// far, once the line that holds it is complete.
+pub fn devtools_endpoint(printed: str) -> Option<str> {
+    let parts = printed.split("DevTools listening on ")
+    if parts.len() < 2 || !parts[1].contains("\n") { return .None }
+    .Some(parts[1].split("\n")[0].trim().clone())
+}
+
+/// The value at `key` of a JSON object, if it is one and has it.
+pub fn field(v: std.json.Value, key: str) -> Option<std.json.Value> {
+    try { .Some(v.get(key)?) } catch { std.NotFound { .. } => .None }
+}
+
+/// The text at `key` of a JSON object, or empty.
+pub fn text_field(v: std.json.Value, key: str) -> str {
+    match field(v, key) {
+        .Some(found) => found.as_str() ?? "",
+        .None => "",
+    }
+}
+
+/// `text` as a JSON string literal.
+pub fn quoted(text: str) -> str { std.json.Value.Str { value: text.clone() }.encode() }
+
+/// Touch points as the JSON array `Input.dispatchTouchEvent` takes.
+pub fn touch_points(points: [Point]) -> str {
+    let out = "["
+    for i in 0..points.len() {
+        if i > 0 { out.push(",") }
+        out.push("{\"x\":${points[i].x},\"y\":${points[i].y},\"id\":${i},\"radiusX\":1,\"radiusY\":1,\"force\":1}")
+    }
+    out.push("]")
+    out
+}
+
+/// A running Chromium and the page the tests drive. Close it with `Browser.close`.
+pub struct Browser {
+    priv child: std.sys.IoChild
+    priv conn: http.WsConn
+    priv profile: std.test.TempDir
+    priv next_id: u64
+    priv session: str
+    priv target: str
+    /// Device pixels per CSS pixel on the emulated screen.
+    pub scale: u32
+    /// Errors the page logged or threw.
+    pub errors: Vec<str>
+    /// The page's recent console output, for a failure report.
+    pub logs: Vec<str>
+}
+
+priv fn stuck(why: str) -> Stuck { Stuck { why: why.clone() } }
+
+priv fn find_chrome() -> str needs { std.sys.Env, std.sys.Fs } fails { Stuck } {
+    if std.sys.Env.var("CHROME_BIN") is .Some(path) { return path }
+    for i in 0..CANDIDATES.len() {
+        if std.sys.Fs.exists(CANDIDATES[i]) ?? false { return CANDIDATES[i].clone() }
+    }
+    fail stuck("no Chromium found; set CHROME_BIN")
+}
+
+/// Waits for Chromium to print its DevTools address.
+priv fn read_endpoint(mut child: std.sys.IoChild) -> str fails { Stuck } {
+    let printed = std.bytes.Bytes.new()
+    // 200 reads of at most 100 ms.
+    for _ in 0..200u32 {
+        // A read that times out has nothing new: look again.
+        let _ = child.read_stderr_within(mut printed, 100000000) catch { std.sys.IoError { .. } => 0 }
+        if devtools_endpoint(std.text.from_utf8_lossy(printed.view_of())) is .Some(url) { return url }
+    }
+    fail stuck("Chromium did not report a DevTools endpoint: ${std.text.from_utf8_lossy(printed.view_of())}")
+}
+
+/// Launches Chromium and opens the first tab.
+pub fn Browser.launch() -> Browser
+    needs { std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Random, http.HostLookup, tls.Tls }
+    fails { Stuck } {
+    let chrome = find_chrome()?
+    let profile = std.test.TempDir.with_prefix("inkvale-chrome") catch { _ => fail stuck("cannot create a profile folder") }
+    let cmd = std.sys.command(chrome)
+    for i in 0..FLAGS.len() { std.sys.arg(mut cmd, FLAGS[i]) }
+    std.sys.arg(mut cmd, "--user-data-dir=${profile.path()}")
+    std.sys.arg(mut cmd, "about:blank")
+    let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped()) catch {
+        _ => {
+            profile.close_quiet()
+            fail stuck("cannot start ${chrome}")
+        }
+    }
+    let url = read_endpoint(mut child) catch {
+        Stuck { why } => {
+            child.abort()
+            profile.close_quiet()
+            fail Stuck { why }
+        }
+    }
+    // A screenshot of textured ground is several megabytes of base64 in one message: far
+    // more than the client accepts by default.
+    let roomy = http.WsClientConfig { max_frame_bytes: 64 * 1024 * 1024, max_message_bytes: 64 * 1024 * 1024 }
+    let dial = http.WsDialConfig { allow_insecure: true, allow_private_ips: true, client: roomy }
+    let conn = http.WsConn.connect_with_roots(url, [], .None, dial, tls.TrustStore.new()) catch {
+        _ => {
+            child.abort()
+            profile.close_quiet()
+            fail stuck("cannot connect to Chromium at ${url}")
+        }
+    }
+    let b = Browser { child, conn, profile, next_id: 1, session: "", target: "", scale: view_scale(), errors: [], logs: [] }
+    b.new_tab() catch {
+        Stuck { why } => {
+            b.close()
+            fail Stuck { why }
+        }
+    }
+    b
+}
+
+/// Keeps what the page logged or threw.
+priv fn Browser.note(mut b: Browser, msg: std.json.Value) {
+    let method = text_field(msg, "method")
+    let .Some(params) = field(msg, "params") else { return }
+    if method == "Runtime.consoleAPICalled" {
+        let kind = text_field(params, "type")
+        let text = match field(params, "args") {
+            .Some(args) => args.encode(),
+            .None => "",
+        }
+        b.logs.push("${kind}: ${text}")
+        if kind == "error" { b.errors.push(text) }
+    } else if method == "Runtime.exceptionThrown" {
+        b.errors.push(params.encode())
+    }
+}
+
+/// Sends one command and waits for its answer. `session` is the page's session, or empty
+/// for a command to the browser itself.
+priv fn Browser.call(mut b: Browser, method: str, params: str, session: str) -> std.json.Value
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let id = b.next_id
+    b.next_id += 1
+    let to = if session.is_empty() { "" } else { ",\"sessionId\":${quoted(session)}" }
+    let deadline = http.read_deadline(std.sys.Clock.now(), COMMAND_MS)
+    b.conn.send_text("{\"id\":${id},\"method\":${quoted(method)},\"params\":${params}${to}}", deadline) catch {
+        _ => fail stuck("cannot send ${method}")
+    }
+    loop {
+        let event = b.conn.next_event(deadline) catch { _ => fail stuck("no answer to ${method}") }
+        let text = match event {
+            .Some(.Message(.Text(text))) => text,
+            .Some(_) => continue,
+            .None => fail stuck("Chromium closed the connection during ${method}"),
+        }
+        let msg = std.json.Value.parse(text) catch { _ => fail stuck("unreadable answer to ${method}") }
+        let answered = match field(msg, "id") {
+            .Some(got) => got.as_u64() == .Some(id),
+            .None => false,
+        }
+        if !answered {
+            b.note(msg)
+            continue
+        }
+        if field(msg, "error") is .Some(error) { fail stuck("${method}: ${text_field(error, "message")}") }
+        return field(msg, "result") ?? std.json.Value.Null
+    }
+}
+
+/// Sends a command to the current page.
+pub fn Browser.send(mut b: Browser, method: str, params: str) -> std.json.Value
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.call(method, params, b.session.clone())?
+}
+
+/// Opens a fresh tab with the device emulation and makes it the current page, closing the
+/// previous one. Each suite starts in its own tab: in headless Chromium a two-finger
+/// gesture on one page can leave the synthetic touch input dead on the next page of the
+/// same tab.
+pub fn Browser.new_tab(mut b: Browser)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let previous = b.target.clone()
+    let created = b.call("Target.createTarget", "{\"url\":\"about:blank\"}", "")?
+    b.target = text_field(created, "targetId")
+    let attached = b.call("Target.attachToTarget", "{\"targetId\":${quoted(b.target)},\"flatten\":true}", "")?
+    b.session = text_field(attached, "sessionId")
+    let _ = b.send("Page.enable", "{}")?
+    let _ = b.send("Runtime.enable", "{}")?
+    let _ = b.send("Emulation.setDeviceMetricsOverride", "{\"width\":${VIEW_WIDTH},\"height\":${VIEW_HEIGHT},\"deviceScaleFactor\":${b.scale},\"mobile\":true}")?
+    let _ = b.send("Emulation.setTouchEmulationEnabled", "{\"enabled\":true,\"maxTouchPoints\":5}")?
+    let _ = b.send("Emulation.setUserAgentOverride", "{\"userAgent\":${quoted(USER_AGENT)}}")?
+    if !previous.is_empty() {
+        let _ = b.call("Target.closeTarget", "{\"targetId\":${quoted(previous)}}", "")?
+    }
+}
+
+/// Loads `url` in the current page.
+pub fn Browser.goto(mut b: Browser, url: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let _ = b.send("Page.navigate", "{\"url\":${quoted(url)}}")?
+}
+
+/// Evaluates a JavaScript expression in the page and returns its value as JSON. A promise
+/// is awaited.
+pub fn Browser.eval(mut b: Browser, expression: str) -> std.json.Value
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let answer = b.send("Runtime.evaluate", "{\"expression\":${quoted(expression)},\"returnByValue\":true,\"awaitPromise\":true}")?
+    if field(answer, "exceptionDetails") is .Some(details) { fail stuck("the page threw: ${details.encode()}") }
+    match field(answer, "result") {
+        .Some(result) => field(result, "value") ?? std.json.Value.Null,
+        .None => std.json.Value.Null,
+    }
+}
+
+/// The text an expression evaluates to, or empty when it is not text.
+pub fn Browser.text(mut b: Browser, expression: str) -> str
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.eval(expression)?.as_str() ?? ""
+}
+
+/// The number an expression evaluates to, or -1 when it is not a number.
+pub fn Browser.number(mut b: Browser, expression: str) -> f64
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.eval(expression)?.as_f64() ?? -1.0
+}
+
+/// Whether an expression is truthy in the page.
+pub fn Browser.holds(mut b: Browser, expression: str) -> bool
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.eval("!!(${expression})")?.as_bool() ?? false
+}
+
+/// The centre of the element an expression evaluates to.
+pub fn Browser.centre(mut b: Browser, element: str) -> Point
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let found = b.eval("(() => { const r = (${element}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")?
+    let x = try { found.at(0)?.as_f64() } catch { std.NotFound { .. } => .None }
+    let y = try { found.at(1)?.as_f64() } catch { std.NotFound { .. } => .None }
+    match (x, y) {
+        (.Some(x), .Some(y)) => Point { x, y },
+        _ => fail stuck("no element: ${element}"),
+    }
+}
+
+/// Polls an expression until it is truthy. `what` names the wait in the failure.
+pub fn Browser.wait_for(mut b: Browser, expression: str, timeout_ms: u64, what: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let deadline = http.read_deadline(std.sys.Clock.now(), timeout_ms)
+    while std.sys.Clock.now() < deadline {
+        // The page may not be there yet (a navigation in progress): ask again.
+        if b.holds(expression) catch { Stuck { .. } => false } { return }
+        std.time.sleep(std.time.millis(50))
+    }
+    fail stuck("timed out waiting for: ${what}")
+}
+
+/// Dispatches one touch event: `kind` is `touchStart`, `touchMove` or `touchEnd`, and
+/// `points` are the fingers down after it.
+pub fn Browser.touch(mut b: Browser, kind: str, points: [Point])
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let _ = b.send("Input.dispatchTouchEvent", "{\"type\":${quoted(kind)},\"touchPoints\":${touch_points(points)}}")?
+}
+
+/// One finger down and up at `at`.
+pub fn Browser.tap(mut b: Browser, at: Point)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.touch("touchStart", [at])?
+    std.time.sleep(std.time.millis(30))
+    b.touch("touchEnd", [])?
+    std.time.sleep(std.time.millis(30))
+}
+
+/// Saves a PNG of the page at `path`.
+pub fn Browser.screenshot(mut b: Browser, path: str)
+    needs { std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    // A picture kept in the repository is a JPEG: paper grain makes PNGs of several
+    // megabytes.
+    let format = if path.ends_with(".jpg") { "{\"format\":\"jpeg\",\"quality\":86}" } else { "{\"format\":\"png\"}" }
+    let shot = b.send("Page.captureScreenshot", format)?
+    let png = std.enc.base64_decode_vec(text_field(shot, "data"), std.enc.Base64.Standard) catch {
+        _ => fail stuck("unreadable screenshot")
+    }
+    std.sys.Fs.write(path, png) catch { _ => fail stuck("cannot write ${path}") }
+}
+
+/// Closes Chromium and removes its profile folder.
+pub fn Browser.close(move b: Browser) needs { std.sys.Process, std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, tls.Tls } {
+    let Browser { child, conn, profile, .. } = move b
+    conn.abort()
+    child.abort()
+    profile.close_quiet()
+}

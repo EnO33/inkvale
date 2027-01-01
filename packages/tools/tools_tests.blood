@@ -1,0 +1,144 @@
+namespace inkvale.tools
+
+test "conventional subjects pass" {
+    let subjects: Vec<str> = [
+        "feat(sim): add crop growth",
+        "fix: keep the player out of trunks",
+        "docs(adr): record the depth decision",
+        "build(ci): pin blood 0.0.30",
+        "chore: update blood-web",
+        "refactor(render-gl): split the encoder",
+    ]
+    for subject in subjects {
+        assert subject_problem(subject) == .None
+    }
+}
+
+test "subjects that do not conform are refused, each for its own reason" {
+    let subjects: Vec<str> = [
+        "Add crop growth",
+        "feature(sim): add crop growth",
+        "feat(Sim): add crop growth",
+        "feat(sim) add crop growth",
+        "feat(sim: add crop growth",
+        "feat(): add crop growth",
+        "feat(sim):add crop growth",
+        "feat(sim): Add crop growth",
+        "feat(sim): add crop growth.",
+        "feat(sim):  add crop growth",
+        "feat(sim): ",
+        "Merge pull request #3 from someone/branch",
+        "feat(sim): add a description that goes on and on until it no longer fits on one line",
+    ]
+    for subject in subjects {
+        assert subject_problem(subject) != .None
+    }
+}
+
+test "every allowed type is accepted" {
+    for kind in COMMIT_TYPES {
+        assert subject_problem("${kind}: do the thing") == .None
+    }
+}
+
+test "an empty range, or one that starts from no commit, checks the latest commit" {
+    assert log_selection("") == "-1"
+    assert log_selection("0000000000000000000000000000000000000000..abc123") == "-1"
+    assert log_selection("abc123..def456") == "abc123..def456"
+}
+
+test "a server's port is read once its line is complete" {
+    assert port_in("PORT 40123\n") == .Some("40123")
+    assert port_in("starting\nPORT 8080\nready\n") == .Some("8080")
+    assert port_in("PORT 401") == .None
+    assert port_in("") == .None
+}
+
+test "milliseconds are shown as seconds with one decimal" {
+    assert seconds(0) == "0.0"
+    assert seconds(1250) == "1.2"
+    assert seconds(61999) == "61.9"
+}
+
+test "the timing table totals its rows and marks the slowest" {
+    let table = timing_table([Timing { name: "check", ms: 500 }, Timing { name: "test", ms: 1500 }])
+    assert table.contains("| check | 0.5 | 25% |")
+    assert table.contains("| test (slowest) | 1.5 | 75% |")
+    assert table.contains("| **total** | **2.0** | 100% |")
+}
+
+test "verify checks before it builds and tests the built site last" {
+    let steps = verify_steps("blood", Built { out: "dist", base: "/inkvale" })
+    assert steps[0].name == "check" && steps[1].name == "lint"
+    assert steps[1].must_print == LINT_CLEAN
+    let browse = steps[steps.len() - 2]
+    assert browse.name == "browse"
+    assert browse.argv.contains("http://127.0.0.1:{port}/inkvale")
+    assert browse.server.contains("serve")
+    assert steps[steps.len() - 1].name == "size budget"
+}
+
+test "each budget weighs only its own files" {
+    let files: Vec<Weighed> = [
+        Weighed { name: "game.abc.wasm", gzip: 90000 },
+        Weighed { name: "boot.abc.js", gzip: 12000 },
+        Weighed { name: "gpu.abc.js", gzip: 5000 },
+        Weighed { name: "styles.abc.css", gzip: 900 },
+    ]
+    let lines = budget_lines(files)
+    assert lines.len() == budgets().len()
+    assert lines[0] == "PASS game module: 90.0 of 160.0 KB gzip"
+    assert lines[1] == "PASS scripts: 17.0 of 45.0 KB gzip"
+    assert lines[2] == "PASS styles: 0.9 of 4.0 KB gzip"
+}
+
+test "a file over its budget fails that budget alone" {
+    let lines = budget_lines([Weighed { name: "game.wasm", gzip: 160001 }, Weighed { name: "boot.js", gzip: 1 }])
+    assert lines[0].starts_with("FAIL game module")
+    assert lines[1].starts_with("PASS scripts")
+}
+
+test "files are served with the type a browser needs" {
+    assert content_type("index.html") == "text/html; charset=utf-8"
+    assert content_type("assets/game.1234.wasm") == "application/wasm"
+    assert content_type("assets/boot.js") == "text/javascript; charset=utf-8"
+    assert content_type("notes") == "application/octet-stream"
+}
+
+test "request paths map to files under the base path only" {
+    assert site_file("/inkvale", "/inkvale/") == .Some("index.html")
+    assert site_file("/inkvale", "/inkvale") == .Some("index.html")
+    assert site_file("/inkvale", "/inkvale/assets/game.wasm") == .Some("assets/game.wasm")
+    assert site_file("/inkvale", "/other/") == .None
+    assert site_file("/inkvale", "/inkvale/../secret") == .None
+    assert site_file("", "/assets/a.js") == .Some("assets/a.js")
+}
+
+test "the DevTools address is read once its line is complete" {
+    assert devtools_endpoint("DevTools listening on ws://127.0.0.1:9222/devtools/browser/abc\n") == .Some("ws://127.0.0.1:9222/devtools/browser/abc")
+    assert devtools_endpoint("DevTools listening on ws://127.0.0.1:92") == .None
+}
+
+test "touch points are the JSON the browser takes" {
+    let points = touch_points([Point { x: 1.0, y: 2.0 }, Point { x: 3.5, y: 4.0 }])
+    assert points.starts_with("[{\"x\":1") && points.contains("\"id\":1")
+    assert touch_points([]) == "[]"
+}
+
+test "a check is reported as one line" {
+    assert verdict(true, "drawn") == "PASS drawn"
+    assert verdict(false, "drawn") == "FAIL drawn"
+    assert phase_line(["launch", "game"], [300, 8150]) == "PHASES launch: 0.3s, game: 8.1s"
+}
+
+test "the depth probe differs only in its depth mode" {
+    let tested = depth_probe(.TestWrite)
+    let untested = depth_probe(.Off)
+    assert tested.len() == untested.len()
+    let differing = 0u32
+    for i in 0..tested.len() {
+        if tested[i] != untested[i] { differing += 1u32 }
+    }
+    assert differing == 1u32
+    assert probe_script(tested).contains("window.__bw_caps.gpu")
+}
