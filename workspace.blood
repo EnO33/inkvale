@@ -1,0 +1,22 @@
+/// Inkvale workspace. The toolchain pin must match the Blood release that the pinned
+/// blood-web commit targets (see docs/adr/0001-toolchain-pins.md).
+Workspace {
+    toolchain: "0.0.30"
+    members: [
+        "packages/app",
+        "packages/content",
+        "packages/i18n",
+        "packages/persistence",
+        "packages/render",
+        "packages/sim",
+        "packages/site",
+        "packages/tools",
+        "packages/ui",
+    ]
+    // `http`, used by the tools to drive a headless browser, reaches the clock and the
+    // network through these packages of its own.
+    grants: [
+        Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] }
+        Grant { via: ["http", "tls.io"], source: .Blood, caps: [.Fs, .Net] }
+    ]
+}
