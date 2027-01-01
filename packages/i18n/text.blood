@@ -161,6 +161,19 @@ pub enum Text {
     /// The time of day, as the HUD's clock shows it, and the day of the game.
     Clock { hour: u32, minute: u32 }
     Day { day: u32 }
+    /// The sketchbook: its title, how full it is, the name of a page and how full it
+    /// is, what stands for something not found yet, the villagers met and the places
+    /// painted, a gain that is a first find, and the notices for a first find that
+    /// came without a gain and for a page completed.
+    Sketchbook
+    SketchbookCount { found: u32, total: u32 }
+    PageCount { kind: inkvale.content.ItemKind, found: u32, total: u32 }
+    NotFoundYet
+    MetCount { found: u32, total: u32 }
+    PaintedCount { found: u32, total: u32 }
+    GainedNew { item: inkvale.content.Item, count: u32 }
+    Discovered { item: inkvale.content.Item }
+    PageFilled { kind: inkvale.content.ItemKind }
     /// The end of the story: its title, what it says, the day it came on, and the
     /// button that goes on with the game.
     EndingTitle

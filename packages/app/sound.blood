@@ -173,6 +173,8 @@ pub fn sound_of(event: inkvale.sim.Event) -> Option<Sound> {
         .Placed(_) | .TookBack(_) => .Some(.Place),
         .QuestBegun(_) => .Some(.QuestBegun),
         .QuestDone(_) => .Some(.QuestDone),
+        .Discovered(_) => .None,
+        .PageFilled(_) => .Some(.SkillUp),
         .Travelled(_) => .Some(.Travel),
         .LineCast | .ReeledEmpty => .Some(.Cast),
         .Refused(_) => .Some(.Refuse),

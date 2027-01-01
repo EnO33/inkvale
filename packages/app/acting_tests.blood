@@ -164,7 +164,7 @@ test "the button casts, then minds the line, then says to pull when a fish is on
     }
     assert told
     act(mut s)
-    assert s.notices.texts().contains(.Gained { item: fish, count: 1u32 })
+    assert s.notices.texts().contains(.GainedNew { item: fish, count: 1u32 })
     assert hud(s).action != .Some(.Pull)
 }
 
@@ -195,7 +195,7 @@ test "a rock is struck until it opens, and only the opening is told" {
     for _ in 0..rock.rock.strikes() - 1u32 { act(mut s) }
     assert s.notices.texts().is_empty()
     act(mut s)
-    assert s.notices.texts().contains(.Gained { item: rock.rock.gives(), count: 1u32 })
+    assert s.notices.texts().contains(.GainedNew { item: rock.rock.gives(), count: 1u32 })
     assert hud(s).action != .Some(.Mine(rock.rock))
 }
 

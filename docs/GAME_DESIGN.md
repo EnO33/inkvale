@@ -343,6 +343,15 @@ whoever is in the orchard.
 
 Side quests that the last one does not wait for can still be finished afterwards.
 
+**The sketchbook.** Everything the traveller has ever held is entered in a
+sketchbook, opened from the bag: a page per kind of item (gathered, seeds, grown,
+fish, mined, made, dishes, furniture), with the name of what was found and a blank
+for what was not, and a count of the villagers met and the places painted. A first
+find is told with its gain ("+1 apple, new in your sketchbook"), and the find that
+completes a page is announced. The story fills about three quarters of it; the
+rest, the plants and fish of each season above all, is for those who go looking. It
+is the long game: nothing in it is ever lost, and nothing hurries it.
+
 **How long it is.** The test player, who only ever follows the goal, finishes all 48
 quests and paints the five places in 124,737 ticks: about 69 minutes of play, a
 little under seven days of the valley. A person will take longer.

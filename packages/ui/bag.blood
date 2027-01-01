@@ -66,10 +66,42 @@ priv fn draw_bag(hud: Hud, mut v: web.View<Press>) {
     if hud.can_undo_yard {
         v.button("undo-yard", lang.say(.UndoYard), .UndoYard, class: "panel__button undo-yard")
     }
+    let count = lang.say(.SketchbookCount { found: hud.sketch.found, total: hud.sketch.total })
+    v.button("sketchbook", count, .OpenSketchbook, class: "panel__button open-sketchbook")
     v.cls_text("h3", "panel__heading", lang.say(.Skills))
     v.cls("ul", "skills") { v =>
         for i in 0..hud.levels.len() {
             v.cls_text("li", "skills__row", lang.say(.SkillLevel { skill: inkvale.content.SKILLS[i], level: hud.levels[i] }))
+        }
+    }
+}
+
+/// The sketchbook: how many villagers were met and places painted, then a page per
+/// kind of item, with the name of each one found and a blank for each one not yet.
+priv fn draw_sketchbook(hud: Hud, mut v: web.View<Press>) {
+    let lang = hud.lang
+    v.cls_text("p", "panel__note", lang.say(.MetCount { found: hud.sketch.met, total: hud.sketch.villagers }))
+    v.cls_text("p", "panel__note", lang.say(.PaintedCount { found: hud.sketch.painted, total: hud.sketch.places }))
+    for kind in inkvale.content.ITEM_KINDS {
+        let found = 0u32
+        let total = 0u32
+        for i in 0..hud.sketch.entries.len() {
+            let entry = hud.sketch.entries[i]
+            if entry.item.kind() != kind { continue }
+            total += 1u32
+            if entry.found { found += 1u32 }
+        }
+        v.cls_text("h3", "panel__heading", lang.say(.PageCount { kind, found, total }))
+        v.cls("ul", "bag sketch") { v =>
+            for i in 0..hud.sketch.entries.len() {
+                let entry = hud.sketch.entries[i]
+                if entry.item.kind() != kind { continue }
+                if entry.found {
+                    v.cls_text("li", rarity_class(entry.item), lang.say(.ItemName { item: entry.item, count: 1u32 }))
+                } else {
+                    v.cls_text("li", "bag__row sketch__blank", "?")
+                }
+            }
         }
     }
 }

@@ -229,7 +229,8 @@ pub fn test_quests(mut b: Browser, mut r: Report, site: str)
     r.check(b.holds(hud_says("Quest finished: What the meadow gives"))?, "finishing a quest is announced")
     r.check(b.holds(hud_says("New recipe: twine"))?, "the quest's reward is announced")
     b.wait_for("(${STORED_GAME}).includes('\"meadow-gives\":\"done\"')", 8000, "the quest is saved")?
-    r.check(!b.text(STORED_GAME)?.contains("\"twig\""), "the giver keeps what was brought")
+    // The bag no longer counts twigs; the sketchbook still names them.
+    r.check(!b.text(STORED_GAME)?.contains("\"twig\":"), "the giver keeps what was brought")
     b.screenshot("target/quests.png")?
 
     b.goto("${site}/no-such-page")?
@@ -575,4 +576,37 @@ pub fn test_ending(mut b: Browser, mut r: Report, site: str)
     b.wait_for("(${STORED_GAME}).includes('\"last-stroke\":\"done\"')", 8000, "the end of the story is saved")?
     r.check(true, "the end of the story is saved")
     r.phase("ending")
+}
+
+/// The sketchbook by touch, in a game where one twig has been gathered: the bag's
+/// button counts it, and its page names it among blanks.
+pub fn test_sketchbook(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let world = inkvale.sim.World.new()
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].plant != .TwigPile { continue }
+        world.put_player(inkvale.sim.Player { x: world.nodes[i].x + 400i32, z: world.nodes[i].z })
+        break
+    }
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(inkvale.persistence.encode_world(world))})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Gather twigs"), 10000, "the twigs beside the traveller are offered")?
+    press(mut b, "act")?
+    b.wait_for(hud_says("+1 twig, new in your sketchbook"), 5000, "a first find is told with its gain")?
+    press(mut b, "open-bag")?
+    b.wait_for(hud_says("Sketchbook: 1 of ${inkvale.content.ITEMS.len()}"), 5000, "the bag counts what the sketchbook holds")?
+    press(mut b, "open-sketchbook")?
+    b.wait_for(hud_says("Gathered: 1 of"), 5000, "the sketchbook opens on its pages")?
+    r.check(b.holds(hud_says("Villagers met: 0 of 8"))?, "the sketchbook counts the villagers met")
+    r.check(b.holds(hud_says("Places painted: 0 of 5"))?, "the sketchbook counts the places painted")
+    let blanks = "document.querySelectorAll('.sketch__blank').length === ${inkvale.content.ITEMS.len() - 1}"
+    r.check(b.holds(blanks)?, "everything not found yet is a blank")
+    check_layout(mut b, mut r)?
+    b.screenshot("target/sketchbook.png")?
+    press(mut b, "panel__close")?
+    b.wait_for("(${STORED_GAME}).includes('\"found\":[\"twig\"]')", 8000, "the sketchbook is saved")?
+    r.check(true, "the sketchbook is saved")
+    r.phase("sketchbook")
 }

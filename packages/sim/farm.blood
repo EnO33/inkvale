@@ -148,9 +148,9 @@ priv fn harvest(mut w: World, index: u64) -> Vec<Event> {
     let item = planting.crop.gives()
     // A seasoned gardener gets one more out of every harvest.
     let count = planting.crop.harvest() + (if w.skills.level(.Farming) >= 3u32 { 1u32 } else { 0u32 })
-    w.bag.add(item, count)
     w.plots[index].planting = .None
-    let events: Vec<Event> = [Event.Gained { item, count }]
+    let events: Vec<Event> = []
+    gain(mut w, item, count, mut events)
     earn(mut w, .Farming, HARVEST_XP, mut events)
     events
 }

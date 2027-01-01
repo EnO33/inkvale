@@ -249,3 +249,17 @@ priv fn french_volume(volume: Volume, ending: str) -> str {
         .High => "fort${ending}",
     }
 }
+
+/// A kind of item, as the heading of its page in the sketchbook.
+priv fn french_kind(kind: inkvale.content.ItemKind) -> str {
+    match kind {
+        .Foraged => "Cueillette",
+        .Seed => "Graines",
+        .Crop => "Récoltes",
+        .Fish => "Poissons",
+        .Mined => "Minerais",
+        .Made => "Fabrications",
+        .Dish => "Plats",
+        .Furniture => "Meubles",
+    }
+}

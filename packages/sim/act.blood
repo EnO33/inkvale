@@ -113,6 +113,10 @@ pub enum Event {
     ReeledEmpty
     QuestBegun { quest: inkvale.content.Quest }
     QuestDone { quest: inkvale.content.Quest }
+    /// Something was held for the first time: it is in the sketchbook now.
+    Discovered { item: inkvale.content.Item }
+    /// The sketchbook's page for a kind of item is complete.
+    PageFilled { kind: inkvale.content.ItemKind }
     /// The drawing of a place reached a stage.
     Restored { place: inkvale.content.Place, stage: inkvale.content.Stage }
     /// The traveller arrived in another place.
@@ -335,9 +339,9 @@ priv fn forage(mut w: World, index: u64) -> Vec<Event> {
     // able to grow back a quarter sooner.
     let count = if node.plant == .Bramble && level >= 2u32 { 2u32 } else { 1u32 }
     let regrow_hours = inkvale.content.REGROW_HOURS.to_u64() * (if level >= 3u32 { 3 } else { 4 }) / 4
-    w.bag.add(item, count)
     w.nodes[index].ripe_at = w.tick + regrow_hours * TICKS_PER_HOUR
-    let events: Vec<Event> = [Event.Gained { item, count }]
+    let events: Vec<Event> = []
+    gain(mut w, item, count, mut events)
     earn(mut w, .Foraging, FORAGE_XP, mut events)
     events
 }

@@ -23,10 +23,12 @@
 /// Version 8: adds the pick, and per place when each rock can be mined again.
 /// Version 9: adds the traveller's house: whether it is repaired, and what stands in
 /// each cell of its yard. What could be undone in the yard is not stored.
+/// Version 10: adds the sketchbook: every item ever held. Older saves know only what
+/// the bag and the yard hold, so that is what their sketchbook starts with.
 namespace inkvale.persistence
 
 /// The version `encode_world` writes.
-pub const SAVE_VERSION: u64 = 9
+pub const SAVE_VERSION: u64 = 10
 
 /// Where the game lives in the browser's local storage, and where a save that could
 /// not be read is set aside before a new game overwrites it.
@@ -97,7 +99,15 @@ pub fn encode_world(w: inkvale.sim.World) -> str {
         out.push("\"${quest.key()}\":\"${word}\"")
         first_quest = false
     }
-    out.push("}}")
+    out.push("},\"found\":[")
+    let first_find = true
+    for item in inkvale.content.ITEMS {
+        if !w.has_found(item) { continue }
+        if !first_find { out.push(",") }
+        out.push("\"${item.key()}\"")
+        first_find = false
+    }
+    out.push("]}")
     out
 }
 
@@ -217,6 +227,16 @@ priv fn read_world(root: std.json.Cursor) -> inkvale.sim.World fails { LoadError
         w.house_repaired = root.field("house")?.as_bool()?
         read_yard(mut w, root.field("yard")?)?
     }
+    if version >= 10 {
+        let found = root.field("found")?
+        loop {
+            let .Some(entry) = found.next_elem()? else { break }
+            // An item this version does not know has no page to be on.
+            if inkvale.content.Item.from_key(entry.as_str()?) is .Some(item) { w.found[item.index()] = true }
+        }
+    }
+    // Whatever is held has been found, in any version.
+    w.sketch_what_is_held()
     if version >= 2 {
         w.can = read_can(root.field("can")?.as_str()?)?
         read_plots(mut w, root.field("plots")?)?

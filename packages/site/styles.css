@@ -218,6 +218,22 @@ body {
   border-style: double;
 }
 
+/* The sketchbook's pages are denser than the bag: there is much more on them. */
+.sketch {
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+}
+
+.sketch .bag__row {
+  padding: 4px 8px;
+}
+
+/* Something the sketchbook has no drawing of yet. */
+.sketch__blank {
+  justify-content: center;
+  border-style: dotted;
+  opacity: 0.55;
+}
+
 .bag__count {
   min-width: 1.6em;
   font-weight: 600;

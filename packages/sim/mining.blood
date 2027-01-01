@@ -96,8 +96,7 @@ priv fn strike(mut w: World, index: u64, mut events: Vec<Event>) {
     let count = if plain && w.skills.level(.Mining) >= 3u32 { 2u32 } else { 1u32 }
     w.rocks[index].hits = 0u32
     w.rocks[index].ready_at = w.tick + inkvale.content.ROCK_HOURS.to_u64() * TICKS_PER_HOUR
-    w.bag.add(item, count)
-    events.push(Event.Gained { item, count })
+    gain(mut w, item, count, mut events)
     earn(mut w, .Mining, MINE_XP, mut events)
 }
 

@@ -71,6 +71,19 @@ priv fn every_text() -> Vec<Text> {
     for tool in [inkvale.content.Tool.Can, inkvale.content.Tool.Rod, inkvale.content.Tool.Pick, inkvale.content.Tool.LongRod, inkvale.content.Tool.TemperedPick] {
         texts.push(.ToolGiven(tool))
     }
+    texts.push(.Sketchbook)
+    texts.push(.SketchbookCount { found: 3u32, total: 53u32 })
+    texts.push(.NotFoundYet)
+    texts.push(.MetCount { found: 2u32, total: 8u32 })
+    texts.push(.PaintedCount { found: 1u32, total: 5u32 })
+    for kind in inkvale.content.ITEM_KINDS {
+        texts.push(.PageCount { kind, found: 1u32, total: 7u32 })
+        texts.push(.PageFilled(kind))
+    }
+    for item in inkvale.content.ITEMS {
+        texts.push(.GainedNew { item, count: 1u32 })
+        texts.push(.Discovered(item))
+    }
     texts.push(.EndingTitle)
     texts.push(.EndingBody)
     texts.push(.EndingDay(12u32))

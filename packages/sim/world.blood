@@ -115,6 +115,8 @@ pub struct World {
     pub villagers: Vec<Villager>
     pub player: Player
     pub bag: Bag
+    /// Whether each item, by its place in `ITEMS`, has ever been held.
+    pub found: Vec<bool>
     pub can: Can
     pub rod: Rod
     pub pick: Pick
@@ -161,6 +163,7 @@ pub fn World.new() -> World {
         villagers: gather(8u32),
         player: Player {},
         bag: Bag.new(),
+        found: Vec.filled(inkvale.content.ITEMS.len(), false),
         can: .Missing,
         rod: .Missing,
         pick: .Missing,

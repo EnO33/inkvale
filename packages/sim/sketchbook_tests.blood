@@ -1,0 +1,70 @@
+namespace inkvale.sim
+
+test "a new game's sketchbook is empty, and counts every item, villager and place" {
+    let world = World.new()
+    assert world.sketched() == Tally { found: 0u32, total: inkvale.content.ITEMS.len().to_u32() }
+    assert world.met() == Tally { found: 0u32, total: 8u32 }
+    assert world.painted() == Tally { found: 0u32, total: 5u32 }
+    let total = 0u32
+    for kind in inkvale.content.ITEM_KINDS {
+        let page = world.page_tally(kind)
+        assert page.found == 0u32 && page.total > 0u32 && !page.full()
+        total += page.total
+    }
+    // Every item is on exactly one page.
+    assert total == inkvale.content.ITEMS.len().to_u32()
+}
+
+test "the first of an item is entered in the sketchbook and said once; giving it away changes nothing" {
+    let world = World.new()
+    world.put_player(Player { x: world.nodes[0].x + 400i32, z: world.nodes[0].z })
+    let item = world.nodes[0].plant.gives()
+    let first = world.apply(.Forage(0))
+    assert first.contains(.Gained { item, count: 1u32 }) && first.contains(.Discovered(item))
+    assert world.has_found(item) && world.sketched().found == 1u32
+    let _ = world.bag.take(item, 1u32)
+    assert world.has_found(item)
+    world.tick += inkvale.content.REGROW_HOURS.to_u64() * TICKS_PER_HOUR
+    let second = world.apply(.Forage(0))
+    assert second.contains(.Gained { item, count: 1u32 }) && !second.contains(.Discovered(item))
+}
+
+test "the find that completes a page says so, once" {
+    let world = World.new()
+    // Every seed but one is already in the sketchbook.
+    world.found[inkvale.content.Item.PeaSeed.index()] = true
+    assert world.page_tally(.Seed) == Tally { found: 1u32, total: 2u32 }
+    let events: Vec<Event> = []
+    gain(mut world, .RadishSeed, 3u32, mut events)
+    assert events == [Event.Gained { item: .RadishSeed, count: 3u32 }, Event.Discovered(.RadishSeed), Event.PageFilled(.Seed)]
+    let again: Vec<Event> = []
+    gain(mut world, .RadishSeed, 1u32, mut again)
+    assert again == [Event.Gained { item: .RadishSeed, count: 1u32 }]
+    assert world.page_tally(.Seed).full()
+}
+
+test "what is held is never missing from the sketchbook, whatever the traveller does" (seed: u64, mut random: std.Tape) {
+    let world = World.new()
+    for place in inkvale.content.PLACES { world.set_page(place, Away { stage: .Ink }) }
+    world.rod = .Reed
+    world.pick = .Plain
+    for _ in 0..random.int_span(20, 120) {
+        let near = random.pick(world.nodes.len())
+        world.put_player(Player { x: world.nodes[near].x + 400i32, z: world.nodes[near].z })
+        let _ = world.apply(.Forage(near))
+        if world.target() is .Some(target) {
+            if world.command(target) is .Some(command) { let _ = world.apply(command) }
+        }
+        world.tick += random.int_span(0, 4000).to_u64()
+        for item in inkvale.content.ITEMS { assert world.has_found(item) || world.bag.count(item) == 0u32 }
+    }
+}
+
+test "the test player fills most of the sketchbook just by following the story" {
+    let world = World.new()
+    assert play(mut world, 10 * 24 * TICKS_PER_HOUR)
+    let sketched = world.sketched()
+    // The seasons' plants and fish are for those who go looking.
+    assert sketched.found * 10u32 >= sketched.total * 7u32 && !sketched.full()
+    assert world.met().full() && world.painted().full()
+}
