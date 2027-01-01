@@ -1,0 +1,61 @@
+/// Static file server for a built site, mounted under an optional base path (GitHub Pages
+/// serves the site from `/<repository-name>/`).
+namespace inkvale.tools
+
+/// The content type of a file, from its name.
+pub fn content_type(file: str) -> str {
+    if file.ends_with(".html") { return "text/html; charset=utf-8" }
+    if file.ends_with(".js") { return "text/javascript; charset=utf-8" }
+    if file.ends_with(".css") { return "text/css; charset=utf-8" }
+    if file.ends_with(".wasm") { return "application/wasm" }
+    if file.ends_with(".json") { return "application/json" }
+    if file.ends_with(".svg") { return "image/svg+xml" }
+    if file.ends_with(".png") { return "image/png" }
+    if file.ends_with(".webmanifest") { return "application/manifest+json" }
+    if file.ends_with(".txt") { return "text/plain; charset=utf-8" }
+    "application/octet-stream"
+}
+
+/// The file, relative to the site's root, that answers request path `path` on a site
+/// mounted at `base` (`""` or `"/name"`). `.None` outside the base, and for any path with a
+/// `..` segment. A path ending in `/` names that folder's `index.html`.
+pub fn site_file(base: str, path: str) -> Option<str> {
+    if !base.is_empty() && path != base && !path.starts_with("${base}/") { return .None }
+    let start = if path[base.len()..path.len()].starts_with("/") { base.len() + 1 } else { base.len() }
+    let rest = path[start..path.len()].clone()
+    let parts = rest.split("/")
+    for i in 0..parts.len() {
+        if parts[i] == ".." { return .None }
+    }
+    if rest.is_empty() || rest.ends_with("/") { return .Some("${rest}index.html") }
+    .Some(rest)
+}
+
+/// Serves the files under `root` at `base`.
+layer Site(move root: str, move base: str): http.App needs { std.sys.Fs } {
+    fn routes(mut _b: http.RouterBuilder) fails { http.RouteConflict } {}
+
+    fn handle(mut req: http.Request) -> http.Response {
+        let path = std.text.from_utf8_lossy(req.path())
+        let .Some(file) = site_file(base, path) else { return http.Response.status(404u16) }
+        // A folder asked for without its trailing slash still gets its index page.
+        let candidates = ["${root}/${file}", "${root}/${file}/index.html"]
+        for i in 0..candidates.len() {
+            let bytes = std.sys.Fs.read(candidates[i]) catch { std.sys.IoError { .. } => continue }
+            return http.Response.bytes(200u16, move bytes).with_content_type(content_type(candidates[i]))
+        }
+        http.Response.status(404u16)
+    }
+}
+
+/// Serves `root` at `base` on a free loopback port, printing `PORT <n>` on standard output
+/// once it listens. Runs until the process is stopped.
+pub fn serve_site(root: str, base: str) needs { std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError, http.RouteConflict } {
+    let listener = http.listen_on(http.LOOPBACK, 0u16)?
+    defer { std.sys.Net.close(move listener) ?? () }
+    let port = std.sys.Net.local_port(listener)?
+    std.sys.Stdio.write_out("PORT ${port}\n")?
+    provide { Site(root.clone(), base.clone()) } {
+        http.serve_on(listener, http.ServeOptions {}, |_ms: u64| -> http.TickAction { .Continue })?
+    }
+}

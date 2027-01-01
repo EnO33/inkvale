@@ -1,0 +1,15 @@
+/// Repository tooling in Blood: builds the site, runs every check CI runs, serves a built
+/// site and tests it in a headless Chromium at an iPhone's size. None of it ships.
+Package {
+    name: "inkvale.tools"
+    src: "."
+    entry: "inkvale.tools.main"
+    caps: [.Process, .Fs, .Stdio, .Env, .Clock, .Net, .Random, .Scheduler]
+    test_caps: []
+    deps: [
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+        Dep { name: "math", source: .Blood }
+        Dep { name: "inkvale.render" }
+    ]
+}

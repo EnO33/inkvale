@@ -1,0 +1,203 @@
+/// The browser suites: the game at `/` is mounted, drawn, walked and configured by touch
+/// in a viewport the size of an iPhone's.
+namespace inkvale.tools
+
+/// Most script time a frame may take in headless Chromium, in milliseconds. A steady
+/// frame takes about 0.3 ms there; a phone has less than 17 ms for everything.
+priv const SCRIPT_BUDGET_MS: f64 = 4.0
+/// How long script time is measured for.
+priv const MEASURE_MS: i64 = 3000
+
+/// JavaScript for the text of the HUD, or empty.
+priv const HUD_TEXT: str = r#"document.querySelector(".hud")?.textContent ?? """#
+
+/// JavaScript for the stored settings, or empty.
+priv const STORED_SETTINGS: str = r#"localStorage.getItem("inkvale.settings") ?? """#
+
+/// JavaScript that reads the canvas inside an animation frame (its buffer is cleared once
+/// a frame has been shown) and evaluates to `[distinct colours, coat-red pixels]`.
+priv const PICTURE: str = r#"new Promise((resolve) => requestAnimationFrame(() => {
+    const c = document.getElementById('stage');
+    const gl = c.getContext("webgl2");
+    const px = new Uint8Array(c.width * c.height * 4);
+    gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const seen = new Set();
+    let red = 0;
+    for (let i = 0; i < px.length; i += 4) {
+        if (i % 28 === 0) seen.add((px[i] << 16) | (px[i + 1] << 8) | px[i + 2]);
+        if (px[i] > 150 && px[i + 1] < 110 && px[i + 2] < 100) red++;
+    }
+    resolve([seen.size, red]);
+}))"#
+
+/// JavaScript that starts counting animation frames in `window.__frames`.
+priv const COUNT_FRAMES: str = r#"(() => { window.__frames = 0; const tick = () => { window.__frames++; requestAnimationFrame(tick); }; requestAnimationFrame(tick); return true; })()"#
+
+/// JavaScript for the HUD button at `index`: 0 drawing, 1 graphics, 2 language.
+priv fn hud_button(index: u32) -> str {
+    "document.querySelectorAll(\".hud__button\")[${index}]"
+}
+
+priv fn hud_says(text: str) -> str {
+    "(${HUD_TEXT}).includes(${quoted(text)})"
+}
+
+/// Loads the game and waits until it has drawn and measured frames.
+priv fn open_game(mut b: Browser, site: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.goto("${site}/")?
+    b.wait_for(r#"document.getElementById('stage') && document.querySelector(".hud__fps")"#, 20000, "the island mounts")?
+    b.wait_for(r#"parseInt(document.querySelector(".hud__fps").textContent, 10) > 0"#, 30000, "the first frame-rate reading")?
+}
+
+/// The value of one DevTools performance metric, or -1.
+priv fn metric(mut b: Browser, name: str) -> f64
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let answer = b.send("Performance.getMetrics", "{}")?
+    let .Some(metrics) = field(answer, "metrics") else { return -1.0 }
+    let i: u64 = 0
+    loop {
+        let .Ok(entry) = try metrics.at(i) else { return -1.0 }
+        if text_field(entry, "name") != name {
+            i += 1
+            continue
+        }
+        return match field(entry, "value") {
+            .Some(value) => value.as_f64() ?? -1.0,
+            .None => -1.0,
+        }
+    }
+}
+
+/// Checks that the canvas is the viewport at the emulated pixel ratio, and drawn into.
+priv fn check_picture(mut b: Browser, mut r: Report)
+    needs { std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    r.check(b.holds(r#"document.getElementById('stage').getContext("webgl2")"#)?, "WebGL2 context")
+    let width = b.number(r#"document.getElementById('stage').width"#)?
+    let height = b.number(r#"document.getElementById('stage').height"#)?
+    let scale = std.num.min(b.scale, 2u32)
+    let fits = width == (VIEW_WIDTH * scale).to_f64() && height == (VIEW_HEIGHT * scale).to_f64()
+    r.check(fits, "canvas backing store is ${width.to_i64()}x${height.to_i64()} (viewport x pixel ratio, at most 2)")
+    let picture = b.eval(PICTURE)?
+    let colours = try { picture.at(0)?.as_f64() ?? 0.0 } catch { std.NotFound { .. } => 0.0 }
+    let red = try { picture.at(1)?.as_f64() ?? 0.0 } catch { std.NotFound { .. } => 0.0 }
+    r.check(colours > 300.0, "the scene is drawn (${colours.to_i64()} distinct colours)")
+    r.check(red > 150.0, "the character's red coat is in view (${red.to_i64()} pixels)")
+}
+
+/// Replays the depth probe through the adapter the page loaded.
+priv fn check_depth(mut b: Browser, mut r: Report)
+    needs { std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let tested = b.text(probe_script(depth_probe(.TestWrite)))?
+    r.check(tested == "255,0,0", "depth test: the near triangle drawn first stays in front (centre is ${tested})")
+    let untested = b.text(probe_script(depth_probe(.Off)))?
+    r.check(untested == "0,0,255", "depth test off: the triangle drawn last wins (centre is ${untested})")
+}
+
+/// Measures the script time of a steady frame against its budget.
+priv fn check_frame_cost(mut b: Browser, mut r: Report)
+    needs { std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let _ = b.send("Performance.enable", "{}")?
+    let _ = b.eval(COUNT_FRAMES)?
+    let before = metric(mut b, "ScriptDuration")?
+    std.time.sleep(std.time.millis(MEASURE_MS))
+    let frames = b.number("window.__frames")?
+    let spent_ms = (metric(mut b, "ScriptDuration")? - before) * 1000.0
+    let per_frame = if frames > 0.0 { spent_ms / frames } else { -1.0 }
+    let tenths = (per_frame * 10.0).to_i64()
+    let ok = before >= 0.0 && frames > 0.0 && per_frame <= SCRIPT_BUDGET_MS
+    r.check(ok, "script time per frame is ${tenths / 10}.${tenths % 10} ms of ${SCRIPT_BUDGET_MS.to_i64()} ms (${frames.to_i64()} frames in ${MEASURE_MS / 1000} s on a software renderer)")
+}
+
+/// The HUD stays inside the screen and its buttons are large enough for a thumb.
+priv fn check_layout(mut b: Browser, mut r: Report)
+    needs { std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let inside = b.holds(r#"[...document.querySelectorAll(".hud__button, .hud__fps, .notice")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })"#)?
+    r.check(inside, "the HUD fits the 390x844 viewport")
+    let reachable = b.holds(r#"[...document.querySelectorAll(".hud__button")].every(e => e.getBoundingClientRect().height >= 44)"#)?
+    r.check(reachable, "every button is at least 44 pixels tall")
+}
+
+/// The game in English: drawn, walked by touch, configured, and restored after a reload.
+pub fn test_game(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    open_game(mut b, site)?
+    r.check(b.holds(hud_says("FPS"))?, "a browser that asks for English gets English")
+    check_picture(mut b, mut r)?
+    check_depth(mut b, mut r)?
+    check_layout(mut b, mut r)?
+    check_frame_cost(mut b, mut r)?
+    b.screenshot("target/game.png")?
+
+    // Walking: one finger down and dragged up is a push on the stick.
+    r.check(b.holds(r#"document.querySelector(".notice")"#)?, "the walk hint is shown before the first step")
+    let from = Point { x: 195.0, y: 620.0 }
+    b.touch("touchStart", [from])?
+    b.touch("touchMove", [Point { x: 195.0, y: 570.0 }])?
+    b.wait_for(r#"!document.querySelector(".notice")"#, 10000, "the character walks and the hint goes")?
+    b.touch("touchEnd", [])?
+    r.check(true, "a touch drag walks the character")
+
+    // The three buttons, pressed with real touches.
+    b.tap(b.centre(hud_button(1u32))?)?
+    b.wait_for(hud_says("Graphics: low"), 5000, "graphics switch to low")?
+    r.check(b.text(STORED_SETTINGS)?.contains("\"graphics\":\"low\""), "the graphics choice is saved")
+    b.tap(b.centre(hud_button(0u32))?)?
+    b.wait_for(hud_says("Pencil"), 5000, "the drawing goes back to pencil")?
+    r.check(true, "the drawing button walks through the stages")
+    b.tap(b.centre(hud_button(2u32))?)?
+    b.wait_for(hud_says("images/s"), 5000, "the HUD switches to French")?
+    r.check(b.text("document.documentElement.lang")? == "fr", "the page is marked as French")
+    r.check(b.text(STORED_SETTINGS)?.contains("\"lang\":\"fr\""), "the language choice is saved")
+
+    // Both choices survive a reload.
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Graphismes"), 10000, "the stored language is restored")?
+    r.check(b.holds(hud_says("bas"))?, "the stored graphics choice is restored")
+    r.phase("game page")
+}
+
+/// A browser that asks for French gets French before the player chooses anything.
+pub fn test_french(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let _ = b.send("Emulation.setLocaleOverride", "{\"locale\":\"fr-FR\"}")?
+    b.goto("${site}/")?
+    let _ = b.eval("localStorage.clear()")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("images/s"), 10000, "the browser's language is followed")?
+    r.check(b.holds(hud_says("Peinture"))?, "a browser that asks for French gets French")
+    r.check(b.text("document.documentElement.lang")? == "fr", "the page is marked as French without a choice")
+    r.check(b.text(STORED_SETTINGS)?.is_empty(), "following the browser stores nothing")
+    check_layout(mut b, mut r)?
+    b.screenshot("target/game-fr.png")?
+    r.phase("french page")
+}
+
+/// The stages a reference picture is taken at, by how many presses of the drawing
+/// button reach them from the painted stage.
+priv const SHOTS: [(str, u32); 3] = [("paint", 0u32), ("pencil", 1u32), ("ink", 2u32)]
+
+/// Takes the reference pictures of the site at `site`: `DIR/PREFIX-paint.jpg` and so on.
+/// Nothing is checked here: the pictures are for a person.
+pub fn take_shots(mut b: Browser, site: str, dir: str, prefix: str)
+    needs { std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    for i in 0..SHOTS.len() {
+        let (name, presses) = SHOTS[i]
+        b.goto("${site}/")?
+        let _ = b.eval("localStorage.clear()")?
+        open_game(mut b, site)?
+        for _ in 0..presses { b.tap(b.centre(hud_button(0u32))?)? }
+        // Let the drawing settle into its stage and the wind move the trees.
+        std.time.sleep(std.time.millis(3000))
+        b.screenshot("${dir}/${prefix}-${name}.jpg")?
+    }
+}

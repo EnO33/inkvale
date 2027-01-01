@@ -1,0 +1,60 @@
+/// What the suites found: one line per check as they run, and the time each phase took.
+namespace inkvale.tools
+
+/// The suites' running result.
+pub struct Report {
+    pub failed: bool = false
+    priv names: Vec<str> = []
+    priv millis: Vec<u64> = []
+    /// When the current phase began, on the monotonic clock in nanoseconds.
+    priv began: u64 = 0
+}
+
+/// Starts the clock of the first phase.
+pub fn Report.start() -> Report needs { std.sys.Clock } {
+    Report { began: std.sys.Clock.now() }
+}
+
+priv fn say(line: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.write_out("${line}\n") ?? ()
+}
+
+/// The line printed for one assertion.
+pub fn verdict(ok: bool, what: str) -> str {
+    "${if ok { "PASS" } else { "FAIL" }} ${what}"
+}
+
+/// Records one assertion and prints it.
+pub fn Report.check(mut r: Report, ok: bool, what: str) needs { std.sys.Stdio } {
+    say(verdict(ok, what))
+    if !ok { r.failed = true }
+}
+
+/// Records that the suites could not go on, with the page's last console lines.
+pub fn Report.stopped(mut r: Report, why: str, logs: [str]) needs { std.sys.Stdio } {
+    say("FAIL ${why}")
+    let from = if logs.len() > 20 { logs.len() - 20 } else { 0 }
+    for i in from..logs.len() { say("  log: ${logs[i]}") }
+    r.failed = true
+}
+
+/// Ends the current phase under `name` and starts the next.
+pub fn Report.phase(mut r: Report, name: str) needs { std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    r.names.push(name.clone())
+    r.millis.push((now - r.began) / 1000000)
+    r.began = now
+}
+
+/// The phases and their wall time, on one line: `PHASES launch: 0.3s, game page: 8.1s`.
+pub fn Report.phases(r: Report) -> str { phase_line(r.names, r.millis) }
+
+/// Phase names and their durations in milliseconds, on one line.
+pub fn phase_line(names: [str], millis: [u64]) -> str {
+    let out = "PHASES "
+    for i in 0..names.len() {
+        if i > 0 { out.push(", ") }
+        out.push("${names[i]}: ${millis[i] / 1000}.${millis[i] % 1000 / 100}s")
+    }
+    out
+}

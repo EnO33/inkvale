@@ -1,0 +1,95 @@
+/// Checks commit subjects and pull request titles against Conventional Commits
+/// (https://www.conventionalcommits.org): `type(scope): description`.
+namespace inkvale.tools
+
+/// The types a subject may start with.
+pub const COMMIT_TYPES: [str; 9] = ["feat", "fix", "docs", "refactor", "perf", "test", "build", "ci", "chore"]
+
+/// Longest subject that still fits one line of `git log --oneline`.
+priv const LONGEST_SUBJECT: u64 = 72
+
+priv fn is_commit_type(kind: str) -> bool {
+    for i in 0..COMMIT_TYPES.len() {
+        if COMMIT_TYPES[i] == kind { return true }
+    }
+    false
+}
+
+priv fn is_scope_byte(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '-'
+}
+
+/// What is wrong with a scope in parentheses, such as `(sim)`.
+priv fn scope_problem(scope: str) -> Option<str> {
+    if !scope.ends_with(")") || scope.len() < 3 { return .Some("the scope must be closed: type(scope): description") }
+    for i in 1..scope.len() - 1 {
+        if !is_scope_byte(scope.byte(i)) { return .Some("the scope may only hold lower-case letters, digits and hyphens") }
+    }
+    .None
+}
+
+/// What is wrong with a commit subject or pull request title; `.None` when it conforms.
+pub fn subject_problem(subject: str) -> Option<str> {
+    if subject.len() > LONGEST_SUBJECT { return .Some("longer than ${LONGEST_SUBJECT} characters") }
+    let .Ok(colon) = try subject.find(": ") else { return .Some("expected type(scope): description") }
+    let head = subject[0..colon]
+    let description = subject[colon + 2..subject.len()]
+    let kind_end = head.find("(") ?? head.len()
+    let kind = head[0..kind_end]
+    if !is_commit_type(kind) { return .Some("unknown type '${kind}'; use one of ${std.text.join(COMMIT_TYPES.to_vec(), ", ")}") }
+    if kind_end < head.len() {
+        if scope_problem(head[kind_end..head.len()]) is .Some(problem) { return .Some(problem) }
+    }
+    if description.trim().is_empty() || description != description.trim() { return .Some("the description is missing or has stray spaces") }
+    let first = description.byte(0)
+    if first >= 'A' && first <= 'Z' { return .Some("the description starts with a lower-case letter") }
+    if description.ends_with(".") { return .Some("the description does not end with a full stop") }
+    .None
+}
+
+/// The commit GitHub names as the start of a push that created its branch: no commit.
+priv const NO_COMMIT: str = "0000000000000000000000000000000000000000"
+
+/// What to hand `git log` for `range`: the range itself, or only the latest commit when
+/// the range is empty or starts from no commit.
+pub fn log_selection(range: str) -> str {
+    if range.is_empty() || range.starts_with(NO_COMMIT) { "-1" } else { range.clone() }
+}
+
+/// The subjects of the commits in `range`, as `git log` takes it.
+priv fn subjects(range: str) -> Vec<str> needs { std.sys.Process } fails { std.sys.IoError, std.sys.Nonzero } {
+    let cmd = std.sys.command("git")
+    std.sys.arg(mut cmd, "log")
+    std.sys.arg(mut cmd, "--format=%s")
+    std.sys.arg(mut cmd, log_selection(range))
+    let found: Vec<str> = []
+    for line in std.sys.Process.run(cmd)?.stdout.lines() {
+        if !line.trim().is_empty() { found.push(line.clone()) }
+    }
+    found
+}
+
+/// Checks the subjects of `range` and, when CI provides one, the pull request's title.
+/// Prints one line per subject and returns whether all conform.
+pub fn check_commits(range: str) -> bool needs { std.sys.Process, std.sys.Env, std.sys.Stdio } {
+    let found = subjects(range) catch {
+        _ => {
+            std.sys.Stdio.eprintln("commits: cannot read the history of '${range}'")
+            return false
+        }
+    }
+    if std.sys.Env.var("PR_TITLE") is .Some(title) {
+        if !title.is_empty() { found.push(title) }
+    }
+    let ok = true
+    for subject in found {
+        match subject_problem(subject) {
+            .Some(problem) => {
+                std.sys.Stdio.eprintln("FAIL ${subject}\n     ${problem}")
+                ok = false
+            }
+            .None => std.sys.Stdio.eprintln("PASS ${subject}"),
+        }
+    }
+    ok
+}
