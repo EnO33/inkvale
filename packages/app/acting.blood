@@ -147,6 +147,10 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
             s.settings.contrast = !s.settings.contrast
             change_settings(s, mut cmds)
         }
+        .ColourHelp => {
+            s.settings.colour_help = !s.settings.colour_help
+            change_settings(s, mut cmds)
+        }
         .Effects => {
             s.settings.effects = inkvale.ui.next_volume(s.settings.effects)
             change_settings(s, mut cmds)

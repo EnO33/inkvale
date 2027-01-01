@@ -40,6 +40,21 @@ pub fn test_foraging(mut b: Browser, mut r: Report, site: str)
     let (colours, red) = picture(mut b)?
     r.check(colours > 300.0, "a painted meadow is drawn in colour (${colours.to_i64()} distinct colours)")
     r.check(red > 150.0, "the traveller's red coat is in view (${red.to_i64()} pixels)")
+    // The help with colours puts some blue into the coat's red, which red-green blind
+    // eyes can tell from green.
+    let plain = coat_blue(mut b)?
+    press(mut b, "open-settings")?
+    press(mut b, "set-colours")?
+    b.wait_for(hud_says("Colours: red-green help"), 5000, "the help with colours is switched on")?
+    press(mut b, "panel__close")?
+    std.time.sleep(std.time.millis(800))
+    let helped = coat_blue(mut b)?
+    r.check(helped > plain + 15.0, "with the help on, the coat's red has more blue in it (${plain.to_i64()} to ${helped.to_i64()} of 255)")
+    b.screenshot("target/helped.png")?
+    press(mut b, "open-settings")?
+    press(mut b, "set-colours")?
+    b.wait_for(hud_says("Colours: standard"), 5000, "the help with colours is switched off")?
+    press(mut b, "panel__close")?
     check_layout(mut b, mut r)?
     press(mut b, "act")?
     b.wait_for(hud_says("+1 reed"), 5000, "picking is announced")?

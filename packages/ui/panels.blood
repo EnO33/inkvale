@@ -47,6 +47,7 @@ priv fn draw_settings(hud: Hud, mut v: web.View<Press>) {
     v.button("text", lang.say(.TextSized(hud.text)), .TextSize, class: "panel__button set-text")
     v.button("motion", lang.say(.Motion(hud.calm)), .Motion, class: "panel__button set-motion")
     v.button("contrast", lang.say(.Contrast(hud.contrast)), .Contrast, class: "panel__button set-contrast")
+    v.button("colours", lang.say(.ColourHelp(hud.colour_help)), .ColourHelp, class: "panel__button set-colours")
     v.button("effects", lang.say(.Effects(hud.effects)), .Effects, class: "panel__button set-effects")
     v.button("ambience", lang.say(.Ambience(hud.ambience)), .Ambience, class: "panel__button set-ambience")
     let other = other_lang(lang)

@@ -52,6 +52,7 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         text: s.settings.text,
         calm: s.calm(),
         contrast: s.settings.contrast,
+        colour_help: s.settings.colour_help,
         effects: s.settings.effects,
         ambience: s.settings.ambience,
         can_skip_intro: s.world.in_introduction(),

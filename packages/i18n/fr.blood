@@ -139,6 +139,7 @@ priv fn french(text: Text) -> str {
         },
         .Motion(calm) => if calm { "Animations\u{00a0}: réduites" } else { "Animations\u{00a0}: complètes" },
         .Contrast(high) => if high { "Contraste\u{00a0}: élevé" } else { "Contraste\u{00a0}: normal" },
+        .ColourHelp(on) => if on { "Couleurs\u{00a0}: aide rouge-vert" } else { "Couleurs\u{00a0}: standard" },
         .Effects(volume) => "Effets\u{00a0}: ${french_volume(volume, "s")}",
         .Ambience(volume) => "Ambiance\u{00a0}: ${french_volume(volume, "e")}",
         .SkipIntro => "Passer l'introduction",

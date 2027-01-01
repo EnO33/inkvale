@@ -170,6 +170,8 @@ pub enum Text {
     TextSized { size: TextSize }
     Motion { calm: bool }
     Contrast { high: bool }
+    /// The settings button for the help with telling reds from greens.
+    ColourHelp { on: bool }
     /// The settings buttons for the volume of the effects and of the ambience.
     Effects { volume: Volume }
     Ambience { volume: Volume }

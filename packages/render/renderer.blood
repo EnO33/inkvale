@@ -122,6 +122,8 @@ pub struct View {
     pub drawing: Drawing
     /// Reduced motion: nothing sways, pulses, bobs or spins.
     pub calm: bool
+    /// Shift colours so that reds and greens also differ in blue and in lightness.
+    pub colour_help: bool
     /// How much of the page is still bare after being turned: 1 just arrived in a
     /// place, 0 the whole picture.
     pub turn: f32
@@ -247,6 +249,7 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.uniform_4f("u_wave", math.Vec4 { x: drawing.centre.x, y: drawing.centre.z, z: drawing.radius, w: WAVE_FRONT_M })
     f.uniform_2f("u_stages", drawing.from, drawing.to)
     f.uniform_1f("u_turn", view.turn)
+    f.uniform_1f("u_help", if view.colour_help { 1.0 } else { 0.0 })
     f.uniform_1f("u_time", if view.calm { 0.0 } else { view.time_s })
     ink_stick(mut f, view)
     f.draw_fullscreen()
