@@ -1,0 +1,271 @@
+namespace inkvale.sim
+
+/// A world whose traveller stands in front of `who` and has already met them.
+priv fn acquainted(who: inkvale.content.Who) -> World {
+    let world = World.new(inkvale.content.MEADOW)
+    come_to(mut world, who)
+    let _ = world.apply(.Talk(who))
+    world
+}
+
+priv fn come_to(mut w: World, who: inkvale.content.Who) {
+    let body = w.villagers[who.index()].body
+    w.put_player(Player { x: body.x, z: body.z + 1100i32 })
+}
+
+priv fn said(events: Vec<Event>) -> Option<inkvale.content.Line> {
+    if events[0] is .Said { line, .. } { .Some(line) } else { .None }
+}
+
+test "every quest waits at the start, and the meadow is a pencil sketch" {
+    let world = World.new(inkvale.content.MEADOW)
+    for quest in inkvale.content.QUESTS { assert world.progress(quest) == .Waiting }
+    assert world.stage == .Pencil
+}
+
+test "meeting Maren is her first quest, begun and finished by the hello" {
+    let world = World.new(inkvale.content.MEADOW)
+    come_to(mut world, .Maren)
+    let events = world.apply(.Talk(.Maren))
+    assert said(events) == .Some(.Hello)
+    assert events.contains(.QuestBegun(.FirstLines)) && events.contains(.QuestDone(.FirstLines))
+    assert world.progress(.FirstLines) == .Done
+    // Bram's first quest asks for something, so meeting him begins nothing.
+    come_to(mut world, .Bram)
+    assert world.apply(.Talk(.Bram))[0] == Event.Said { who: .Bram, line: .Hello }
+    assert world.progress(.SeedsRemember) == .Waiting
+}
+
+test "a quest is asked, recalled until what it asks for holds, then thanked for" {
+    let world = acquainted(.Maren)
+    assert said(world.apply(.Talk(.Maren))) == .Some(.Quest { quest: .MeadowGives, beat: .Ask })
+    assert world.progress(.MeadowGives) == .Begun && !world.quest_ready(.MeadowGives)
+    assert said(world.apply(.Talk(.Maren))) == .Some(.Quest { quest: .MeadowGives, beat: .Remind })
+    world.bag.add(.Twig, 4u32)
+    world.bag.add(.Reed, 2u32)
+    assert world.quest_ready(.MeadowGives)
+    let events = world.apply(.Talk(.Maren))
+    assert said(events) == .Some(.Quest { quest: .MeadowGives, beat: .Thanks })
+    assert events.contains(.QuestDone(.MeadowGives)) && events.contains(.Learned(.Twine))
+    // She keeps what was asked for, and no more.
+    assert world.bag.count(.Twig) == 1u32 && world.bag.count(.Reed) == 0u32
+    assert world.progress(.MeadowGives) == .Done && world.knows(.Twine)
+}
+
+test "a quest is not offered before the quests it waits for are finished" {
+    let world = acquainted(.Bram)
+    let _ = world.apply(.Talk(.Bram))
+    assert world.progress(.SeedsRemember) == .Begun
+    assert world.progress(.WaterMorning) == .Waiting
+    // Small talk never begins a quest out of turn.
+    for _ in 0..5u32 { let _ = world.apply(.Talk(.Bram)) }
+    assert world.progress(.WaterMorning) == .Waiting
+}
+
+test "Bram's first quest hands over a can and seeds, and is done when three plots are sown" {
+    let world = acquainted(.Bram)
+    let events = world.apply(.Talk(.Bram))
+    assert events.contains(.CanGiven) && events.contains(.Gained { item: .RadishSeed, count: 3u32 })
+    assert world.can == .Plain && world.bag.count(.RadishSeed) == 3u32
+    for plot in 0..3u64 {
+        world.player = Player { x: world.plots[plot].x, z: world.plots[plot].z + 500i32 }
+        let _ = world.apply(.Sow { plot, seed: .RadishSeed })
+    }
+    assert world.quest_ready(.SeedsRemember)
+    come_to(mut world, .Bram)
+    assert world.apply(.Talk(.Bram)).contains(.QuestDone(.SeedsRemember))
+    // Nothing is taken out of the ground.
+    assert world.plots[0].planting.is_some()
+}
+
+test "a traveller who gave the seeds away is handed enough to go on" {
+    let world = acquainted(.Bram)
+    let _ = world.apply(.Talk(.Bram))
+    let _ = world.bag.take(.RadishSeed, 3u32)
+    let events = world.apply(.Talk(.Bram))
+    assert said(events) == .Some(.Quest { quest: .SeedsRemember, beat: .Remind })
+    assert events.contains(.Gained { item: .RadishSeed, count: 3u32 })
+    // With enough in hand, nothing more is handed out.
+    assert world.apply(.Talk(.Bram)).len() == 1
+}
+
+test "the easel is offered only to a traveller who holds what the next stage costs" {
+    let world = World.new(inkvale.content.MEADOW)
+    world.put_player(Player { x: world.zone.easel.x, z: world.zone.easel.z - 1200i32 })
+    // Maren works beside her easel, so she may be in reach; the easel itself is not offered.
+    assert world.target() != .Some(.Easel) && world.can_restore() == .None
+    assert world.apply(.Restore) == [Event.Refused(.Lacking)]
+    world.bag.add(.Ink, 2u32)
+    world.villagers[0].body = Player { x: -20000i32, z: 0i32 }
+    assert world.target() == .Some(.Easel)
+    assert world.offer(.Easel) == .Some(.Restore(.Ink))
+    assert world.command(.Easel) == .Some(.Restore)
+}
+
+test "inking and painting use up their cost, one stage at a time, and then there is nothing more" {
+    let world = World.new(inkvale.content.MEADOW)
+    world.put_player(Player { x: world.zone.easel.x, z: world.zone.easel.z - 1200i32 })
+    world.bag.add(.Ink, 3u32)
+    world.tick = 777
+    assert world.apply(.Restore) == [Event.Restored(.Ink)]
+    assert world.stage == .Ink && world.restored_at == 777 && world.bag.count(.Ink) == 1u32
+    assert world.apply(.Restore) == [Event.Refused(.Lacking)]
+    for item in [inkvale.content.Item.YellowPigment, inkvale.content.Item.GreenPigment, inkvale.content.Item.RedPigment] { world.bag.add(item, 1u32) }
+    assert world.apply(.Restore) == [Event.Restored(.Paint)]
+    assert world.stage == .Paint && world.bag.count(.RedPigment) == 0u32
+    assert world.apply(.Restore) == [Event.Refused(.NothingThere)]
+    assert world.can_restore() == .None
+}
+
+test "the goal starts at Maren and follows the quest under way" {
+    let world = World.new(inkvale.content.MEADOW)
+    let first = world.goal() ?? Goal { quest: .PeasPot, doing: .Water, at: world.zone.bench }
+    assert first.quest == .FirstLines && first.doing == .TalkTo(.Maren)
+    assert first.at == world.spot(.Villager(.Maren))
+    come_to(mut world, .Maren)
+    let _ = world.apply(.Talk(.Maren))
+    let _ = world.apply(.Talk(.Maren))
+    let gather = world.goal() ?? first
+    assert gather.quest == .MeadowGives && gather.doing == .Gather(.TwigPile)
+    world.bag.add(.Twig, 3u32)
+    assert (world.goal() ?? first).doing == .Gather(.Reeds)
+    world.bag.add(.Reed, 2u32)
+    assert (world.goal() ?? first).doing == .TalkTo(.Maren)
+}
+
+test "the goal for something made is its ingredients first, then the workbench" {
+    let world = acquainted(.Maren)
+    world.quests[inkvale.content.Quest.MeadowGives.index()] = .Done
+    let _ = world.learn(.Twine)
+    let _ = world.apply(.Talk(.Maren))
+    assert world.progress(.SteadyHand) == .Begun
+    let fallback = Goal { quest: .PeasPot, doing: .Water, at: world.zone.bench }
+    assert (world.goal() ?? fallback).doing == .Gather(.Reeds)
+    world.bag.add(.Reed, 2u32)
+    let make = world.goal() ?? fallback
+    assert make.doing == .Make(.Twine) && make.at == world.zone.bench
+}
+
+test "the goal for a crop is to sow, water, wait and harvest in turn" {
+    let world = acquainted(.Bram)
+    world.quests[inkvale.content.Quest.SeedsRemember.index()] = .Done
+    world.can = .Plain
+    world.bag.add(.RadishSeed, 1u32)
+    let _ = world.apply(.Talk(.Bram))
+    assert world.progress(.WaterMorning) == .Begun
+    let fallback = Goal { quest: .PeasPot, doing: .TalkTo(.Maren), at: world.zone.bench }
+    assert (world.goal() ?? fallback).doing == .Sow(.RadishSeed)
+    world.player = Player { x: world.plots[0].x, z: world.plots[0].z + 500i32 }
+    let _ = world.apply(.Sow { plot: 0, seed: .RadishSeed })
+    assert (world.goal() ?? fallback).doing == .Water
+    let _ = world.apply(.Water(0))
+    assert (world.goal() ?? fallback).doing == .Wait(.Radish)
+    world.plots[0].planting = .Some(Planting { crop: .Radish, stage: 3u32, watered: false, grows_at: 0 })
+    assert (world.goal() ?? fallback).doing == .Harvest(.Radish)
+    let _ = world.apply(.Harvest(0))
+    // One radish of two, no seed and nothing growing: Bram has more seeds.
+    assert (world.goal() ?? fallback).doing == .TalkTo(.Bram)
+}
+
+/// One step of the traveller towards `at`, going round whatever is in the way.
+priv fn step_towards(mut w: World, at: inkvale.content.Spot) {
+    let before = w.player
+    let dx = at.x - before.x
+    let dz = at.z - before.z
+    w.step(Intent { dx, dz })
+    if distance((w.player.x - before.x).to_i64(), (w.player.z - before.z).to_i64()) < 40i64 {
+        for _ in 0..12u32 { w.step(Intent { dx: -dz, dz: dx }) }
+    }
+}
+
+priv fn plot_at(w: World, at: inkvale.content.Spot) -> u64 {
+    for i in 0..w.plots.len() {
+        if w.plots[i].x == at.x && w.plots[i].z == at.z { return i }
+    }
+    0
+}
+
+priv fn node_at(w: World, at: inkvale.content.Spot) -> u64 {
+    for i in 0..w.nodes.len() {
+        if w.nodes[i].x == at.x && w.nodes[i].z == at.z { return i }
+    }
+    0
+}
+
+/// Does what the goal says, once the traveller is there. Returns what came of it.
+priv fn follow(mut w: World, goal: Goal) -> Vec<Event> {
+    match goal.doing {
+        .TalkTo(who) => w.apply(.Talk(who)),
+        .Gather(_) => {
+            let node = node_at(w, goal.at)
+            if w.nodes[node].ripe(w.tick) { return w.apply(.Forage(node)) }
+            w.step(Intent {})
+            []
+        }
+        .Make(recipe) => w.apply(.Craft(recipe)),
+        .Sow(seed) => w.apply(.Sow { plot: plot_at(w, goal.at), seed }),
+        .Water => w.apply(.Water(plot_at(w, goal.at))),
+        .Harvest(_) => w.apply(.Harvest(plot_at(w, goal.at))),
+        .Wait(_) => {
+            w.step(Intent {})
+            []
+        }
+        .Restore(_) => w.apply(.Restore),
+    }
+}
+
+/// Plays by walking to wherever the goal points and doing what it says, and nothing
+/// else. Returns whether every quest was finished within `ticks`.
+priv fn play(mut w: World, ticks: u64) -> bool {
+    let until = w.tick + ticks
+    while w.tick < until {
+        let .Some(goal) = w.goal() else { return true }
+        if distance((w.player.x - goal.at.x).to_i64(), (w.player.z - goal.at.z).to_i64()) > (REACH_MM - 100i32).to_i64() {
+            step_towards(mut w, goal.at)
+            continue
+        }
+        for event in follow(mut w, goal) {
+            // The goal never sends the traveller to do something that is then refused.
+            assert !(event is .Refused { .. })
+        }
+        w.step(Intent {})
+    }
+    false
+}
+
+test "a traveller who only follows the goal finishes every quest and paints the meadow" {
+    let world = World.new(inkvale.content.MEADOW)
+    // Eight days of the valley: eighty minutes of play.
+    assert play(mut world, 8 * 24 * TICKS_PER_HOUR)
+    for quest in inkvale.content.QUESTS { assert world.progress(quest) == .Done }
+    assert world.stage == .Paint && world.can == .Rose
+    assert world.goal() == .None
+    assert world.player_is_placed()
+}
+
+test "the game can still be finished after the traveller gives everything away" {
+    let world = World.new(inkvale.content.MEADOW)
+    // Play a while, then lose everything in the bag, twice.
+    for _ in 0..2u32 {
+        let _ = play(mut world, 12 * TICKS_PER_HOUR)
+        for item in inkvale.content.ITEMS {
+            let _ = world.bag.take(item, world.bag.count(item))
+        }
+    }
+    assert play(mut world, 12 * 24 * TICKS_PER_HOUR)
+    for quest in inkvale.content.QUESTS { assert world.progress(quest) == .Done }
+}
+
+test "the goal always leads somewhere inside the zone, whatever the traveller does" (seed: u64, mut random: std.Tape) {
+    let world = World.new(inkvale.content.MEADOW)
+    for _ in 0..30u32 {
+        let _ = play(mut world, random.pick(3000) + 1)
+        let .Some(goal) = world.goal() else { break }
+        assert distance(goal.at.x.to_i64(), goal.at.z.to_i64()) <= world.zone.walk_mm.to_i64()
+        // Wander off between two stretches of play.
+        for _ in 0..random.pick(200) {
+            world.step(Intent { dx: random.int_span(-1000i64, 1000i64).to_i32(), dz: random.int_span(-1000i64, 1000i64).to_i32() })
+        }
+    }
+    assert world.player_is_placed()
+}

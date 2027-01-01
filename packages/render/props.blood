@@ -81,3 +81,11 @@ pub fn mark_mesh() -> Mesh {
     }
     m
 }
+
+/// A spinning-top shape that floats above the goal: two four-sided cones base to base.
+pub fn beacon_mesh() -> Mesh {
+    let m = Mesh.new()
+    let paint = Paint { color: rgb(0.98, 0.78, 0.30), ink: INK_MARK }
+    m.lathe([Ring { y: -0.3, radius: 0.0 }, Ring { y: 0.0, radius: 0.17 }, Ring { y: 0.2, radius: 0.0 }], 4u32, math.Mat4.IDENTITY, paint)
+    m
+}

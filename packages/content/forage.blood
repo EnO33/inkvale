@@ -28,3 +28,11 @@ pub fn Plant.gives(plant: Plant) -> Item {
 
 /// Hours of the valley before a picked plant can be picked again.
 pub const REGROW_HOURS: u32 = 24u32
+
+/// The wild plant that gives an item, if one does.
+pub fn Item.grows_on(item: Item) -> Option<Plant> {
+    for plant in PLANTS {
+        if plant.gives() == item { return .Some(plant) }
+    }
+    .None
+}

@@ -9,11 +9,6 @@ priv fn french(text: Text) -> str {
         .SceneLabel => "La vallée",
         .FrameRate(fps) => "${fps} images/s",
         .Graphics(high) => if high { "Graphismes\u{00a0}: élevés" } else { "Graphismes\u{00a0}: bas" },
-        .Drawing(stage) => match stage {
-            .Sketch => "Crayon",
-            .Ink => "Encre",
-            .Paint => "Peinture",
-        },
         .WalkHint => "Glissez le doigt pour marcher",
         .ContextLost => "Le dessin a été interrompu. Il revient dans un instant.",
         .ItemName { item, count } => french_item(item, count > 1u32),
@@ -74,6 +69,59 @@ priv fn french(text: Text) -> str {
             .Posy => "Nouvelle recette\u{00a0}: le petit bouquet",
             .CanRose => "Nouvelle recette\u{00a0}: la pomme d'arrosoir",
         },
+        .Journal => "Journal",
+        .UnderWay => "En cours",
+        .Finished => "Accomplies",
+        .NoQuests => "Parlez aux gens de la prairie\u{00a0}: ils ont des choses à vous demander.",
+        .AllDone => "Toutes les quêtes sont accomplies. La prairie est à vous.",
+        .QuestTitle(quest) => french_title(quest),
+        .QuestAsk(quest) => match quest {
+            .FirstLines => "Rencontrer Maren",
+            .MeadowGives => "Apporter à Maren 3 brindilles et 2 roseaux",
+            .SteadyHand => "Fabriquer une longueur de ficelle et l'apporter à Maren",
+            .InkSurvey => "Encrer la prairie au chevalet, avec 2 flacons d'encre de mûre",
+            .ColourReturns => "Peindre la prairie au chevalet, avec un godet de chaque pigment",
+            .PosyDesk => "Composer un petit bouquet et l'apporter à Maren",
+            .SeedsRemember => "Semer 3 parcelles du jardin",
+            .WaterMorning => "Apporter 2 radis à Bram",
+            .BetterCan => "Monter une pomme sur votre arrosoir, à l'établi",
+            .PeasPot => "Apporter à Bram 3 portions de petits pois",
+        },
+        .Have { item, have, need } => "${french_item(item, true)}\u{00a0}: ${have} sur ${need}",
+        .QuestBegun(quest) => "Nouvelle quête\u{00a0}: ${french_title(quest)}",
+        .QuestDone(quest) => "Quête accomplie\u{00a0}: ${french_title(quest)}",
+        .CanGiven => "Bram vous confie un arrosoir",
+        .Restored(stage) => match stage {
+            .Pencil => "La prairie est un croquis",
+            .Ink => "La prairie est encrée\u{00a0}!",
+            .Paint => "La prairie retrouve ses couleurs\u{00a0}!",
+        },
+        .Restore(stage) => match stage {
+            .Pencil => "Esquisser la prairie",
+            .Ink => "Encrer la prairie",
+            .Paint => "Peindre la prairie",
+        },
+        .GoalMake(recipe) => match recipe {
+            .Twine => "Fabriquer de la ficelle à l'établi",
+            .Ink => "Préparer de l'encre de mûre à l'établi",
+            .YellowPigment => "Préparer du jaune clochette à l'établi",
+            .GreenPigment => "Préparer du vert menthe à l'établi",
+            .RedPigment => "Préparer du rouge mûre à l'établi",
+            .Posy => "Composer un petit bouquet à l'établi",
+            .CanRose => "Fabriquer une pomme d'arrosoir à l'établi",
+        },
+        .GoalSow(seed) => "Semer des ${french_item(seed, true)} au jardin",
+        .GoalWater => "Arroser le jardin",
+        .GoalWait(crop) => match crop {
+            .Radish => "Vos radis poussent",
+            .Peas => "Vos petits pois poussent",
+        },
+        .GoalRestore(stage) => match stage {
+            .Pencil => "Esquisser la prairie au chevalet",
+            .Ink => "Encrer la prairie au chevalet",
+            .Paint => "Peindre la prairie au chevalet",
+        },
+        .Away(metres) => "${metres}\u{00a0}m",
         .NotRipe => "Rien à cueillir pour l'instant",
         .TooFar => "Trop loin",
         .Bag => "Sac",
@@ -96,8 +144,79 @@ priv fn french(text: Text) -> str {
     }
 }
 
+priv fn french_title(quest: inkvale.content.Quest) -> str {
+    match quest {
+        .FirstLines => "Premiers traits",
+        .MeadowGives => "Ce que donne la prairie",
+        .SteadyHand => "Une main sûre",
+        .InkSurvey => "De l'encre pour le relevé",
+        .ColourReturns => "Le retour des couleurs",
+        .PosyDesk => "Un bouquet pour la table",
+        .SeedsRemember => "Des graines qui se souviennent",
+        .WaterMorning => "De l'eau, chaque matin",
+        .BetterCan => "Un meilleur arrosoir",
+        .PeasPot => "Des pois pour la marmite",
+    }
+}
+
+/// What a quest's giver says at each moment of it.
+priv fn french_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.Beat) -> str {
+    match quest {
+        .FirstLines => match beat {
+            .Ask | .Remind => "Venez donc me dire bonjour.",
+            .Thanks => "Voilà. Nous voici présentés.",
+        },
+        .MeadowGives => match beat {
+            .Ask => "Mes crayons sont usés jusqu'au bout et mes cartes partent en morceaux. Vous m'apporteriez 3 brindilles et 2 roseaux\u{00a0}? La prairie en est pleine.",
+            .Remind => "Trois brindilles, deux roseaux. Ça traîne dans l'herbe, et j'ai une vallée à redessiner.",
+            .Thanks => "Parfait. Regardez\u{00a0}: deux roseaux, tordus comme ceci, et voilà de la ficelle. Maintenant vous savez. Essayez à l'établi.",
+        },
+        .SteadyHand => match beat {
+            .Ask => "Une cartographe a plus besoin de ficelle que de chance. Fabriquez-m'en une longueur à l'établi.",
+            .Remind => "Deux roseaux, l'établi, une longueur de ficelle. J'attends.",
+            .Thanks => "Bien tordue. Vous avez la main sûre, alors voici plus délicat\u{00a0}: l'encre de mûre, avec deux mûres et une brindille.",
+        },
+        .InkSurvey => match beat {
+            .Ask => "Regardez autour de vous\u{00a0}: du crayon, partout. Un croquis, ça s'efface. Préparez deux flacons d'encre de mûre et portez-les à mon chevalet. Faisons tenir cette prairie.",
+            .Remind => "Deux flacons d'encre, puis le chevalet. La prairie n'attend que d'être encrée.",
+            .Thanks => "Là\u{00a0}! Des traits qui tiennent. J'avais oublié comme c'est net. Ensuite viendra la couleur\u{00a0}: je vous montre les trois pigments.",
+        },
+        .ColourReturns => match beat {
+            .Ask => "L'encre, c'est l'ossature. Maintenant, la vie\u{00a0}: un godet de jaune clochette, un de vert menthe, un de rouge mûre, puis retour au chevalet.",
+            .Remind => "Trois pigments\u{00a0}: le jaune vient des clochettes, le vert de la menthe, le rouge des mûres. Puis le chevalet.",
+            .Thanks => "Oh. Oh, regardez. C'est la prairie dont je me souviens. Merci, vraiment. Il y a toute une vallée derrière, vous savez.",
+        },
+        .PosyDesk => match beat {
+            .Ask => "Une petite chose, pas pour la carte. Ma table n'est que papier, sans une fleur. Vous me feriez un petit bouquet\u{00a0}? Je vous montre comment.",
+            .Remind => "Trois clochettes dorées et une longueur de ficelle font un bouquet. Rien ne presse.",
+            .Thanks => "Il est ravissant. Je vais le dessiner avant qu'il ne fane. Le bouquet, pas le dessin, pour une fois.",
+        },
+        .SeedsRemember => match beat {
+            .Ask => "Vous avez l'air de quelqu'un à qui un jardin ferait du bien. Tenez\u{00a0}: un arrosoir et trois graines de radis. Vous me sèmeriez trois parcelles\u{00a0}?",
+            .Remind => "Trois parcelles semées, je n'en demande pas plus. Les plates-bandes sont juste là.",
+            .Thanks => "Trois en terre\u{00a0}! Arrosez-les quand elles ont soif, elles feront le reste.",
+        },
+        .WaterMorning => match beat {
+            .Ask => "Un radis veut de l'eau à chaque étape, et le voilà prêt avant qu'on y pense. Apportez-m'en deux quand ils seront mûrs.",
+            .Remind => "Deux radis. De l'eau chaque fois que la terre sèche, et de la patience.",
+            .Thanks => "Croquants à souhait. Tenez, des pois\u{00a0}: c'est plus lent, mais ça donne le double.",
+        },
+        .BetterCan => match beat {
+            .Ask => "Une parcelle à la fois, c'est long. Avec une pomme au bout du bec, l'arrosoir mouillerait aussi les voisines. Trois galets et une longueur de ficelle, à l'établi.",
+            .Remind => "Trois galets, une longueur de ficelle, et l'établi. Votre arrosoir vous dira merci.",
+            .Thanks => "Regardez-moi cette pluie fine\u{00a0}! Ça, c'est un arrosoir.",
+        },
+        .PeasPot => match beat {
+            .Ask => "J'ai une marmite à la maison qui est vide depuis trop longtemps. Trois portions de petits pois la rempliraient bien.",
+            .Remind => "Trois portions de petits pois. Ça prend son temps, les pois.",
+            .Thanks => "Voilà le souper, et un bon. Le jardin est en de meilleures mains que les miennes, je crois.",
+        },
+    }
+}
+
 /// What a villager says. Nothing here assumes whether the traveller is a man or a woman.
 priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str {
+    if line is .Quest { quest, beat } { return french_quest_line(quest, beat) }
     match who {
         .Maren => match line {
             .Hello => "Oh\u{00a0}! Quelqu'un de passage. Moi, c'est Maren. Je cartographiais cette vallée quand elle s'est effacée, et je compte bien la redessiner.",
@@ -112,7 +231,7 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
                 .Neutral => "Merci. Je lui trouverai bien un usage.",
                 .Dislikes => "Ah. Enfin, c'est l'intention qui compte.",
             },
-            .Enough => "Un cadeau par jour, c'est déjà beaucoup, vraiment.",
+            .Enough | .Quest { .. } => "Un cadeau par jour, c'est déjà beaucoup, vraiment.",
         },
         .Bram => match line {
             .Hello => "Ça alors, une nouvelle tête\u{00a0}! Moi, c'est Bram. Je garde les graines, enfin ce qu'il en reste. Attention aux plates-bandes, hein.",
@@ -127,7 +246,7 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
                 .Neutral => "Merci bien.",
                 .Dislikes => "Hum. Je vais le poser... quelque part.",
             },
-            .Enough => "Gardez-le pour demain. On me gâte assez comme ça.",
+            .Enough | .Quest { .. } => "Gardez-le pour demain. On me gâte assez comme ça.",
         },
     }
 }

@@ -131,3 +131,68 @@ test "what friendship teaches can be made, and what it gives is an item" {
         }
     }
 }
+
+test "every quest has its place in the list and its own save key" {
+    for i in 0..QUESTS.len() {
+        assert QUESTS[i].index() == i
+        for j in (i + 1)..QUESTS.len() { assert QUESTS[i].key() != QUESTS[j].key() }
+    }
+}
+
+test "a quest only waits for quests listed before it, so none waits on itself or in a circle" {
+    for quest in QUESTS {
+        for earlier in quest.after() { assert earlier.index() < quest.index() }
+    }
+}
+
+/// Whether a recipe is taught by a quest that can be finished before `quest` asks for
+/// what it makes: a quest `quest` waits for, or `quest` itself when it begins.
+priv fn taught_in_time(quest: Quest, recipe: Recipe) -> bool {
+    for grant in quest.hands_over() {
+        if grant == .Teach(recipe) { return true }
+    }
+    for earlier in quest.after() {
+        for grant in earlier.rewards() {
+            if grant == .Teach(recipe) { return true }
+        }
+        if taught_in_time(earlier, recipe) { return true }
+    }
+    false
+}
+
+test "whatever a quest asks to be made, an earlier quest has taught" {
+    let checked = 0u32
+    for quest in QUESTS {
+        for ask in quest.asks() {
+            let needed: Vec<Need> = match ask {
+                .Bring { item, count } => [Need { item, count }],
+                .Drawn(stage) => stage.cost(),
+                .RoseOnCan => {
+                    assert taught_in_time(quest, .CanRose)
+                    []
+                }
+                .Planted(_) => [],
+            }
+            for need in needed {
+                let .Some(recipe) = need.item.made_by() else { continue }
+                checked += 1u32
+                assert taught_in_time(quest, recipe)
+            }
+        }
+    }
+    assert checked >= 6u32
+}
+
+test "a quest that asks for plots or a rose hands over a can or the recipe to begin with" {
+    assert Quest.SeedsRemember.hands_over().contains(.Can)
+    assert Quest.BetterCan.hands_over().contains(.Teach(.CanRose))
+}
+
+test "each stage of the drawing costs something made, and the last has nothing after it" {
+    assert Stage.Pencil.next() == .Some(.Ink) && Stage.Ink.next() == .Some(.Paint) && Stage.Paint.next() == .None
+    assert Stage.Pencil.cost().is_empty()
+    for stage in [Stage.Ink, Stage.Paint] {
+        assert !stage.cost().is_empty()
+        for need in stage.cost() { assert need.item.kind() == .Made }
+    }
+}

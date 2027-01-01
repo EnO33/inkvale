@@ -13,6 +13,7 @@ priv const BUFFER_PROPS: u32 = 4u32
 priv const BUFFER_MARK: u32 = 5u32
 priv const BUFFER_GARDEN: u32 = 6u32
 priv const BUFFER_WET: u32 = 7u32
+priv const BUFFER_BEACON: u32 = 8u32
 /// A villager's mesh is at `BUFFER_CAST + index`.
 priv const BUFFER_CAST: u32 = 90u32
 /// A crop's mesh at a stage is at `BUFFER_CROPS + crop * CROP_STAGES + stage`.
@@ -58,6 +59,8 @@ priv const CUT_MARGIN_M: f32 = 0.6
 /// The mark under a target floats this far above the ground and swells this much.
 priv const MARK_LIFT_M: f32 = 0.07
 priv const MARK_PULSE: f32 = 0.08
+/// How high above the ground the goal's beacon floats.
+priv const BEACON_HEIGHT_M: f32 = 2.7
 /// The outline group the wash target is cleared to: sky.
 priv const SKY_TAG: f32 = 4.0 / 255.0
 
@@ -94,6 +97,8 @@ pub struct View {
     pub stick: Option<Stick>
     /// Where on the ground to draw the mark of what can be acted on, if anything.
     pub mark: Option<math.Vec3>
+    /// Where on the ground the goal is, to float its beacon over, if there is a goal.
+    pub beacon: Option<math.Vec3>
     /// How each villager stands, in the order of `inkvale.content.VILLAGERS`.
     pub cast: Vec<Pose>
 }
@@ -111,6 +116,7 @@ pub struct Renderer {
     priv tree_stands: [u32; 3] = [0u32; 3]
     priv props_vertices: u32 = 0u32
     priv mark_vertices: u32 = 0u32
+    priv beacon_vertices: u32 = 0u32
     priv garden_vertices: u32 = 0u32
     priv wet_vertices: u32 = 0u32
     /// The vertices of each crop's mesh at each stage, crop by crop.
@@ -248,6 +254,9 @@ priv fn Renderer.load(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
     let mark = mark_mesh()
     f.create_buffer(BUFFER_MARK, mark.data())
     r.mark_vertices = mark.vertices
+    let beacon = beacon_mesh()
+    f.create_buffer(BUFFER_BEACON, beacon.data())
+    r.beacon_vertices = beacon.vertices
     r.load_plants(mut f, world)
     r.load_garden(mut f, world)
     r.cast = []
@@ -478,6 +487,12 @@ priv fn Renderer.draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World,
         let lifted = math.Vec3 { x: at.x, y: at.y + MARK_LIFT_M, z: at.z }
         f.uniform_mat4("u_model", math.Mat4.from_translation(lifted).mul(math.Mat4.from_scale(rgb(swell, 1.0, swell))))
         draw_instanced(mut f, BUFFER_MARK, r.mark_vertices, BUFFER_ONE, 1u32)
+    }
+    if view.beacon is .Some(at) {
+        // The beacon turns slowly and bobs above whatever the goal is.
+        let lifted = math.Vec3 { x: at.x, y: at.y + BEACON_HEIGHT_M + 0.12 * std.f32.sin(view.time_s * 2.2), z: at.z }
+        f.uniform_mat4("u_model", math.Mat4.from_translation(lifted).mul(math.Mat4.from_rotation_y(view.time_s * 1.4)))
+        draw_instanced(mut f, BUFFER_BEACON, r.beacon_vertices, BUFFER_ONE, 1u32)
     }
     draw_figure(mut f, BUFFER_FIGURE, view.pose.limbs(r.figure, Build {}))
     for i in 0..std.num.min(view.cast.len(), r.cast.len()) {

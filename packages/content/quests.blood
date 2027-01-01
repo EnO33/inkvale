@@ -1,0 +1,198 @@
+/// The quests: who gives each, what it asks, and what it gives.
+namespace inkvale.content
+
+/// How far the drawing of a place has come.
+@derive(Copy, Eq, Show)
+pub enum Stage {
+    Pencil
+    Ink
+    Paint
+}
+
+pub fn Stage.index(stage: Stage) -> u32 {
+    match stage {
+        .Pencil => 0u32,
+        .Ink => 1u32,
+        .Paint => 2u32,
+    }
+}
+
+/// The stage after `stage`, and what bringing a place to it uses up at the easel.
+pub fn Stage.next(stage: Stage) -> Option<Stage> {
+    match stage {
+        .Pencil => .Some(.Ink),
+        .Ink => .Some(.Paint),
+        .Paint => .None,
+    }
+}
+
+pub fn Stage.cost(stage: Stage) -> Vec<Need> {
+    match stage {
+        .Pencil => [],
+        .Ink => [Need { item: .Ink, count: 2u32 }],
+        .Paint => [
+            Need { item: .YellowPigment, count: 1u32 },
+            Need { item: .GreenPigment, count: 1u32 },
+            Need { item: .RedPigment, count: 1u32 },
+        ],
+    }
+}
+
+/// The stage's name in saves. It never changes once a save has been written with it.
+pub fn Stage.key(stage: Stage) -> str {
+    match stage {
+        .Pencil => "pencil",
+        .Ink => "ink",
+        .Paint => "paint",
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub enum Quest {
+    FirstLines
+    MeadowGives
+    SteadyHand
+    InkSurvey
+    ColourReturns
+    PosyDesk
+    SeedsRemember
+    WaterMorning
+    BetterCan
+    PeasPot
+}
+
+/// Every quest. A villager offers theirs in this order.
+pub const QUESTS: [Quest; 10] = [
+    .FirstLines, .MeadowGives, .SteadyHand, .InkSurvey, .ColourReturns, .PosyDesk,
+    .SeedsRemember, .WaterMorning, .BetterCan, .PeasPot,
+]
+
+pub fn Quest.index(quest: Quest) -> u64 {
+    match quest {
+        .FirstLines => 0,
+        .MeadowGives => 1,
+        .SteadyHand => 2,
+        .InkSurvey => 3,
+        .ColourReturns => 4,
+        .PosyDesk => 5,
+        .SeedsRemember => 6,
+        .WaterMorning => 7,
+        .BetterCan => 8,
+        .PeasPot => 9,
+    }
+}
+
+/// The quest's name in saves. It never changes once a save has been written with it.
+pub fn Quest.key(quest: Quest) -> str {
+    match quest {
+        .FirstLines => "first-lines",
+        .MeadowGives => "meadow-gives",
+        .SteadyHand => "steady-hand",
+        .InkSurvey => "ink-survey",
+        .ColourReturns => "colour-returns",
+        .PosyDesk => "posy-desk",
+        .SeedsRemember => "seeds-remember",
+        .WaterMorning => "water-morning",
+        .BetterCan => "better-can",
+        .PeasPot => "peas-pot",
+    }
+}
+
+/// Who gives the quest, and takes what it asks for.
+pub fn Quest.giver(quest: Quest) -> Who {
+    match quest {
+        .FirstLines | .MeadowGives | .SteadyHand | .InkSurvey | .ColourReturns | .PosyDesk => .Maren,
+        .SeedsRemember | .WaterMorning | .BetterCan | .PeasPot => .Bram,
+    }
+}
+
+/// The quests that must be finished before this one is offered.
+pub fn Quest.after(quest: Quest) -> Vec<Quest> {
+    match quest {
+        .FirstLines | .SeedsRemember => [],
+        .MeadowGives => [.FirstLines],
+        .SteadyHand => [.MeadowGives],
+        .InkSurvey => [.SteadyHand],
+        .ColourReturns => [.InkSurvey],
+        .PosyDesk => [.SteadyHand],
+        .WaterMorning => [.SeedsRemember],
+        // The rose needs twine, which Maren teaches.
+        .BetterCan => [.WaterMorning, .MeadowGives],
+        .PeasPot => [.BetterCan],
+    }
+}
+
+/// Something a quest asks for.
+@derive(Copy, Eq, Show)
+pub enum Ask {
+    /// Items to bring, which the giver keeps.
+    Bring { item: Item, count: u32 }
+    /// This many plots with something growing in them.
+    Planted { plots: u32 }
+    /// The zone's drawing brought to a stage.
+    Drawn { stage: Stage }
+    /// The watering can fitted with its rose.
+    RoseOnCan
+}
+
+/// Something a quest gives.
+@derive(Copy, Eq, Show)
+pub enum Grant {
+    Items { item: Item, count: u32 }
+    Teach { recipe: Recipe }
+    /// A plain watering can, for a traveller who has none.
+    Can
+    Friendship { points: u32 }
+}
+
+pub fn Quest.asks(quest: Quest) -> Vec<Ask> {
+    match quest {
+        .FirstLines => [],
+        .MeadowGives => [.Bring { item: .Twig, count: 3u32 }, .Bring { item: .Reed, count: 2u32 }],
+        .SteadyHand => [.Bring { item: .Twine, count: 1u32 }],
+        .InkSurvey => [.Drawn(.Ink)],
+        .ColourReturns => [.Drawn(.Paint)],
+        .PosyDesk => [.Bring { item: .Posy, count: 1u32 }],
+        .SeedsRemember => [.Planted(3u32)],
+        .WaterMorning => [.Bring { item: .Radish, count: 2u32 }],
+        .BetterCan => [.RoseOnCan],
+        .PeasPot => [.Bring { item: .Peas, count: 3u32 }],
+    }
+}
+
+/// What the traveller is handed when the quest begins: what it takes to do it.
+pub fn Quest.hands_over(quest: Quest) -> Vec<Grant> {
+    match quest {
+        .SeedsRemember => [.Can, .Items { item: .RadishSeed, count: 3u32 }],
+        .PosyDesk => [.Teach(.Posy)],
+        .BetterCan => [.Teach(.CanRose)],
+        _ => [],
+    }
+}
+
+/// What finishing the quest brings.
+pub fn Quest.rewards(quest: Quest) -> Vec<Grant> {
+    match quest {
+        .FirstLines => [.Friendship(5u32)],
+        .MeadowGives => [.Teach(.Twine), .Friendship(5u32)],
+        .SteadyHand => [.Teach(.Ink), .Friendship(5u32)],
+        .InkSurvey => [.Teach(.YellowPigment), .Teach(.GreenPigment), .Teach(.RedPigment), .Friendship(10u32)],
+        .ColourReturns => [.Friendship(20u32)],
+        .PosyDesk => [.Friendship(15u32)],
+        .SeedsRemember => [.Friendship(5u32)],
+        .WaterMorning => [.Items { item: .PeaSeed, count: 3u32 }, .Friendship(5u32)],
+        .BetterCan => [.Friendship(10u32)],
+        .PeasPot => [.Items { item: .RadishSeed, count: 3u32 }, .Friendship(15u32)],
+    }
+}
+
+/// A moment of a quest's conversation.
+@derive(Copy, Eq, Show)
+pub enum Beat {
+    /// The giver asks.
+    Ask
+    /// The giver says again what is still needed.
+    Remind
+    /// The giver thanks the traveller for what was done.
+    Thanks
+}
