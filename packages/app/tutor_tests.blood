@@ -1,0 +1,120 @@
+namespace inkvale.app
+
+/// A new game whose storage has answered that there is nothing stored.
+priv fn new_game() -> State {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    on_stored_game(mut s, .None, mut cmds)
+    s
+}
+
+/// Stands the traveller in front of Maren and makes her what the action is on.
+priv fn face_maren(mut s: State) {
+    let maren = s.world.villagers[inkvale.content.Who.Maren.index()].body
+    s.world.put_player(inkvale.sim.Player { x: maren.x + 600i32, z: maren.z, walked_mm: 5000u32 })
+    s.target = s.world.target()
+}
+
+test "nothing of the tutorial shows before the stored game is known, or with the tutorial off" {
+    let s = init(())
+    assert lesson(s) == .None && hud(s).lesson == .None
+    let cmds = web.Cmds.new<Msg>()
+    on_stored_game(mut s, .None, mut cmds)
+    assert lesson(s) == .Some(.Welcome)
+    s.settings.tutorial = false
+    assert lesson(s) == .None
+    // Without the tutorial, the one hint of old is still there.
+    assert hud(s).hint
+    s.settings.tutorial = true
+    assert !hud(s).hint
+}
+
+test "the lessons follow the first minutes of a game, one thing at a time" {
+    let s = new_game()
+    let cmds = web.Cmds.new<Msg>()
+    assert lesson(s) == .Some(.Welcome)
+    on_press(mut s, .TutorNext, mut cmds)
+    assert lesson(s) == .Some(.Walk)
+    s.world.player.walked_mm = 2000u32
+    assert lesson(s) == .Some(.Follow)
+    face_maren(mut s)
+    assert lesson(s) == .Some(.Act)
+    act(mut s)
+    // She said hello and has a quest to give.
+    assert lesson(s) == .Some(.Listen) && hud(s).more
+    on_press(mut s, .Continue, mut cmds)
+    assert lesson(s) == .Some(.Gather)
+    s.world.bag.add(.Twig, 3u32)
+    s.world.bag.add(.Reed, 2u32)
+    assert lesson(s) == .Some(.Return)
+    on_press(mut s, .Continue, mut cmds)
+    assert s.world.progress(.MeadowGives) == .Done && lesson(s) == .Some(.Listen)
+    on_press(mut s, .Continue, mut cmds)
+    assert s.world.progress(.SteadyHand) == .Begun && lesson(s) == .Some(.Make)
+    s.world.bag.add(.Reed, 2u32)
+    assert lesson(s) == .Some(.Bench)
+    let _ = s.world.bag.take(.Reed, 2u32)
+    s.world.bag.add(.Twine, 1u32)
+    assert lesson(s) == .Some(.Deliver)
+    on_press(mut s, .Continue, mut cmds)
+    // The introduction is behind: one last word, then the tutorial is off for good.
+    assert !s.world.in_introduction() && lesson(s) == .Some(.Done)
+    on_press(mut s, .TutorNext, mut cmds)
+    assert lesson(s) == .None && !s.settings.tutorial && !s.graduating
+}
+
+test "walking off is as good as pressing Begin" {
+    let s = new_game()
+    let cmds = web.Cmds.new<Msg>()
+    let _ = s.keys.set("arrowup", true)
+    on_frame(mut s, web.FrameEvent { dt_ms: 100.0 }, mut cmds)
+    assert s.world.player.walked_mm > 0u32 && s.welcomed
+    assert lesson(s) == .Some(.Walk)
+}
+
+test "the tutorial can be skipped at any lesson, and the setting brings its last word back" {
+    let s = new_game()
+    let cmds = web.Cmds.new<Msg>()
+    on_press(mut s, .TutorSkip, mut cmds)
+    assert lesson(s) == .None && !s.settings.tutorial && !hud(s).tutorial
+    // Turned back on in the introduction, it picks up where the game is.
+    on_press(mut s, .Tutorial, mut cmds)
+    assert s.settings.tutorial && lesson(s) == .Some(.Welcome)
+    // Past the introduction, turning it on says what there is to remember, once.
+    on_press(mut s, .Tutorial, mut cmds)
+    for quest in inkvale.sim.INTRODUCTION { s.world.quests[quest.index()] = .Done }
+    on_press(mut s, .Tutorial, mut cmds)
+    assert lesson(s) == .Some(.Done)
+    on_press(mut s, .TutorNext, mut cmds)
+    assert lesson(s) == .None && !s.settings.tutorial
+}
+
+test "a stored game comes back to the lesson it was at, and a game past the introduction has none" {
+    let s = new_game()
+    let cmds = web.Cmds.new<Msg>()
+    let world = inkvale.sim.World.new()
+    world.player.walked_mm = 9000u32
+    world.villagers[inkvale.content.Who.Maren.index()].met = true
+    world.quests[inkvale.content.Quest.FirstLines.index()] = .Done
+    world.quests[inkvale.content.Quest.MeadowGives.index()] = .Begun
+    on_stored_game(mut s, .Some(inkvale.persistence.encode_world(world)), mut cmds)
+    assert s.welcomed && lesson(s) == .Some(.Gather)
+    for quest in inkvale.sim.INTRODUCTION { world.quests[quest.index()] = .Done }
+    on_stored_game(mut s, .Some(inkvale.persistence.encode_world(world)), mut cmds)
+    assert lesson(s) == .None && s.settings.tutorial
+}
+
+test "skipping the introduction in the journal ends the lessons with their last word" {
+    let s = new_game()
+    let cmds = web.Cmds.new<Msg>()
+    on_press(mut s, .TutorNext, mut cmds)
+    on_press(mut s, .SkipIntro, mut cmds)
+    assert !s.world.in_introduction() && lesson(s) == .Some(.Done)
+}
+
+test "a quest begun and finished by a hello is told once, as finished" {
+    let s = new_game()
+    face_maren(mut s)
+    act(mut s)
+    assert s.notices.texts().contains(.QuestDone(.FirstLines)) && !s.notices.texts().contains(.QuestBegun(.FirstLines))
+}

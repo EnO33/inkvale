@@ -18,9 +18,9 @@ test "settings survive being written and read back" {
 }
 
 test "the written form is stable" {
-    assert Settings {}.encode() == "{\"version\":4,\"graphics\":\"high\",\"text\":\"normal\",\"contrast\":false,\"effects\":\"medium\",\"ambience\":\"low\",\"colour_help\":false}"
-    let chosen = Settings { lang: .Some(.Fr), graphics: .Low, text: .Larger, calm: .Some(true), contrast: true, effects: .Off, ambience: .High, colour_help: true }
-    assert chosen.encode() == "{\"version\":4,\"graphics\":\"low\",\"lang\":\"fr\",\"text\":\"larger\",\"calm\":true,\"contrast\":true,\"effects\":\"off\",\"ambience\":\"high\",\"colour_help\":true}"
+    assert Settings {}.encode() == "{\"version\":5,\"graphics\":\"high\",\"text\":\"normal\",\"contrast\":false,\"effects\":\"medium\",\"ambience\":\"low\",\"colour_help\":false,\"tutorial\":true}"
+    let chosen = Settings { lang: .Some(.Fr), graphics: .Low, text: .Larger, calm: .Some(true), contrast: true, effects: .Off, ambience: .High, colour_help: true, tutorial: false }
+    assert chosen.encode() == "{\"version\":5,\"graphics\":\"low\",\"lang\":\"fr\",\"text\":\"larger\",\"calm\":true,\"contrast\":true,\"effects\":\"off\",\"ambience\":\"high\",\"colour_help\":true,\"tutorial\":false}"
 }
 
 priv fn refusal(text: str) -> Option<LoadError> {
@@ -31,7 +31,7 @@ priv fn refusal(text: str) -> Option<LoadError> {
 }
 
 test "settings from a later version are refused as newer, not misread" {
-    assert refusal("{\"version\":5,\"graphics\":\"ultra\"}") == .Some(.Newer)
+    assert refusal("{\"version\":6,\"graphics\":\"ultra\"}") == .Some(.Newer)
 }
 
 test "text that is not settings is refused" {
@@ -76,4 +76,12 @@ test "third-version settings with a volume the game does not know are refused" {
 test "settings of the third version load without the help with colours" {
     let old = decode("{\"version\":3,\"graphics\":\"high\",\"text\":\"normal\",\"contrast\":false,\"effects\":\"high\",\"ambience\":\"off\"}")?
     assert old.effects == .High && old.ambience == .Off && !old.colour_help
+}
+
+test "settings of the fourth version load with the tutorial on" {
+    let old = decode("{\"version\":4,\"graphics\":\"high\",\"text\":\"normal\",\"contrast\":false,\"effects\":\"high\",\"ambience\":\"off\",\"colour_help\":true}")?
+    assert old.colour_help && old.tutorial
+    assert refusal("{\"version\":5,\"graphics\":\"high\",\"text\":\"normal\",\"contrast\":false,\"effects\":\"high\",\"ambience\":\"off\",\"colour_help\":true}") == .Some(.Unreadable)
+    let off = decode(Settings { tutorial: false }.encode())?
+    assert !off.tutorial
 }

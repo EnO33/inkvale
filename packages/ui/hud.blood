@@ -36,6 +36,12 @@ pub enum Press {
     OpenGift
     /// Hear the next thing the villager in the conversation has to say.
     Continue
+    /// The button of a lesson that has one: begin the tutorial, or end it.
+    TutorNext
+    /// Stop the tutorial.
+    TutorSkip
+    /// The tutorial's setting.
+    Tutorial
     OpenSketchbook
     Give { item: inkvale.content.Item }
 }
@@ -80,6 +86,10 @@ pub struct Hud {
     pub can_skip_intro: bool
     /// The player has not moved yet.
     pub hint: bool
+    /// The lesson of the tutorial that is the thing to do now, if it is on.
+    pub lesson: Option<inkvale.i18n.Lesson>
+    /// The tutorial's setting.
+    pub tutorial: bool
     pub context_lost: bool
     /// What the action button offers, when something is in reach.
     pub action: Option<inkvale.i18n.Text>
@@ -197,6 +207,20 @@ pub struct Makeable {
     pub ready: bool
 }
 
+/// A lesson of the tutorial: what it says, the button that begins or ends the
+/// tutorial for the first and the last, and always a way to skip the rest.
+priv fn draw_lesson(hud: Hud, lesson: inkvale.i18n.Lesson, mut v: web.View<Press>) {
+    let lang = hud.lang
+    v.el("div", key: "tutor", class: "tutor", label: lang.say(.Tutorial(true))) { v =>
+        v.cls_text("p", "tutor__text", lang.say(.Lesson(lesson)))
+        v.cls("div", "tutor__row") { v =>
+            if lesson == .Welcome { v.button("tutor-next", lang.say(.Begin), .TutorNext, class: "panel__button panel__button--main tutor-next") }
+            if lesson == .Done { v.button("tutor-next", lang.say(.GotIt), .TutorNext, class: "panel__button panel__button--main tutor-next") }
+            if lesson != .Done { v.button("tutor-skip", lang.say(.SkipTutorial), .TutorSkip, class: "tutor__skip tutor-skip") }
+        }
+    }
+}
+
 pub fn draw_hud(hud: Hud, mut v: web.View<Press>) {
     let lang = hud.lang
     // Everything at the top flows in one column, so that larger text pushes what is
@@ -219,6 +243,7 @@ pub fn draw_hud(hud: Hud, mut v: web.View<Press>) {
                 if goal.elsewhere is .Some(place) { v.cls_text("span", "goal__place", lang.say(.InPlace(place))) }
             }
         }
+        if hud.lesson is .Some(lesson) { draw_lesson(hud, lesson, mut v) }
         v.cls("div", "notices") { v =>
             for i in 0..hud.notices.len() {
                 v.cls_text("p", "notice", lang.say(hud.notices[i]))

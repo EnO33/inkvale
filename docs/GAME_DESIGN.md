@@ -391,7 +391,16 @@ little under seven days of the valley. A person will take longer.
   thank for, the next one to give, an errand), the conversation shows one button,
   Continue, and the next line takes the place of the last. The owner's test of
   milestone 3 found that pressing "Talk to" again for each line was not understood.
-- **A short tutorial inside the game**, skippable.
+- **A tutorial inside the game**, which can be skipped at any moment and turned
+  back on in the settings. The owner's test of milestone 3 found the first minutes
+  were not understood with a goal tag and one hint alone. A new game now opens on
+  a card that says what the game is, and then teaches one thing at a time, when it
+  is the thing to do: how to walk, what the yellow tag is, what the button does,
+  that a conversation goes on, how to gather, to take things back, what a recipe
+  needs, how to use the workbench. Each lesson is read off the game itself (how
+  far the traveller has walked, who they have met, what their bag holds), never
+  stored, so a game saved in the middle comes back to the right one. It ends with
+  the three quests of the introduction, on a last card that says what to remember.
 - **Feedback for every action**, seen and heard.
 - **Saves itself**; exports and imports; versioned migrations.
 - **Accessibility**: text size, contrast, reduced motion, colour-blind modes, separate

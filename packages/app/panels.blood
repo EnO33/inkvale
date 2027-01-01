@@ -61,7 +61,9 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         effects: s.settings.effects,
         ambience: s.settings.ambience,
         can_skip_intro: s.world.in_introduction(),
-        hint: !s.walked,
+        hint: !s.walked && lesson(s).is_none(),
+        lesson: lesson(s),
+        tutorial: s.settings.tutorial,
         context_lost: s.context_lost,
         action: match offered(s.world, s.target) {
             .Some(offer) => .Some(offer_text(offer)),

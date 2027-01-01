@@ -71,6 +71,12 @@ priv fn every_text() -> Vec<Text> {
     for tool in [inkvale.content.Tool.Can, inkvale.content.Tool.Rod, inkvale.content.Tool.Pick, inkvale.content.Tool.LongRod, inkvale.content.Tool.TemperedPick] {
         texts.push(.ToolGiven(tool))
     }
+    for lesson in LESSONS { texts.push(.Lesson(lesson)) }
+    texts.push(.Begin)
+    texts.push(.GotIt)
+    texts.push(.SkipTutorial)
+    texts.push(.Tutorial(true))
+    texts.push(.Tutorial(false))
     texts.push(.Continue)
     texts.push(.Errands)
     let one = inkvale.content.Need { item: .Apple, count: 3u32 }

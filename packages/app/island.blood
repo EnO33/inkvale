@@ -41,6 +41,12 @@ pub struct State {
     pub turn: f32
     /// The story has just ended: the ending is shown when the conversation closes.
     pub ending: bool
+    /// The stored game, or the lack of one, is known: the game in play is the real one.
+    pub started: bool
+    /// The tutorial's welcome has been read, or this game needs none.
+    pub welcomed: bool
+    /// The tutorial's lessons are behind: its last word is being shown.
+    pub graduating: bool
     pub time_s: f32
     pub meter: Meter
     /// The player has walked at least once, so the hint can go.
@@ -102,6 +108,9 @@ priv fn init(move _props: ()) -> State {
         pointer: .None,
         turn: 0.0,
         ending: false,
+        started: false,
+        welcomed: false,
+        graduating: false,
         time_s: 0.0,
         meter: Meter {},
         walked: false,
@@ -254,6 +263,8 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     }
     if !s.walked && s.world.player.moving {
         s.walked = true
+        // Walking off is as good as pressing Begin.
+        s.welcomed = true
         s.stale = true
     }
     let target = s.world.target()

@@ -680,3 +680,33 @@ pub fn test_conversation(mut b: Browser, mut r: Report, site: str)
     r.check(b.holds("!!(${element("open-gift")})")?, "and a gift can be offered")
     r.phase("conversation")
 }
+
+/// The tutorial by touch, from a game stored in the middle of it: it comes back to
+/// its lesson, can be skipped, and its setting brings it back.
+pub fn test_tutorial(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let world = inkvale.sim.World.new()
+    world.put_player(inkvale.sim.Player { x: 0i32, z: 1500i32, walked_mm: 9000u32 })
+    world.villagers[inkvale.content.Who.Maren.index()].met = true
+    world.quests[inkvale.content.Quest.FirstLines.index()] = .Done
+    world.quests[inkvale.content.Quest.MeadowGives.index()] = .Begun
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(inkvale.persistence.encode_world(world))})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("what to pick is ringed in yellow"), 10000, "a game stored in the tutorial comes back to its lesson")?
+    r.check(b.holds(hud_says("Gather twigs"))?, "the goal and the lesson say the same thing")
+    check_layout(mut b, mut r)?
+    b.screenshot("target/tutorial-gather.png")?
+    press(mut b, "tutor-skip")?
+    b.wait_for("!(${element("tutor")})", 5000, "skipping takes the lesson away")?
+    press(mut b, "open-settings")?
+    b.wait_for(hud_says("Tutorial: off"), 5000, "the setting says the tutorial is off")?
+    press(mut b, "set-tutorial")?
+    b.wait_for(hud_says("Tutorial: on"), 5000, "the setting turns it back on")?
+    press(mut b, "panel__close")?
+    b.wait_for(hud_says("what to pick is ringed in yellow"), 5000, "the lesson is back where the game is")?
+    b.wait_for("(localStorage.getItem('inkvale.settings') ?? '').includes('\"tutorial\":true')", 5000, "the setting is stored")?
+    r.check(true, "the tutorial's setting is stored")
+    r.phase("tutorial")
+}
