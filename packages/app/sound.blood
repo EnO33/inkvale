@@ -181,6 +181,10 @@ pub fn gain_of(volume: inkvale.i18n.Volume) -> f32 {
 priv const AMBIENCE_SAMPLE: u32 = 100u32
 /// The voice the ambience plays on; effects take voices from `FIRST_VOICE` up.
 priv const AMBIENCE_VOICE: u32 = 1u32
+/// The rain's sample and voice, and the length of its loop.
+priv const RAIN_SAMPLE: u32 = 101u32
+priv const RAIN_VOICE: u32 = 2u32
+priv const RAIN_SECONDS: f32 = 3.0
 priv const FIRST_VOICE: u32 = 10u32
 /// Effects of one moment follow each other this far apart, so they can be told apart.
 priv const STAGGER_S: f32 = 0.11
@@ -201,6 +205,8 @@ pub struct Mixer {
     priv touched: bool = false
     /// The gain the ambience loop plays at; below zero while it is not playing.
     priv ambience: f32 = -1.0
+    /// The gain the rain plays at; below zero until it has first rained.
+    priv rain: f32 = -1.0
     priv chirp_in_s: f32 = CHIRP_SOONEST_S
     priv chirps: u64 = 0
 }
@@ -224,13 +230,15 @@ pub fn Mixer.waiting(m: Mixer) -> Vec<Sound> {
     m.waiting.clone()
 }
 
-/// What the ambience should be for a frame: the wind, at the ambience volume, and a
-/// bird now and then in a place that has its colours back.
+/// What the ambience should be for a frame: the wind, at the ambience volume, a bird
+/// now and then where birds sing, and the rain when it rains.
 @derive(Copy)
 pub struct Air {
     pub effects: inkvale.i18n.Volume
     pub ambience: inkvale.i18n.Volume
-    pub painted: bool
+    /// Birds sing here now: the place is painted, it is day, and it is not raining.
+    pub birdsong: bool
+    pub rain: bool
     pub dt_s: f32
 }
 
@@ -250,7 +258,7 @@ pub fn Mixer.mix(mut m: Mixer, air: Air) -> Option<Vec<u8>> {
     if m.chirp_in_s <= 0.0 {
         m.chirps += 1
         m.chirp_in_s = CHIRP_SOONEST_S + CHIRP_SPREAD_S * (std.rand.splitmix_word(77, m.chirps) >> 40u64).to_f32() / 16777216.0
-        if air.painted && air.ambience != .Off {
+        if air.birdsong && air.ambience != .Off {
             m.sing(mut out, gain_of(air.ambience) * AMBIENCE_SCALE)
             sent = true
         }
@@ -265,6 +273,18 @@ pub fn Mixer.mix(mut m: Mixer, air: Air) -> Option<Vec<u8>> {
     } else if m.ambience >= 0.0 && wanted != m.ambience {
         out.set_voice_gain(AMBIENCE_VOICE, wanted, 0.4)
         m.ambience = wanted
+        sent = true
+    }
+    // The rain plays over the wind, at the same volume, while it rains.
+    let wet = if air.rain { wanted } else { 0.0 }
+    if m.rain < 0.0 && wet > 0.0 {
+        out.load_pcm_f32(RAIN_SAMPLE, SOUND_RATE, 1u16, rain_loop(RAIN_SECONDS))
+        out.play(RAIN_SAMPLE, RAIN_VOICE, wet, 1.0, 0.0, true, 0.0)
+        m.rain = wet
+        sent = true
+    } else if m.rain >= 0.0 && wet != m.rain {
+        out.set_voice_gain(RAIN_VOICE, wet, 1.5)
+        m.rain = wet
         sent = true
     }
     let gain = gain_of(air.effects)

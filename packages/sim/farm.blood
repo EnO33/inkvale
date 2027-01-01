@@ -77,9 +77,11 @@ pub fn World.plot_offer(w: World, index: u64) -> Option<PlotOffer> {
 }
 
 /// Grows every watered crop whose stage is over. A crop that finishes a stage needs
-/// watering again, unless it is ripe.
+/// watering again, unless it is ripe. On a rainy day the rain does the watering.
 priv fn grow(mut w: World) {
+    let raining = w.weather() == .Rain
     for i in 0..w.plots.len() {
+        if raining { let _ = soak(mut w, i) }
         let .Some(planting) = w.plots[i].planting else { continue }
         if !planting.watered || w.tick < planting.grows_at { continue }
         w.plots[i].planting = .Some(Planting { stage: planting.stage + 1u32, watered: false, ..planting })
@@ -112,6 +114,18 @@ priv fn sprinkled(w: World, index: u64) -> Vec<u64> {
     reached
 }
 
+/// Waters plot `index` if something grows there that is thirsty: its next stage begins.
+/// Returns whether it did.
+priv fn soak(mut w: World, index: u64) -> bool {
+    let .Some(planting) = w.plots[index].planting else { return false }
+    if planting.watered || planting.ripe() { return false }
+    // A practised gardener's crops grow a quarter faster.
+    let quarters: u64 = if w.skills.level(.Farming) >= 2u32 { 3 } else { 4 }
+    let grows_at = w.tick + planting.crop.hours_per_stage().to_u64() * TICKS_PER_HOUR * quarters / 4
+    w.plots[index].planting = .Some(Planting { watered: true, grows_at, ..planting })
+    true
+}
+
 priv fn water(mut w: World, index: u64) -> Vec<Event> {
     if index >= w.plots.len() { return refused(.NothingThere) }
     let plot = w.plots[index]
@@ -119,13 +133,7 @@ priv fn water(mut w: World, index: u64) -> Vec<Event> {
     if w.can == .Missing { return refused(.NoCan) }
     let watered = 0u32
     for i in sprinkled(w, index) {
-        let .Some(planting) = w.plots[i].planting else { continue }
-        if planting.watered || planting.ripe() { continue }
-        // A practised gardener's crops grow a quarter faster.
-        let quarters: u64 = if w.skills.level(.Farming) >= 2u32 { 3 } else { 4 }
-        let grows_at = w.tick + planting.crop.hours_per_stage().to_u64() * TICKS_PER_HOUR * quarters / 4
-        w.plots[i].planting = .Some(Planting { watered: true, grows_at, ..planting })
-        watered += 1u32
+        if soak(mut w, i) { watered += 1u32 }
     }
     if watered == 0u32 { return refused(.NothingToWater) }
     [Event.Watered(watered)]

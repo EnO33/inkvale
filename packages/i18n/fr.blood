@@ -125,6 +125,16 @@ priv fn french(text: Text) -> str {
         .InPlace(place) => french_to_place(place),
         .Clock { hour, minute } => "${hour}\u{00a0}h\u{00a0}${two_digits(minute)}",
         .Day(day) => "Jour ${day}",
+        .Weather(weather) => match weather {
+            .Clear => "ciel dégagé",
+            .Rain => "pluie",
+            .Mist => "brume",
+        },
+        .WeatherToday(weather) => match weather {
+            .Clear => "Le ciel s'est dégagé",
+            .Rain => "Il pleut aujourd'hui\u{00a0}: le jardin s'arrose tout seul",
+            .Mist => "De la brume aujourd'hui",
+        },
         .Map => "Carte",
         .StageOf(stage) => match stage {
             .Pencil => "au crayon",

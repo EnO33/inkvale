@@ -30,3 +30,8 @@ pub fn World.minute(w: World) -> u32 {
 pub fn World.daytime(w: World) -> bool {
     w.hour() >= 6u32 && w.hour() < 20u32
 }
+
+/// The weather today, which is the same in every place of the valley.
+pub fn World.weather(w: World) -> inkvale.content.Weather {
+    inkvale.content.weather_on(w.day())
+}

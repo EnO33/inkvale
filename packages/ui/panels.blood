@@ -174,7 +174,8 @@ priv fn draw_journal(hud: Hud, mut v: web.View<Press>) {
 /// traveller or the goal is there.
 priv fn draw_map(hud: Hud, mut v: web.View<Press>) {
     let lang = hud.lang
-    v.cls_text("p", "panel__note", "${lang.say(.Day(hud.clock.day))}, ${lang.say(.Clock { hour: hud.clock.hour, minute: hud.clock.minute })}")
+    let time = lang.say(.Clock { hour: hud.clock.hour, minute: hud.clock.minute })
+    v.cls_text("p", "panel__note", "${lang.say(.Day(hud.clock.day))}, ${time}, ${lang.say(.Weather(hud.clock.weather))}")
     for i in 0..hud.map.len() {
         let mapped = hud.map[i]
         v.cls("div", if mapped.here { "quest place place--here" } else { "quest place" }) { v =>

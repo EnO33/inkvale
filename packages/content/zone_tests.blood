@@ -462,3 +462,19 @@ test "every piece of furniture can be made at a workbench, and a quest or a frie
     }
     assert pieces == 6u32
 }
+
+test "the first day is clear, and a year of days has every weather in fair measure" {
+    assert weather_on(1) == .Clear && weather_on(0) == .Clear
+    let rainy = 0u32
+    let misty = 0u32
+    for day in 1..=200 {
+        match weather_on(day) {
+            .Rain => rainy += 1u32,
+            .Mist => misty += 1u32,
+            .Clear => {}
+        }
+        assert weather_on(day) == weather_on(day)
+    }
+    assert rainy >= 30u32 && rainy <= 70u32
+    assert misty >= 15u32 && misty <= 50u32
+}

@@ -71,6 +71,10 @@ priv fn every_text() -> Vec<Text> {
     for tool in [inkvale.content.Tool.Can, inkvale.content.Tool.Rod, inkvale.content.Tool.Pick, inkvale.content.Tool.LongRod, inkvale.content.Tool.TemperedPick] {
         texts.push(.ToolGiven(tool))
     }
+    for weather in inkvale.content.WEATHERS {
+        texts.push(.Weather(weather))
+        texts.push(.WeatherToday(weather))
+    }
     for volume in VOLUMES {
         texts.push(.Effects(volume))
         texts.push(.Ambience(volume))

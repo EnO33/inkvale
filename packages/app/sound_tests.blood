@@ -73,7 +73,7 @@ test "what happens in the game has its sound" {
 }
 
 priv fn air(effects: inkvale.i18n.Volume, ambience: inkvale.i18n.Volume) -> Air {
-    Air { effects, ambience, painted: false, dt_s: 0.016 }
+    Air { effects, ambience, birdsong: false, rain: false, dt_s: 0.016 }
 }
 
 test "nothing is sent to the browser's audio before the player has touched the page" {
@@ -127,15 +127,15 @@ test "the ambience starts after the first touch and follows its volume" {
 test "birds sing now and then in a painted place, and never in a sketch" {
     let mixer = Mixer.new()
     mixer.touch()
-    let _ = mixer.mix(Air { effects: .Off, ambience: .Low, painted: false, dt_s: 0.0 })
+    let _ = mixer.mix(Air { effects: .Off, ambience: .Low, birdsong: false, rain: false, dt_s: 0.0 })
     let in_sketch = 0u32
     for _ in 0..40u32 {
-        if mixer.mix(Air { effects: .Off, ambience: .Low, painted: false, dt_s: 1.0 }).is_some() { in_sketch += 1u32 }
+        if mixer.mix(Air { effects: .Off, ambience: .Low, birdsong: false, rain: false, dt_s: 1.0 }).is_some() { in_sketch += 1u32 }
     }
     assert in_sketch == 0u32
     let in_paint = 0u32
     for _ in 0..60u32 {
-        if mixer.mix(Air { effects: .Off, ambience: .Low, painted: true, dt_s: 1.0 }).is_some() { in_paint += 1u32 }
+        if mixer.mix(Air { effects: .Off, ambience: .Low, birdsong: true, rain: false, dt_s: 1.0 }).is_some() { in_paint += 1u32 }
     }
     assert in_paint >= 4u32 && in_paint <= 12u32
 }
@@ -166,4 +166,28 @@ test "the volumes walk through off, low, medium and high, and are stored" {
     assert hud(s).effects == .High && hud(s).ambience == .Medium
     on_press(mut s, .Effects, mut cmds)
     assert s.settings.effects == .Off
+}
+
+test "the rain is heard while it rains, over the wind, and fades when it stops" {
+    let mixer = Mixer.new()
+    mixer.touch()
+    let _ = mixer.mix(Air { effects: .Off, ambience: .Low, birdsong: false, rain: false, dt_s: 0.0 })
+    // It starts to rain: the loop is sent once.
+    let begins = (mixer.mix(Air { effects: .Off, ambience: .Low, birdsong: false, rain: true, dt_s: 0.0 }) ?? []).len()
+    assert begins > 4 * (SOUND_RATE.to_u64() * 2)
+    assert mixer.mix(Air { effects: .Off, ambience: .Low, birdsong: false, rain: true, dt_s: 0.0 }) == .None
+    let stops = (mixer.mix(Air { effects: .Off, ambience: .Low, birdsong: false, rain: false, dt_s: 0.0 }) ?? []).len()
+    assert stops > 0 && stops < 200
+    // With the ambience off, rain is not sent at all.
+    let quiet = Mixer.new()
+    quiet.touch()
+    assert quiet.mix(Air { effects: .Off, ambience: .Off, birdsong: false, rain: true, dt_s: 0.0 }) == .None
+}
+
+test "the rain loops without a seam and never clips" {
+    let rain = rain_loop(1.0)
+    assert rain.len() == SOUND_RATE.to_u64() && peak(rain) > 0.05 && peak(rain) <= 1.0
+    let largest = 0.0
+    for i in 1..rain.len() { largest = std.f32.max(largest, std.f32.abs(rain[i] - rain[i - 1])) }
+    assert std.f32.abs(rain[0] - rain[rain.len() - 1]) <= largest
 }

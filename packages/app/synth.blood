@@ -79,3 +79,19 @@ pub fn wind_loop(seconds: f32) -> Vec<f32> {
     }
     samples
 }
+
+/// Rain that can be played round and round without a seam: a steady hiss, a little
+/// rougher than the wind. `seconds` is the length of one loop.
+pub fn rain_loop(seconds: f32) -> Vec<f32> {
+    let count = (seconds * SOUND_RATE.to_f32()).to_u64()
+    let samples = Vec.with_capacity<f32>(count)
+    let held: f32 = 0.0
+    for round in 0..2u32 {
+        for i in 0..count {
+            let white = (std.rand.splitmix_word(1913, i) >> 40u64).to_f32() / 8388608.0 - 1.0
+            held = held * 0.55 + white * 0.45
+            if round == 1u32 { samples.push(held * 0.5) }
+        }
+    }
+    samples
+}

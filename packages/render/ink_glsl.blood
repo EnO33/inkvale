@@ -27,6 +27,7 @@ uniform vec3 u_tint;
 uniform vec3 u_sky_top;
 uniform vec3 u_sky_low;
 uniform float u_night;
+uniform vec2 u_weather;
 uniform float u_time;
 uniform vec4 u_stick;
 uniform float u_stick_on;
@@ -123,6 +124,17 @@ float starlight(vec2 at) {
   return 1.0 - smoothstep(size, size * 1.6, length(fract(grid) - spot));
 }
 
+// Rain: short slanted strokes of the pencil, falling. `at` is in CSS pixels.
+float rain(vec2 at) {
+  vec2 slanted = vec2(at.x + at.y * 0.16, at.y + u_time * 820.0);
+  vec2 grid = slanted / vec2(11.0, 64.0);
+  vec2 cell = floor(grid);
+  if (scatter(cell) < 0.7) return 0.0;
+  vec2 within = fract(grid);
+  float across = abs(within.x - 0.2 - 0.6 * scatter(cell + 9.0));
+  return (1.0 - smoothstep(0.03, 0.09, across)) * smoothstep(0.0, 0.12, within.y) * (1.0 - smoothstep(0.42, 0.6, within.y));
+}
+
 vec3 sky(vec2 uv, float px) {
   vec3 wash = mix(u_sky_low, u_sky_top, smoothstep(0.45, 1.05, uv.y));
   float cloud = texture(u_paper, vec2(uv.x * 0.55 + u_sky, uv.y * 1.1) * vec2(0.9, 0.5)).g;
@@ -181,6 +193,10 @@ void main() {
   float pencil = mix(0.55 + 0.7 * grain.r, 1.0, inked);
   float mark = max(line * 0.92, hatch * mix(0.5, 0.3, painted)) * pencil;
   color = mix(color, pen, clamp(mark, 0.0, 1.0));
+  // Mist takes what is far off back to bare paper; rain is drawn over everything.
+  float veil = group == SKY ? 0.55 : smoothstep(5.0, 34.0, depth);
+  color = mix(color, sheet_color, u_weather.y * 0.92 * veil);
+  color = mix(color, pen, u_weather.x * 0.32 * rain(frag / px));
   if (u_help > 0.5) color = helped(color);
   // A page just turned is bare paper; the drawing comes up on it.
   color = mix(color, sheet_color, u_turn);

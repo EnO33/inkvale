@@ -584,3 +584,13 @@ test "the hour changes what the picture is lit by, and nothing else about the fr
     let evening = renderer.draw(world, test_view(detail))
     assert evening.len() == morning.len() && evening != morning
 }
+
+test "rain and mist grey the light and soften what casts; a clear day is left alone" {
+    let noon = daylight(13.0)
+    assert noon.under(.Clear) == noon
+    let rainy = noon.under(.Rain)
+    assert rainy.shade < 0.3 && rainy.tint.x < noon.tint.x && rainy.sky_top.z < noon.sky_top.z
+    let misty = noon.under(.Mist)
+    assert misty.shade < noon.shade && misty.shade > rainy.shade
+    assert rainy.light == noon.light && misty.night == noon.night
+}
