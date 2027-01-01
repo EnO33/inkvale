@@ -308,6 +308,22 @@ and hangs again a day later; a tree is a trunk to walk round.
 
 A crate is also a piece of furniture for the yard.
 
+**The inn.** The Blotted Page stands boarded up in Hollow until Corvina Ash, who
+kept it, has what an inn needs. Her quests ask for what the other villagers taught:
+soup from the gardener's peas, mulled juice from the orchard's apples, a lantern, and
+a first supper of three dishes. When the last is done the boards come off, the
+windows are lit and the sign is out; from then on the first talk of each day with
+Corvina brings the dish of the day, each dish in turn. It is a reason to drop by,
+and nothing is lost by not doing so.
+
+| Quest | Asks | Gives |
+| --- | --- | --- |
+| A cold hearth | meet Corvina (after Hollow is painted) | friendship |
+| A pot on the fire | 2 bowls of pea soup | friendship |
+| Something to drink | 2 mugs of mulled apple juice (taught at the start) | friendship |
+| A light in the window | a lantern | 2 mugs of mulled apple juice |
+| Open house | a grilled trout, a radish salad, a baked apple | the inn opens |
+
 ## What the game never does
 
 - No purchases of any kind.

@@ -407,7 +407,7 @@ test "every dish is cooked at a stove, everything else at a workbench, and both 
         assert (recipe.station() == .Stove) == dish
         if dish { dishes += 1u32 }
     }
-    assert dishes == 8u32
+    assert dishes == 9u32
     for near in PLACES {
         assert station_place(.Bench, near).zone().bench.is_some()
         assert station_place(.Stove, near).zone().stove.is_some()
@@ -561,4 +561,15 @@ test "a grove is rows of fruit trees, apples and pears by turns, all in the clea
     assert Place.Meadow.zone().fruiters().is_empty()
     assert Item.Apple.grows_on() == .Some(.AppleTree) && Plant.PearTree.grows_in(.Meadow) == .Some(.OldOrchard)
     assert orchard.problems().is_empty()
+}
+
+test "an open inn puts every dish aside in turn, and nothing that is not a dish" {
+    let seen: Vec<Item> = []
+    for day in 1..=18 {
+        let dish = dish_of_day(day)
+        assert dish.kind() == .Dish && dish_of_day(day) == dish
+        if !seen.contains(dish) { seen.push(dish) }
+        assert dish_of_day(day + 1) != dish
+    }
+    assert seen.len() == 9
 }

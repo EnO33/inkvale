@@ -630,3 +630,19 @@ test "the season changes what the ink pass is told and which plants are drawn" {
     // The wild garlic of spring is gone, so there is a little less to draw.
     assert autumn.len() < spring.len()
 }
+
+test "the inn is drawn again when it opens, with its sign and its lantern out" {
+    let world = inkvale.sim.World.new()
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    world.settle_in(.Hollow, inkvale.sim.Player {})
+    let shut = props_mesh(world).vertices
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let _ = renderer.draw(world, test_view(detail))
+    let settled = renderer.draw(world, test_view(detail)).len()
+    world.quests[inkvale.content.Quest.OpenHouse.index()] = .Done
+    assert props_mesh(world).vertices > shut
+    // The frame after the opening uploads the place again; the one after that does not.
+    assert renderer.draw(world, test_view(detail)).len() > settled * 2
+    assert renderer.draw(world, test_view(detail)).len() < settled * 2
+}

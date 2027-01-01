@@ -41,6 +41,11 @@ priv fn french_title(quest: inkvale.content.Quest) -> str {
         .SweetTooth => "Le bec sucré",
         .OrchardInk => "Chaque branche à sa place",
         .OrchardPaint => "Les couleurs du verger",
+        .InnWelcome => "L'âtre froid",
+        .FullPot => "Une marmite sur le feu",
+        .SomethingToDrink => "De quoi trinquer",
+        .LightInWindow => "Une lumière à la fenêtre",
+        .OpenHouse => "Table ouverte",
     }
 }
 
@@ -253,6 +258,30 @@ priv fn french_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.Be
             .Ask => "Encore une chose, et c'est la plus belle. Du rouge pour les pommes, du vert pour les feuilles, du jaune pour les poires et pour les abeilles. Voudriez-vous rendre ses couleurs au verger\u{00a0}?",
             .Remind => "Deux rouges, un vert et un jaune, au chevalet.",
             .Thanks => "Oh. Oh, regardez. J'avais oublié que les pommes étaient si rouges. Je vais rester là un moment, si ça ne vous ennuie pas.",
+        },
+        .InnWelcome => match beat {
+            .Ask | .Remind => "Passez donc à la porte de l'auberge. Elle ne mord pas. Elle ne peut pas\u{00a0}: les gonds sont grippés.",
+            .Thanks => "Alors c'est vous qui avez l'encre. Écoutez bien\u{00a0}: un village n'est pas revenu tant qu'il n'y a pas un endroit où s'asseoir ensemble. Je compte bien rouvrir cette porte, et j'aurai besoin d'un coup de main.",
+        },
+        .FullPot => match beat {
+            .Ask => "Première règle d'une auberge\u{00a0}: du chaud, prêt, toujours. Mon âtre est froid, mais pas le fourneau du village. Apportez-moi 2 bols de soupe de pois et j'aurai de quoi remplir une louche.",
+            .Remind => "Deux bols de soupe de pois. Bram s'y connaît en pois\u{00a0}; le fourneau se charge du reste.",
+            .Thanks => "Assez épaisse pour que la cuillère tienne debout. Bien. Voilà pour la marmite.",
+        },
+        .SomethingToDrink => match beat {
+            .Ask => "Deuxième règle\u{00a0}: personne ne trinque à la soupe. Trois pommes, chauffées tout doucement, avec ce que la casserole a gardé de la fois d'avant\u{00a0}: voilà, vous savez faire. Apportez-m'en 2 chopes.",
+            .Remind => "Deux chopes de jus de pomme chaud. Trois pommes chacune, au fourneau. Les pommes, c'est chez Pell.",
+            .Thanks => "Sentez-moi ça. Voilà ce que sent une soirée. Merci.",
+        },
+        .LightInWindow => match beat {
+            .Ask => "Troisième règle\u{00a0}: il faut qu'on trouve la porte une fois la nuit tombée. Sidonie me dit que vous savez faire une lanterne. Vous m'en feriez une pour ma fenêtre\u{00a0}?",
+            .Remind => "Une lanterne\u{00a0}: une pépite de cuivre et un cristal de quartz, à un établi.",
+            .Thanks => "Voilà. Elle est accrochée. Maintenant, la route sait où nous sommes. Prenez ça pour le chemin du retour.",
+        },
+        .OpenHouse => match beat {
+            .Ask => "Reste une chose, et c'est la seule qui compte\u{00a0}: le premier souper. Une truite grillée pour Tomas, une salade de radis pour Bram, une pomme au four pour Pell. Apportez-moi les trois et j'ouvre la porte.",
+            .Remind => "Une truite grillée, une salade de radis et une pomme au four. Ensuite, on ouvre.",
+            .Thanks => "Alors c'est fait. La Page Tachée est ouverte, et elle le reste. Passez tous les jours\u{00a0}: il y aura toujours un plat mis de côté pour vous. C'est la maison qui offre. La maison, c'est vous qui l'avez faite.",
         },
     }
 }

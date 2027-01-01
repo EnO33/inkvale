@@ -198,6 +198,60 @@ priv fn add_forge(mut m: Mesh, place: math.Mat4) {
     m.lathe([Ring { y: 0.0, radius: 0.06 }, Ring { y: 0.22, radius: 0.0 }], 6u32, moved(place, 0.47, 0.64, 0.55).mul(math.Mat4.from_rotation_z(-1.5708)), iron)
 }
 
+/// The inn: a long house of two floors, stone below and timbered above, under a
+/// steep roof with two chimneys. Shut, its door and windows are boarded; open, its
+/// windows are lit, a lantern hangs by the door and its sign is out.
+priv fn add_inn(mut m: Mesh, place: math.Mat4, open: bool) {
+    let stone = Paint { color: rgb(0.78, 0.75, 0.70), ink: INK_STONE }
+    let plaster = Paint { color: rgb(0.94, 0.90, 0.80), ink: INK_STONE }
+    let beam = Paint { color: DARK_WOOD, ink: INK_WOOD }
+    let roof = Paint { color: rgb(0.40, 0.44, 0.52), ink: INK_CLOTH }
+    m.slab(rgb(2.5, 0.75, 1.5), moved(place, 0.0, 0.75, 0.0), stone)
+    m.slab(rgb(2.56, 0.7, 1.56), moved(place, 0.0, 2.2, 0.0), plaster)
+    // Timbers across the upper floor's front, and its corner posts.
+    m.slab(rgb(2.58, 0.05, 0.02), moved(place, 0.0, 1.55, 1.57), beam)
+    for x in [-2.5f32, -0.85f32, 0.85f32, 2.5f32] {
+        m.slab(rgb(0.05, 0.7, 0.02), moved(place, x, 2.2, 1.57), beam)
+    }
+    for side in [-1.0f32, 1.0f32] {
+        let slope = moved(place, 0.0, 3.55, side * 0.84).mul(math.Mat4.from_rotation_x(side * 0.85))
+        m.slab(rgb(2.75, 0.05, 1.3), slope, roof)
+    }
+    for x in [-2.54f32, 2.54f32] {
+        m.slab(rgb(0.02, 0.55, 0.95), moved(place, x, 3.4, 0.0), plaster)
+    }
+    for x in [-1.7f32, 1.9f32] {
+        m.slab(rgb(0.2, 0.6, 0.2), moved(place, x, 4.3, -0.5), stone)
+    }
+    let glass = Paint { color: if open { rgb(0.98, 0.84, 0.46) } else { rgb(0.52, 0.56, 0.62) }, ink: INK_SHEET }
+    let door = Paint { color: rgb(0.50, 0.30, 0.28), ink: INK_WOOD }
+    m.slab(rgb(0.36, 0.66, 0.03), moved(place, 0.0, 0.66, 1.5), door)
+    for x in [-1.5f32, 1.5f32] {
+        m.slab(rgb(0.34, 0.3, 0.025), moved(place, x, 0.95, 1.5), glass)
+        m.slab(rgb(0.3, 0.26, 0.025), moved(place, x, 2.25, 1.565), glass)
+    }
+    if !open {
+        // Boards nailed across the door and the lower windows.
+        for x in [-1.5f32, 0.0f32, 1.5f32] {
+            let lean = if x == 0.0 { 0.22 } else { -0.18 }
+            m.slab(rgb(0.46, 0.05, 0.015), moved(place, x, 0.95, 1.55).mul(math.Mat4.from_rotation_z(lean)), beam)
+        }
+        return
+    }
+    // The sign over the door: a white page with a blot.
+    let page = Paint { color: rgb(0.97, 0.95, 0.88), ink: INK_SHEET }
+    let blot = Paint { color: rgb(0.24, 0.24, 0.34), ink: INK_MARK }
+    m.slab(rgb(0.46, 0.26, 0.02), moved(place, 0.0, 2.2, 1.6), page)
+    m.slab(rgb(0.12, 0.1, 0.01), moved(place, -0.08, 2.16, 1.625).mul(math.Mat4.from_rotation_z(0.5)), blot)
+    m.slab(rgb(0.05, 0.05, 0.01), moved(place, 0.16, 2.3, 1.625).mul(math.Mat4.from_rotation_z(0.8)), blot)
+    // The lantern by the door.
+    let copper = Paint { color: rgb(0.78, 0.50, 0.34), ink: INK_IRON }
+    let flame = Paint { color: rgb(1.0, 0.86, 0.45), ink: INK_SHEET }
+    m.slab(rgb(0.015, 0.015, 0.16), moved(place, -0.62, 1.5, 1.66), copper)
+    m.slab(rgb(0.07, 0.1, 0.07), moved(place, -0.62, 1.34, 1.78), flame)
+    m.slab(rgb(0.09, 0.02, 0.09), moved(place, -0.62, 1.46, 1.78), copper)
+}
+
 /// Three straw skeps on a low plank stand, each with its dark doorway.
 priv fn add_hives(mut m: Mesh, place: math.Mat4) {
     let wood = Paint { color: DARK_WOOD, ink: INK_WOOD }
@@ -267,6 +321,8 @@ priv fn fixture_turn(fixed: inkvale.content.Fixed) -> f32 {
         .Forge => outward(fixed.at) + 3.1416,
         // The hives' doorways look at the middle of the place.
         .Hives => outward(fixed.at) + 3.1416,
+        // The inn's door looks at the middle of the village.
+        .Inn => outward(fixed.at) + 3.1416,
     }
 }
 
@@ -278,6 +334,7 @@ priv fn add_fixture(mut m: Mesh, world: inkvale.sim.World, fixed: inkvale.conten
         .Mill => add_mill(mut m, place),
         .Forge => add_forge(mut m, place),
         .Hives => add_hives(mut m, place),
+        .Inn => add_inn(mut m, place, world.inn_open()),
     }
 }
 

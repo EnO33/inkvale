@@ -122,6 +122,12 @@ priv fn talk(mut w: World, who: inkvale.content.Who) -> Vec<Event> {
     if villager.talked_day != w.day() {
         w.villagers[index].talked_day = w.day()
         befriend(mut w, index, inkvale.content.TALK_POINTS, mut events)
+        // An open inn has a dish put aside for the traveller every day.
+        if who == .Corvina && w.inn_open() {
+            let item = inkvale.content.dish_of_day(w.day())
+            w.bag.add(item, 1u32)
+            events.push(Event.Gained { item, count: 1u32 })
+        }
     }
     events
 }

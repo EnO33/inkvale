@@ -75,10 +75,15 @@ pub enum Quest {
     SweetTooth
     OrchardInk
     OrchardPaint
+    InnWelcome
+    FullPot
+    SomethingToDrink
+    LightInWindow
+    OpenHouse
 }
 
 /// Every quest. A villager offers theirs in this order.
-pub const QUESTS: [Quest; 38] = [
+pub const QUESTS: [Quest; 43] = [
     .FirstLines, .MeadowGives, .SteadyHand, .InkSurvey, .ColourReturns, .PosyDesk,
     .SeedsRemember, .WaterMorning, .BetterCan, .PeasPot,
     .HollowWelcome, .TrueBlue, .HollowInk, .HollowPaint,
@@ -87,6 +92,7 @@ pub const QUESTS: [Quest; 38] = [
     .SomethingWarm, .GardenTable, .ProperSupper,
     .RoofAgain, .SomewhereToSit, .HomeNotHouse,
     .OrchardWelcome, .Windfalls, .CratesForPell, .SweetTooth, .OrchardInk, .OrchardPaint,
+    .InnWelcome, .FullPot, .SomethingToDrink, .LightInWindow, .OpenHouse,
 ]
 
 pub fn Quest.index(quest: Quest) -> u64 {
@@ -129,6 +135,11 @@ pub fn Quest.index(quest: Quest) -> u64 {
         .SweetTooth => 35,
         .OrchardInk => 36,
         .OrchardPaint => 37,
+        .InnWelcome => 38,
+        .FullPot => 39,
+        .SomethingToDrink => 40,
+        .LightInWindow => 41,
+        .OpenHouse => 42,
     }
 }
 
@@ -173,6 +184,11 @@ pub fn Quest.key(quest: Quest) -> str {
         .SweetTooth => "sweet-tooth",
         .OrchardInk => "orchard-ink",
         .OrchardPaint => "orchard-paint",
+        .InnWelcome => "inn-welcome",
+        .FullPot => "full-pot",
+        .SomethingToDrink => "something-to-drink",
+        .LightInWindow => "light-in-window",
+        .OpenHouse => "open-house",
     }
 }
 
@@ -185,6 +201,7 @@ pub fn Quest.giver(quest: Quest) -> Who {
         .StillWater | .FirstCatch | .TroutSupper | .BrookInk | .BrookPaint | .GotAway | .ProperSupper => .Tomas,
         .RidgeWelcome | .GoodStone | .LongerReach | .FollowVein | .RidgeInk | .RidgePaint | .RoofAgain | .SomewhereToSit => .Ilse,
         .OrchardWelcome | .Windfalls | .CratesForPell | .SweetTooth | .OrchardInk | .OrchardPaint => .Pell,
+        .InnWelcome | .FullPot | .SomethingToDrink | .LightInWindow | .OpenHouse => .Corvina,
     }
 }
 
@@ -240,6 +257,15 @@ pub fn Quest.after(quest: Quest) -> Vec<Quest> {
         .SweetTooth => [.Windfalls, .SomethingWarm],
         .OrchardInk => [.Windfalls],
         .OrchardPaint => [.OrchardInk],
+        // The innkeeper waits for the village to have its colours back.
+        .InnWelcome => [.HollowPaint],
+        // Pea soup is what the gardener teaches last.
+        .FullPot => [.InnWelcome, .GardenTable],
+        // The apples are Pell's, and the stove has to have been shown.
+        .SomethingToDrink => [.InnWelcome, .Windfalls, .SomethingWarm],
+        // The lantern is the last thing the dyer teaches.
+        .LightInWindow => [.FullPot, .HomeNotHouse],
+        .OpenHouse => [.LightInWindow, .SomethingToDrink, .ProperSupper, .SweetTooth],
     }
 }
 
@@ -325,6 +351,11 @@ pub fn Quest.asks(quest: Quest) -> Vec<Ask> {
         .SweetTooth => [.Bring { item: .BakedApple, count: 1u32 }],
         .OrchardInk => [.Drawn { place: .OldOrchard, stage: .Ink }],
         .OrchardPaint => [.Drawn { place: .OldOrchard, stage: .Paint }],
+        .InnWelcome => [],
+        .FullPot => [.Bring { item: .PeaSoup, count: 2u32 }],
+        .SomethingToDrink => [.Bring { item: .MulledJuice, count: 2u32 }],
+        .LightInWindow => [.Bring { item: .Lantern, count: 1u32 }],
+        .OpenHouse => [.Bring { item: .GrilledTrout, count: 1u32 }, .Bring { item: .RadishSalad, count: 1u32 }, .Bring { item: .BakedApple, count: 1u32 }],
     }
 }
 
@@ -344,6 +375,7 @@ pub fn Quest.hands_over(quest: Quest) -> Vec<Grant> {
         .BetterCan => [.Teach(.CanRose)],
         .CratesForPell => [.Teach(.Crate)],
         .SweetTooth => [.Teach(.BakedApple)],
+        .SomethingToDrink => [.Teach(.MulledJuice)],
         _ => [],
     }
 }
@@ -389,6 +421,11 @@ pub fn Quest.rewards(quest: Quest) -> Vec<Grant> {
         .SweetTooth => [.Teach(.PearCompote), .Friendship(10u32)],
         .OrchardInk => [.Friendship(10u32)],
         .OrchardPaint => [.Friendship(20u32)],
+        .InnWelcome => [.Friendship(5u32)],
+        .FullPot => [.Friendship(10u32)],
+        .SomethingToDrink => [.Friendship(10u32)],
+        .LightInWindow => [.Items { item: .MulledJuice, count: 2u32 }, .Friendship(10u32)],
+        .OpenHouse => [.Friendship(20u32)],
     }
 }
 

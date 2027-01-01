@@ -35,6 +35,8 @@ pub enum Fixture {
     Forge
     /// The orchard keeper's beehives.
     Hives
+    /// The village inn, the Blotted Page.
+    Inn
 }
 
 /// The radius of the circle a fixture keeps clear of feet.
@@ -45,6 +47,7 @@ pub fn Fixture.radius_mm(fixture: Fixture) -> i32 {
         .Mill => 2900i32,
         .Forge => 1900i32,
         .Hives => 1000i32,
+        .Inn => 2900i32,
     }
 }
 

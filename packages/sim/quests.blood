@@ -224,3 +224,14 @@ priv fn skip_introduction(mut w: World) -> Vec<Event> {
     w.villagers[inkvale.content.Who.Maren.index()].met = true
     events
 }
+
+/// Whether the inn has been opened again: its last quest is finished.
+pub fn World.inn_open(w: World) -> bool {
+    w.progress(.OpenHouse) == .Done
+}
+
+/// What has been built or mended for good, as a set of bits: the traveller's house,
+/// the inn. The picture of a place is made again when it changes.
+pub fn World.works(w: World) -> u32 {
+    (if w.house_repaired { 1u32 } else { 0u32 }) | (if w.inn_open() { 2u32 } else { 0u32 })
+}

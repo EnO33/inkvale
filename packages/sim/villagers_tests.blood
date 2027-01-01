@@ -158,3 +158,39 @@ test "friendship never goes down, whatever is given or said" (seed: u64, mut ran
     }
     assert world.villagers[1].level() <= inkvale.content.TOP_FRIENDSHIP
 }
+
+/// A world in Hollow with the traveller beside Corvina.
+priv fn at_the_inn() -> World {
+    let world = World.new()
+    for place in inkvale.content.PLACES { world.set_page(place, Away { stage: .Paint }) }
+    world.settle_in(.Hollow, Player {})
+    let corvina = world.villagers[inkvale.content.Who.Corvina.index()].body
+    world.put_player(Player { x: corvina.x + 700i32, z: corvina.z })
+    world
+}
+
+test "the inn is shut until its last quest is done, and opening it is a work the picture shows" {
+    let world = at_the_inn()
+    assert !world.inn_open() && world.works() == 0u32
+    world.house_repaired = true
+    assert world.works() == 1u32
+    world.quests[inkvale.content.Quest.OpenHouse.index()] = .Done
+    assert world.inn_open() && world.works() == 3u32
+}
+
+test "an open inn gives the dish of the day at the first talk of each day, and not before it opens" {
+    let world = at_the_inn()
+    let shut = world.apply(.Talk(.Corvina))
+    for event in shut { assert !(event is .Gained { .. }) }
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    // Today's talk is spent: nothing until tomorrow.
+    for event in world.apply(.Talk(.Corvina)) { assert !(event is .Gained { .. }) }
+    world.tick += 24 * TICKS_PER_HOUR
+    let dish = inkvale.content.dish_of_day(world.day())
+    assert world.apply(.Talk(.Corvina)).contains(.Gained { item: dish, count: 1u32 })
+    assert world.bag.count(dish) == 1u32
+    for event in world.apply(.Talk(.Corvina)) { assert !(event is .Gained { .. }) }
+    world.tick += 24 * TICKS_PER_HOUR
+    let next = inkvale.content.dish_of_day(world.day())
+    assert next != dish && world.apply(.Talk(.Corvina)).contains(.Gained { item: next, count: 1u32 })
+}

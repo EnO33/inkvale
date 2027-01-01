@@ -94,5 +94,20 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
             },
             .Enough | .Quest { .. } => "One gift a day is plenty. Any more and the bees get jealous.",
         },
+        .Corvina => match line {
+            .Hello => "Mind the step, it's the only thing in this inn that still works. Corvina Ash. I kept the Blotted Page, back when there was anyone to keep it for.",
+            .Chat(turn) => match turn {
+                0u32 => "An inn is just a kitchen that learned to listen.",
+                1u32 => "Sidonie pays in colours. Tomas pays in fish. Ilse mends the hinges and calls it even. I've never once seen a coin.",
+                _ => "You can tell a good valley by how long people stay at the table after the plates are empty.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Now that is cooking. Sit down: you're not leaving until you tell me what you put in it.",
+                .Likes => "That will do nicely. It's going straight in the larder.",
+                .Neutral => "Thank you, dear. I'll find a use for it.",
+                .Dislikes => "I'll put that... somewhere. Thank you for the thought.",
+            },
+            .Enough | .Quest { .. } => "One a day, dear. I've only so many shelves.",
+        },
     }
 }

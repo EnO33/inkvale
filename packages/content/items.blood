@@ -55,17 +55,18 @@ pub enum Item {
     BakedApple
     PearCompote
     Crate
+    MulledJuice
 }
 
 /// Every item, in the order inventories and saves count them.
-pub const ITEMS: [Item; 52] = [
+pub const ITEMS: [Item; 53] = [
     .Twig, .Pebble, .Reed, .Berry, .Mint, .Sunbell, .RadishSeed, .PeaSeed, .Radish, .Peas,
     .Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .Woad, .BluePigment,
     .Minnow, .Trout, .Carp, .Stone, .Clay, .Copper, .Quartz, .Plank, .OchrePigment,
     .MintTea, .BerryJam, .RadishSalad, .PeaSoup, .GrilledTrout, .CarpStew,
     .Stool, .Table, .Shelf, .FlowerPot, .Rug, .Lantern,
     .WildGarlic, .Chamomile, .Chestnut, .Rosehip, .Dace, .Perch, .Tench, .Pike,
-    .Apple, .Pear, .BakedApple, .PearCompote, .Crate,
+    .Apple, .Pear, .BakedApple, .PearCompote, .Crate, .MulledJuice,
 ]
 
 /// Where an item comes from, which is how an inventory groups it.
@@ -144,6 +145,7 @@ pub fn Item.index(item: Item) -> u64 {
         .BakedApple => 49,
         .PearCompote => 50,
         .Crate => 51,
+        .MulledJuice => 52,
     }
 }
 
@@ -155,7 +157,7 @@ pub fn Item.kind(item: Item) -> ItemKind {
         .Twine | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .Posy | .Plank | .OchrePigment => .Made,
         .Minnow | .Trout | .Carp | .Dace | .Perch | .Tench | .Pike => .Fish,
         .Stone | .Clay | .Copper | .Quartz => .Mined,
-        .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew | .BakedApple | .PearCompote => .Dish,
+        .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew | .BakedApple | .PearCompote | .MulledJuice => .Dish,
         .Stool | .Table | .Shelf | .FlowerPot | .Rug | .Lantern | .Crate => .Furniture,
     }
 }
@@ -163,7 +165,7 @@ pub fn Item.kind(item: Item) -> ItemKind {
 pub fn Item.rarity(item: Item) -> Rarity {
     match item {
         .Twig | .Pebble | .Reed | .Berry | .RadishSeed | .Radish | .Twine | .Minnow | .Stone | .Clay | .Plank | .Apple => .Common,
-        .Mint | .Sunbell | .PeaSeed | .Peas | .Ink | .Woad | .Trout | .Copper | .MintTea | .BerryJam | .RadishSalad | .Stool | .Table | .Shelf | .FlowerPot | .WildGarlic | .Chamomile | .Chestnut | .Rosehip | .Pear | .BakedApple | .Crate => .Uncommon,
+        .Mint | .Sunbell | .PeaSeed | .Peas | .Ink | .Woad | .Trout | .Copper | .MintTea | .BerryJam | .RadishSalad | .Stool | .Table | .Shelf | .FlowerPot | .WildGarlic | .Chamomile | .Chestnut | .Rosehip | .Pear | .BakedApple | .Crate | .MulledJuice => .Uncommon,
         .YellowPigment | .GreenPigment | .RedPigment | .BluePigment | .OchrePigment | .Posy | .Carp | .Quartz | .PeaSoup | .GrilledTrout | .CarpStew | .Rug | .Lantern | .Dace | .Perch | .Tench | .Pike | .PearCompote => .Rare,
     }
 }
@@ -223,6 +225,7 @@ pub fn Item.key(item: Item) -> str {
         .BakedApple => "baked-apple",
         .PearCompote => "pear-compote",
         .Crate => "crate",
+        .MulledJuice => "mulled-juice",
     }
 }
 
@@ -232,4 +235,13 @@ pub fn Item.from_key(key: str) -> Option<Item> {
         if item.key() == key { return .Some(item) }
     }
     .None
+}
+
+/// The dish an open inn puts aside on a day: each dish in turn.
+pub fn dish_of_day(day: u64) -> Item {
+    let dishes: Vec<Item> = []
+    for item in ITEMS {
+        if item.kind() == .Dish { dishes.push(item) }
+    }
+    dishes[day % dishes.len()]
 }

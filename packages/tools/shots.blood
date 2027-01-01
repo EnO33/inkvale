@@ -69,6 +69,17 @@ priv fn orchard_at_stage(stage: inkvale.content.Stage) -> str {
     inkvale.persistence.encode_world(world)
 }
 
+/// A saved game that shows Hollow's inn, shut or open, from the green in front of it.
+priv fn inn_shot(open: bool) -> str {
+    let world = inkvale.sim.World.new()
+    world.tick = RESTORED_LONG_AGO
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    if !open { world.quests[inkvale.content.Quest.OpenHouse.index()] = .Waiting }
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    world.settle_in(.Hollow, inkvale.sim.Player { x: 1700i32, z: -1800i32, face_x: 720i32, face_z: -690i32 })
+    inkvale.persistence.encode_world(world)
+}
+
 /// A saved game that shows the painted clearing at an hour of the second day.
 priv fn meadow_at_hour(hour: u64) -> str {
     let world = inkvale.sim.World.new()
@@ -157,6 +168,13 @@ pub fn take_shots(mut b: Browser, site: str, dir: str, prefix: str)
         open_game(mut b, site)?
         std.time.sleep(std.time.millis(3000))
         b.screenshot("${dir}/${prefix}-orchard-${stage.key()}.jpg")?
+    }
+    for open in [false, true] {
+        b.goto("${site}/no-such-page")?
+        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(inn_shot(open))})")?
+        open_game(mut b, site)?
+        std.time.sleep(std.time.millis(3000))
+        b.screenshot("${dir}/${prefix}-inn-${if open { "open" } else { "shut" }}.jpg")?
     }
     // The painted meadow at sunset and in the night.
     for hour in [20u64, 24u64] {
