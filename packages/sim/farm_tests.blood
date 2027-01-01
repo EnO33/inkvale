@@ -1,0 +1,163 @@
+namespace inkvale.sim
+
+/// A world whose traveller stands at plot `index` with a plain can.
+priv fn garden_at(index: u64) -> World {
+    let world = World.new(inkvale.content.MEADOW)
+    world.player = Player { x: world.plots[index].x, z: world.plots[index].z + 600i32 }
+    world.can = .Plain
+    world
+}
+
+/// Lets `hours` of the valley pass.
+priv fn wait(mut w: World, hours: u64) {
+    for _ in 0..hours * TICKS_PER_HOUR { w.step(Intent {}) }
+}
+
+priv fn planting_at(w: World, index: u64) -> Planting {
+    w.plots[index].planting ?? Planting { crop: .Radish, stage: 99u32, watered: false, grows_at: 0 }
+}
+
+test "an empty plot is offered only to a traveller with a seed" {
+    let world = garden_at(0)
+    assert world.target() == .None
+    world.bag.add(.RadishSeed, 1u32)
+    assert world.target() == .Some(.Plot(0))
+    assert world.offer(.Plot(0)) == .Some(.Sow)
+    assert world.command(.Plot(0)) == .Some(.Sow { plot: 0, seed: .RadishSeed })
+}
+
+test "sowing takes one seed and fills the plot" {
+    let world = garden_at(0)
+    world.bag.add(.RadishSeed, 2u32)
+    assert world.apply(.Sow { plot: 0, seed: .RadishSeed }) == [Event.Sown(.Radish)]
+    assert world.bag.count(.RadishSeed) == 1u32
+    assert planting_at(world, 0) == Planting { crop: .Radish, stage: 0u32, watered: false, grows_at: 0 }
+    assert world.apply(.Sow { plot: 0, seed: .RadishSeed }) == [Event.Refused(.PlotTaken)]
+    assert world.bag.count(.RadishSeed) == 1u32
+}
+
+test "what is not a seed, or is not in the bag, cannot be sown" {
+    let world = garden_at(0)
+    world.bag.add(.Twig, 1u32)
+    assert world.apply(.Sow { plot: 0, seed: .Twig }) == [Event.Refused(.NotASeed)]
+    assert world.apply(.Sow { plot: 0, seed: .PeaSeed }) == [Event.Refused(.NoSeed)]
+    assert world.plots[0].planting.is_none() && world.bag.count(.Twig) == 1u32
+}
+
+test "a crop does not grow until it is watered" {
+    let world = garden_at(0)
+    world.bag.add(.RadishSeed, 1u32)
+    let _ = world.apply(.Sow { plot: 0, seed: .RadishSeed })
+    wait(mut world, 10)
+    assert planting_at(world, 0).stage == 0u32
+    assert world.offer(.Plot(0)) == .Some(.Water)
+}
+
+test "a watered radish grows a stage in two hours and then asks for water again" {
+    let world = garden_at(0)
+    world.bag.add(.RadishSeed, 1u32)
+    let _ = world.apply(.Sow { plot: 0, seed: .RadishSeed })
+    assert world.apply(.Water(0)) == [Event.Watered(1u32)]
+    assert world.offer(.Plot(0)) == .None
+    assert world.apply(.Water(0)) == [Event.Refused(.NothingToWater)]
+    wait(mut world, 1)
+    assert planting_at(world, 0).stage == 0u32
+    wait(mut world, 1)
+    assert planting_at(world, 0) == Planting { crop: .Radish, stage: 1u32, watered: false, grows_at: 2 * TICKS_PER_HOUR }
+    assert world.offer(.Plot(0)) == .Some(.Water)
+}
+
+test "a radish watered at each stage is ripe after three, and is harvested by hand" {
+    let world = garden_at(0)
+    world.bag.add(.RadishSeed, 1u32)
+    let _ = world.apply(.Sow { plot: 0, seed: .RadishSeed })
+    for _ in 0..3u32 {
+        assert world.apply(.Harvest(0)) == [Event.Refused(.NotRipe)]
+        let _ = world.apply(.Water(0))
+        wait(mut world, 2)
+    }
+    assert planting_at(world, 0).ripe()
+    assert world.offer(.Plot(0)) == .Some(.Harvest(.Radish))
+    assert world.apply(.Water(0)) == [Event.Refused(.NothingToWater)]
+    assert world.apply(.Harvest(0)) == [Event.Gained { item: .Radish, count: 1u32 }]
+    assert world.plots[0].planting.is_none() && world.bag.count(.Radish) == 1u32
+}
+
+test "peas take four stages of three hours and give two servings" {
+    let world = garden_at(1)
+    world.bag.add(.PeaSeed, 1u32)
+    let _ = world.apply(.Sow { plot: 1, seed: .PeaSeed })
+    for _ in 0..4u32 {
+        let _ = world.apply(.Water(1))
+        wait(mut world, 3)
+    }
+    assert world.apply(.Harvest(1)) == [Event.Gained { item: .Peas, count: 2u32 }]
+}
+
+test "without a can nothing is watered, and a thirsty crop is not offered" {
+    let world = garden_at(0)
+    world.bag.add(.RadishSeed, 1u32)
+    let _ = world.apply(.Sow { plot: 0, seed: .RadishSeed })
+    world.can = .Missing
+    assert world.offer(.Plot(0)) == .None
+    assert world.apply(.Water(0)) == [Event.Refused(.NoCan)]
+}
+
+test "a plain can waters one plot; a rose waters the plots beside it too" {
+    let world = garden_at(1)
+    world.bag.add(.RadishSeed, 6u32)
+    for plot in 0..6u64 {
+        world.player = Player { x: world.plots[plot].x, z: world.plots[plot].z + 600i32 }
+        let _ = world.apply(.Sow { plot, seed: .RadishSeed })
+    }
+    world.player = Player { x: world.plots[1].x, z: world.plots[1].z + 600i32 }
+    assert world.apply(.Water(1)) == [Event.Watered(1u32)]
+    world.can = .Rose
+    // Plot 1 is already watered: the rose reaches its row neighbours 0 and 2 and plot 4 behind it.
+    assert world.apply(.Water(1)) == [Event.Watered(3u32)]
+    assert planting_at(world, 0).watered && planting_at(world, 2).watered && planting_at(world, 4).watered
+    assert !planting_at(world, 3).watered && !planting_at(world, 5).watered
+}
+
+test "a plot out of reach is refused" {
+    let world = World.new(inkvale.content.MEADOW)
+    world.can = .Plain
+    world.bag.add(.RadishSeed, 1u32)
+    assert world.apply(.Sow { plot: 0, seed: .RadishSeed }) == [Event.Refused(.TooFar)]
+    assert world.apply(.Water(0)) == [Event.Refused(.TooFar)]
+    assert world.apply(.Harvest(0)) == [Event.Refused(.TooFar)]
+    assert world.apply(.Water(99)) == [Event.Refused(.NothingThere)]
+}
+
+test "with two kinds of seed the choice is the player's" {
+    let world = garden_at(0)
+    world.bag.add(.RadishSeed, 1u32)
+    world.bag.add(.PeaSeed, 1u32)
+    assert world.offer(.Plot(0)) == .Some(.Sow)
+    assert world.command(.Plot(0)) == .None
+    assert world.bag.seeds() == [inkvale.content.Item.RadishSeed, inkvale.content.Item.PeaSeed]
+}
+
+test "no plant grows in the garden" {
+    let world = World.new(inkvale.content.MEADOW)
+    for i in 0..world.nodes.len() {
+        for j in 0..world.plots.len() {
+            assert distance((world.nodes[i].x - world.plots[j].x).to_i64(), (world.nodes[i].z - world.plots[j].z).to_i64()) >= inkvale.content.PLOT_PITCH_MM.to_i64()
+        }
+    }
+}
+
+test "a crop never loses a stage, skips one, or outgrows ripeness" (seed: u64, mut random: std.Tape) {
+    let world = garden_at(0)
+    world.bag.add(.PeaSeed, 1u32)
+    let _ = world.apply(.Sow { plot: 0, seed: .PeaSeed })
+    let last = 0u32
+    for _ in 0..40u32 {
+        if random.bool() { let _ = world.apply(.Water(0)) }
+        for _ in 0..random.pick(TICKS_PER_HOUR * 2) { world.step(Intent {}) }
+        let stage = planting_at(world, 0).stage
+        assert stage == last || stage == last + 1u32
+        assert stage <= inkvale.content.Crop.Peas.stages()
+        last = stage
+    }
+}

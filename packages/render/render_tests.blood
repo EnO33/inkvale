@@ -234,3 +234,31 @@ test "the mark is drawn only when there is something to act on" {
     let marked = View { mark: .Some(rgb(1.0, 0.0, 1.0)), ..test_view(detail) }
     assert renderer.draw(world, marked).len() > without.len()
 }
+
+test "every crop has a mesh at every stage, and a ripe one shows more than a sprout" {
+    for crop in inkvale.content.CROPS {
+        for stage in 0..=crop.stages() {
+            let mesh = crop_mesh(crop, stage)
+            assert mesh.vertices > 0u32 && mesh.vertices % 3u32 == 0u32
+        }
+        assert crop_mesh(crop, crop.stages()).vertices > crop_mesh(crop, 0u32).vertices
+    }
+}
+
+test "the garden has a bed for every plot" {
+    let world = meadow()
+    assert garden_mesh(world).vertices == world.plots.len().to_u32() * 36u32
+}
+
+test "a planted plot adds its crop to the frame, and a watered one its dark patch" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let _ = renderer.draw(world, test_view(detail))
+    let empty = renderer.draw(world, test_view(detail)).len()
+    world.plots[2].planting = .Some(inkvale.sim.Planting { crop: .Peas, stage: 2u32, watered: false, grows_at: 0 })
+    let planted = renderer.draw(world, test_view(detail)).len()
+    world.plots[2].planting = .Some(inkvale.sim.Planting { crop: .Peas, stage: 2u32, watered: true, grows_at: 0 })
+    let watered = renderer.draw(world, test_view(detail)).len()
+    assert planted > empty && watered > planted
+}

@@ -1,0 +1,84 @@
+/// The garden: beds of soil, the dark patch of a watered bed, and crops at every stage.
+namespace inkvale.render
+
+priv const INK_SOIL: u32 = 39u32
+priv const INK_CROP: u32 = 40u32
+priv const INK_FRUIT: u32 = 41u32
+
+priv const SOIL: math.Vec3 = math.Vec3 { x: 0.60, y: 0.46, z: 0.36 }
+priv const WET_SOIL: math.Vec3 = math.Vec3 { x: 0.42, y: 0.32, z: 0.28 }
+/// Height of a bed above the ground, which crops and wet patches sit on.
+pub const BED_TOP_M: f32 = 0.1
+
+/// The beds of the zone's garden as one mesh, each already in its place.
+pub fn garden_mesh(world: inkvale.sim.World) -> Mesh {
+    let m = Mesh.new()
+    let soil = Paint { color: SOIL, ink: INK_SOIL }
+    for i in 0..world.plots.len() {
+        let plot = world.plots[i]
+        let ground = metres(world.terrain.height_at(plot.x, plot.z))
+        let place = math.Mat4.from_translation(rgb(metres(plot.x), ground + BED_TOP_M * 0.5, metres(plot.z)))
+        m.slab(rgb(0.52, BED_TOP_M * 0.5, 0.52), place, soil)
+    }
+    m
+}
+
+/// The dark patch that shows a bed has been watered, around the origin.
+pub fn wet_mesh() -> Mesh {
+    let m = Mesh.new()
+    m.slab(rgb(0.47, 0.012, 0.47), math.Mat4.IDENTITY, Paint { color: WET_SOIL, ink: INK_SOIL })
+    m
+}
+
+/// A leaf on a short stalk, leaning outwards in the direction `turn`.
+priv fn leaf(mut m: Mesh, tall: f32, turn: f32, paint: Paint) {
+    let place = math.Mat4.from_rotation_y(turn).mul(math.Mat4.from_rotation_x(0.45))
+    m.lathe([Ring { y: 0.0, radius: 0.012 }, Ring { y: tall, radius: 0.006 }], 4u32, place, paint)
+    m.blob(Blob { centre: place.transform_point3(rgb(0.0, tall, 0.0)), radii: rgb(tall * 0.32, tall * 0.12, tall * 0.42), bands: 3u32, sides: 6u32 }, paint)
+}
+
+/// A radish: a tuft of leaves that grows, and when ripe the red shoulder of the root.
+priv fn radish(stage: u32) -> Mesh {
+    let m = Mesh.new()
+    let green = Paint { color: rgb(0.50, 0.72, 0.40), ink: INK_CROP, sway: 0.1 }
+    let leaves = 2u32 + stage
+    let tall = 0.07 + 0.06 * stage.to_f32()
+    for i in 0..leaves { leaf(mut m, tall, std.f32.TAU * i.to_f32() / leaves.to_f32(), green) }
+    if stage >= inkvale.content.Crop.Radish.stages() {
+        m.blob(Blob { centre: rgb(0.0, 0.025, 0.0), radii: rgb(0.075, 0.06, 0.075), bands: 4u32, sides: 7u32 }, Paint { color: rgb(0.86, 0.30, 0.38), ink: INK_FRUIT })
+    }
+    m
+}
+
+/// Peas: a vine climbing a stick, leafier at each stage, hung with pods when ripe.
+priv fn peas(stage: u32) -> Mesh {
+    let m = Mesh.new()
+    let green = Paint { color: rgb(0.46, 0.70, 0.44), ink: INK_CROP, sway: 0.08 }
+    let climb = 0.1 + 0.2 * stage.to_f32()
+    if stage > 0u32 {
+        m.lathe([Ring { y: 0.0, radius: 0.016 }, Ring { y: 1.0, radius: 0.012 }], 5u32, math.Mat4.IDENTITY, Paint { color: rgb(0.62, 0.48, 0.34), ink: INK_CROP })
+    }
+    m.lathe([Ring { y: 0.0, radius: 0.014 }, Ring { y: climb, radius: 0.008 }], 4u32, math.Mat4.from_translation(rgb(0.03, 0.0, 0.0)), green)
+    for i in 0..(1u32 + stage * 2u32) {
+        let up = climb * (i.to_f32() + 1.0) / (2.0 + stage.to_f32() * 2.0)
+        let place = math.Mat4.from_translation(rgb(0.03, up, 0.0))
+        let tip = place.mul(math.Mat4.from_rotation_y(i.to_f32() * 2.4)).transform_point3(rgb(0.0, 0.0, 0.09))
+        m.blob(Blob { centre: tip, radii: rgb(0.06, 0.02, 0.05), bands: 3u32, sides: 6u32 }, green)
+    }
+    if stage >= inkvale.content.Crop.Peas.stages() {
+        let pod = Paint { color: rgb(0.66, 0.82, 0.46), ink: INK_FRUIT, sway: 0.08 }
+        for i in 0..4u32 {
+            let place = math.Mat4.from_rotation_y(i.to_f32() * 1.7)
+            m.blob(Blob { centre: place.transform_point3(rgb(0.0, 0.3 + 0.16 * i.to_f32(), 0.11)), radii: rgb(0.025, 0.075, 0.03), bands: 4u32, sides: 5u32 }, pod)
+        }
+    }
+    m
+}
+
+/// A crop at a stage of its growth, standing on the origin.
+pub fn crop_mesh(crop: inkvale.content.Crop, stage: u32) -> Mesh {
+    match crop {
+        .Radish => radish(stage),
+        .Peas => peas(stage),
+    }
+}

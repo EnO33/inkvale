@@ -11,6 +11,11 @@ priv const BUFFER_FIGURE: u32 = 2u32
 priv const BUFFER_ONE: u32 = 3u32
 priv const BUFFER_PROPS: u32 = 4u32
 priv const BUFFER_MARK: u32 = 5u32
+priv const BUFFER_GARDEN: u32 = 6u32
+priv const BUFFER_WET: u32 = 7u32
+/// A crop's mesh at a stage is at `BUFFER_CROPS + crop * CROP_STAGES + stage`.
+priv const BUFFER_CROPS: u32 = 70u32
+priv const CROP_STAGES: u32 = 8u32
 /// A species' mesh is at `BUFFER_TREES + index`, its instances at `BUFFER_STANDS + index`.
 priv const BUFFER_TREES: u32 = 10u32
 priv const BUFFER_STANDS: u32 = 20u32
@@ -102,6 +107,10 @@ pub struct Renderer {
     priv tree_stands: [u32; 3] = [0u32; 3]
     priv props_vertices: u32 = 0u32
     priv mark_vertices: u32 = 0u32
+    priv garden_vertices: u32 = 0u32
+    priv wet_vertices: u32 = 0u32
+    /// The vertices of each crop's mesh at each stage, crop by crop.
+    priv crop_vertices: Vec<u32> = []
     /// Per kind of wild plant: the vertices of its two meshes, how many stand in the
     /// zone and how many of them can be picked.
     priv plant_stand: [u32; 6] = [0u32; 6]
@@ -146,7 +155,7 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.use_program(PROGRAM_SHADOW)
     f.uniform_mat4("u_view_proj", light)
     f.uniform_3f("u_wind", wind)
-    r.draw_world(mut f, view)
+    r.draw_world(mut f, world, view)
 
     f.bind_target(TARGET_WASH)
     f.viewport(w, h)
@@ -163,7 +172,7 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.uniform_3f("u_fade", math.Vec3 { x: fade_start, y: fade_start + FADE_LENGTH_M, z: 1.0 / r.shadow_px.to_f32() })
     f.uniform_3f("u_paper", PAPER)
     f.bind_texture(0u32, TEXTURE_SHADOW, "u_shadow")
-    r.draw_world(mut f, view)
+    r.draw_world(mut f, world, view)
 
     f.bind_target(0u32)
     f.viewport(w, h)
@@ -234,6 +243,7 @@ priv fn Renderer.load(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
     f.create_buffer(BUFFER_MARK, mark.data())
     r.mark_vertices = mark.vertices
     r.load_plants(mut f, world)
+    r.load_garden(mut f, world)
 
     let kinds = inkvale.content.TREE_KINDS
     for k in 0..kinds.len() {
@@ -293,6 +303,49 @@ priv fn Renderer.load_plants(mut r: Renderer, mut f: Frame, world: inkvale.sim.W
         r.plant_spots[k] = push_plants(mut spots, world, kinds[k], Growth.Any)
         f.create_buffer(BUFFER_PLANT_SPOTS + k.to_u32(), spots.view_of())
     }
+}
+
+/// Uploads the beds, the wet patch and every crop at every stage.
+priv fn Renderer.load_garden(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    let garden = garden_mesh(world)
+    f.create_buffer(BUFFER_GARDEN, garden.data())
+    r.garden_vertices = garden.vertices
+    let wet = wet_mesh()
+    f.create_buffer(BUFFER_WET, wet.data())
+    r.wet_vertices = wet.vertices
+    r.crop_vertices = Vec.filled(inkvale.content.CROPS.len() * CROP_STAGES.to_u64(), 0u32)
+    for c in 0..inkvale.content.CROPS.len() {
+        let crop = inkvale.content.CROPS[c]
+        for stage in 0..=crop.stages() {
+            let slot = c.to_u32() * CROP_STAGES + stage
+            let mesh = crop_mesh(crop, stage)
+            f.create_buffer(BUFFER_CROPS + slot, mesh.data())
+            r.crop_vertices[slot.to_u64()] = mesh.vertices
+        }
+    }
+}
+
+/// The place of a crop's mesh among the crop buffers.
+priv fn crop_slot(planting: inkvale.sim.Planting) -> u32 {
+    let crop: u32 = match planting.crop {
+        .Radish => 0u32,
+        .Peas => 1u32,
+    }
+    crop * CROP_STAGES + std.num.min(planting.stage, planting.crop.stages())
+}
+
+/// Draws what is in each plot: the dark patch of a watered bed, and the crop.
+priv fn Renderer.draw_plots(r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    for i in 0..world.plots.len() {
+        let plot = world.plots[i]
+        let .Some(planting) = plot.planting else { continue }
+        let top = metres(world.terrain.height_at(plot.x, plot.z)) + BED_TOP_M
+        f.uniform_mat4("u_model", math.Mat4.from_translation(rgb(metres(plot.x), top, metres(plot.z))))
+        if planting.watered { draw_instanced(mut f, BUFFER_WET, r.wet_vertices, BUFFER_ONE, 1u32) }
+        let slot = crop_slot(planting)
+        draw_instanced(mut f, BUFFER_CROPS + slot, r.crop_vertices[slot.to_u64()], BUFFER_ONE, 1u32)
+    }
+    f.uniform_mat4("u_model", math.Mat4.IDENTITY)
 }
 
 /// Which plants to write instances for.
@@ -391,11 +444,13 @@ priv fn draw_instanced(mut f: Frame, mesh: u32, vertices: u32, instances: u32, c
 
 /// Draws the ground, what grows and stands on it, the mark and the figure with the
 /// program in use.
-priv fn Renderer.draw_world(r: Renderer, mut f: Frame, view: View) {
+priv fn Renderer.draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: View) {
     f.uniform_mat4("u_model", math.Mat4.IDENTITY)
     f.uniform_1f("u_cuttable", 0.0)
     draw_instanced(mut f, BUFFER_GROUND, r.ground_vertices, BUFFER_ONE, 1u32)
     draw_instanced(mut f, BUFFER_PROPS, r.props_vertices, BUFFER_ONE, 1u32)
+    draw_instanced(mut f, BUFFER_GARDEN, r.garden_vertices, BUFFER_ONE, 1u32)
+    r.draw_plots(mut f, world)
     for k in 0..r.plant_stand.len() {
         let kind = k.to_u32()
         draw_instanced(mut f, BUFFER_PLANT_STAND + kind, r.plant_stand[k], BUFFER_PLANT_SPOTS + kind, r.plant_spots[k])

@@ -162,9 +162,42 @@ test "what the simulation did is told in the player's words, or not at all" {
     assert notice_of(.Refused(.NothingThere)) == .None
 }
 
-test "the action button names the plant in reach" {
-    let world = meadow()
-    assert offer(world, .Node(0)) == .Gather(world.nodes[0].plant)
+test "the action button says what is offered" {
+    assert offer_text(.Gather(.Reeds)) == .Gather(.Reeds)
+    assert offer_text(.Harvest(.Peas)) == .Harvest(.Peas)
+    assert offer_text(.Sow) == .Sow && offer_text(.Water) == .Water
+}
+
+/// A game in which the traveller stands on the first plot, with a can.
+priv fn at_the_garden() -> State {
+    let s = init(())
+    s.world.put_player(inkvale.sim.Player { x: s.world.plots[0].x, z: s.world.plots[0].z - 700i32 })
+    s.world.can = .Plain
+    s
+}
+
+test "with one kind of seed the action button sows it at once" {
+    let s = at_the_garden()
+    s.world.bag.add(.RadishSeed, 2u32)
+    s.target = s.world.target()
+    act(mut s)
+    assert s.panel == .None
+    assert s.world.plots[0].planting.is_some()
+    assert s.notices.texts() == [inkvale.i18n.Text.Sown(.Radish)]
+}
+
+test "with two kinds of seed the player is asked which to sow" {
+    let s = at_the_garden()
+    s.world.bag.add(.RadishSeed, 1u32)
+    s.world.bag.add(.PeaSeed, 1u32)
+    s.target = s.world.target()
+    act(mut s)
+    assert s.panel == .Some(.Seeds)
+    assert s.world.plots[0].planting.is_none()
+    assert seeds(s).len() == 2
+    sow_chosen(mut s, .PeaSeed)
+    assert s.panel == .None
+    assert s.world.bag.count(.PeaSeed) == 0u32 && s.world.bag.count(.RadishSeed) == 1u32
 }
 
 test "nothing is written before the stored game has been read" {

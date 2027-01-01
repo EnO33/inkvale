@@ -88,7 +88,9 @@ test "picking a plant puts its item in the bag" {
     stand_by(mut world, 0)
     assert world.target() == .Some(.Node(0))
     let item = world.nodes[0].plant.gives()
-    assert world.apply(Target.Node(0).command()) == [Event.Gained { item, count: 1u32 }]
+    assert world.offer(.Node(0)) == .Some(.Gather(world.nodes[0].plant))
+    assert world.command(.Node(0)) == .Some(.Forage(0))
+    assert world.apply(.Forage(0)) == [Event.Gained { item, count: 1u32 }]
     assert world.bag.count(item) == 1u32
 }
 

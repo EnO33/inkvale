@@ -81,8 +81,10 @@ pub struct World {
     /// player to touch both at once.
     pub solids: Vec<Solid>
     pub nodes: Vec<Node>
+    pub plots: Vec<Plot>
     pub player: Player
     pub bag: Bag
+    pub can: Can
     pub tick: u64
 }
 
@@ -90,7 +92,18 @@ pub fn World.new(zone: inkvale.content.Zone) -> World {
     let trees = plant(zone)
     let solids = solids_of(zone, trees)
     let nodes = scatter(zone, solids)
-    World { zone, terrain: Terrain.generate(zone), trees, solids, nodes, player: Player {}, bag: Bag.new(), tick: 0 }
+    World {
+        zone: zone.clone(),
+        terrain: Terrain.generate(zone),
+        trees,
+        solids,
+        nodes,
+        plots: dig(zone),
+        player: Player {},
+        bag: Bag.new(),
+        can: .Missing,
+        tick: 0,
+    }
 }
 
 /// The trunks of `trees` and the zone's props, as circles.
@@ -152,10 +165,11 @@ priv fn divide_away(n: i64, d: i64) -> i64 {
     if n >= 0i64 { (n + d - 1i64) / d } else { -((d - 1i64 - n) / d) }
 }
 
-/// Advances the world by one tick: the player walks where the intent points, stays
-/// inside the walkable radius and slides around trunks.
+/// Advances the world by one tick: crops grow, and the player walks where the intent
+/// points, stays inside the walkable radius and slides around solids.
 pub fn World.step(mut w: World, intent: Intent) {
     w.tick += 1
+    grow(mut w)
     let push = intent.clamped()
     let strength = distance(push.dx.to_i64(), push.dz.to_i64()).to_i32()
     if strength == 0i32 {
