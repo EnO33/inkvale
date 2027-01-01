@@ -42,6 +42,41 @@ priv fn draw_instanced(mut f: Frame, mesh: u32, vertices: u32, instances: u32, c
     f.draw(0u32, vertices, count)
 }
 
+/// How far above the water a shoal's shadow is drawn, so that it is not lost in it.
+priv const SHADOW_LIFT_M: f32 = 0.012
+/// The mill wheel turns this fast once its place is painted, in radians per second.
+priv const WHEEL_SPEED: f32 = 0.5
+
+/// Draws what moves in and by a pond: the shadows of the shoals that bite, circling;
+/// the float of the line, which dips while a fish is on; and the mill wheel, which
+/// turns once the place is painted.
+priv fn draw_pond(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: View) {
+    let time = if view.calm { 0.0 } else { view.time_s }
+    if wheel_place(world, if world.stage == .Paint { time * WHEEL_SPEED } else { 0.0 }) is .Some(place) {
+        f.uniform_mat4("u_model", place)
+        draw_instanced(mut f, BUFFER_WHEEL, r.wheel_vertices, BUFFER_ONE, 1u32)
+    }
+    if world.shoals.is_empty() { return }
+    let level = water_level(world)
+    for i in 0..world.shoals.len() {
+        let shoal = world.shoals[i]
+        if !shoal.ready(world.tick) { continue }
+        let size = shoal_size(shoal.fish)
+        let swim = math.Mat4.from_translation(rgb(metres(shoal.x), level + SHADOW_LIFT_M, metres(shoal.z)))
+            .mul(math.Mat4.from_rotation_y(time * 0.5 + i.to_f32() * 1.7))
+            .mul(math.Mat4.from_scale(rgb(size, 1.0, size)))
+        f.uniform_mat4("u_model", swim)
+        draw_instanced(mut f, BUFFER_SHOAL, r.shoal_vertices, BUFFER_ONE, 1u32)
+    }
+    if world.line is .Some(line) {
+        let shoal = world.shoals[line.shoal]
+        let bob = if world.biting() { -0.09 } else { 0.012 * std.f32.sin(time * 2.6) }
+        f.uniform_mat4("u_model", math.Mat4.from_translation(rgb(metres(shoal.x), level + bob, metres(shoal.z))))
+        draw_instanced(mut f, BUFFER_FLOAT, r.float_vertices, BUFFER_ONE, 1u32)
+    }
+    f.uniform_mat4("u_model", math.Mat4.IDENTITY)
+}
+
 /// Draws the ground, what grows and stands on it, the mark and the figure with the
 /// program in use.
 priv fn draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: View) {
@@ -50,6 +85,8 @@ priv fn draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: Vi
     draw_instanced(mut f, BUFFER_GROUND, r.ground_vertices, BUFFER_ONE, 1u32)
     draw_instanced(mut f, BUFFER_PROPS, r.props_vertices, BUFFER_ONE, 1u32)
     draw_instanced(mut f, BUFFER_GARDEN, r.garden_vertices, BUFFER_ONE, 1u32)
+    draw_instanced(mut f, BUFFER_WATER, r.water_vertices, BUFFER_ONE, 1u32)
+    draw_pond(r, mut f, world, view)
     draw_plots(r, mut f, world)
     for k in 0..r.plant_stand.len() {
         let kind = k.to_u32()

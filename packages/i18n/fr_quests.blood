@@ -17,6 +17,11 @@ priv fn french_title(quest: inkvale.content.Quest) -> str {
         .TrueBlue => "Un vrai bleu",
         .HollowInk => "Des traits pour le Creux",
         .HollowPaint => "Jour de lessive",
+        .StillWater => "L'eau figée",
+        .FirstCatch => "Une ligne à l'eau",
+        .TroutSupper => "Souper pour deux",
+        .BrookInk => "Un bord pour l'étang",
+        .BrookPaint => "La couleur de l'eau",
     }
 }
 
@@ -111,6 +116,30 @@ priv fn french_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.Be
             .Ask => "La couleur, enfin. Deux godets de bleu guède, un de jaune clochette, un de rouge mûre, et le chevalet fera le reste.",
             .Remind => "Deux bleus, un jaune, un rouge. Mes séchoirs ont assez attendu.",
             .Thanks => "Oh, mes étoffes\u{00a0}! Bleues comme au premier jour. Vous avez rendu au Creux son jour de lessive. Merci, du fond du cœur.",
+        },
+        .StillWater => match beat {
+            .Ask | .Remind => "Descendez jusqu'à la berge. Doucement.",
+            .Thanks => "Il y a donc encore quelqu'un pour venir jusqu'ici. Asseyez-vous un moment. L'étang a besoin de compagnie, et moi aussi.",
+        },
+        .FirstCatch => match beat {
+            .Ask => "Je ne mettrai pas de ligne dans cette eau. Pas encore. Mais vous, peut-être. Prenez ma canne en roseau. Les petites ombres près du bord, ce sont des vairons\u{00a0}: lancez, attendez que le bouchon plonge, puis ferrez. Apportez-m'en 2.",
+            .Remind => "Deux vairons. De petites ombres, près du bord. Attendez que ça plonge, puis ferrez, pas avant.",
+            .Thanks => "Regardez-moi ça. Ils sont toujours là. J'avais presque cessé d'y croire.",
+        },
+        .TroutSupper => match beat {
+            .Ask => "Les ombres plus larges, ce sont des truites de ruisseau. Elles mordent pareil, elles réfléchissent seulement plus longtemps. Apportez-m'en 2 et ce sera le souper.",
+            .Remind => "Deux truites de ruisseau. Les ombres larges, toujours près du bord.",
+            .Thanks => "Deux truites. J'en rapportais six sans y penser, autrefois. Tenez, de la ficelle\u{00a0}: une ligne a toujours besoin d'être reprise.",
+        },
+        .BrookInk => match beat {
+            .Ask => "Regardez la berge d'en face. On voit à peine où l'eau s'arrête. Le chevalet de Maren est là-haut, près du chemin\u{00a0}: trois flacons d'encre rendraient son bord à l'étang.",
+            .Remind => "Trois flacons d'encre de mûre, au chevalet près du chemin. Il y a des ronces ici aussi, derrière les roseaux.",
+            .Thanks => "Voilà la berge. Voilà le moulin. Je savais où ils étaient, notez. Ça fait du bien qu'on vous les montre.",
+        },
+        .BrookPaint => match beat {
+            .Ask => "L'eau n'a pas de couleur à elle, paraît-il. Ceux qui disent ça n'ont jamais regardé. Deux godets de bleu guède, deux de vert menthe, et le chevalet.",
+            .Remind => "Deux bleus, deux verts. Sidonie, au Creux, connaît le bleu.",
+            .Thanks => "C'est ça. C'est le vert sous le bleu. Je crois que je vais rester assis encore un peu. Merci.",
         },
     }
 }

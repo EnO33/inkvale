@@ -50,5 +50,20 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
             },
             .Enough | .Quest { .. } => "Demain, voulez-vous. Mes étagères ne sont pas sans fin.",
         },
+        .Tomas => match line {
+            .Hello => "Attention à la berge, elle est molle. Je suis Tomas. J'ai pêché dans cet étang tous les jours de ma vie, jusqu'à ce qu'il se fige. Maintenant, je le regarde surtout.",
+            .Chat(turn) => match turn {
+                0u32 => "Une eau qui ne bouge pas ne se repose pas. Elle attend.",
+                1u32 => "Un vairon n'est pas une petite truite. Les gens confondent.",
+                _ => "Le moulin parlait toute la journée. On finit par ne plus l'entendre, et puis un jour il manque.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Un poisson pareil. Eh bien. Vous avez la patience qu'il faut.",
+                .Likes => "Ça ira bien avec le souper. Merci.",
+                .Neutral => "Merci. Je le garde au sec.",
+                .Dislikes => "Hum. Pas vraiment fait pour l'étang, ça.",
+            },
+            .Enough | .Quest { .. } => "Un par jour, c'est bien assez. Gardez le reste.",
+        },
     }
 }

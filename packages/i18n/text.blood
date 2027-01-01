@@ -108,6 +108,18 @@ pub enum Text {
     GoalWater
     GoalWait { crop: inkvale.content.Crop }
     GoalRestore { place: inkvale.content.Place, stage: inkvale.content.Stage }
+    /// Fishing: the action button before the cast, while the line is out and during a
+    /// bite; the notices; and the goal when a fish is wanted.
+    Cast { fish: inkvale.content.Item }
+    Mind
+    Pull
+    RodGiven
+    LineCast
+    Bite
+    ReeledEmpty
+    NoRod
+    OutOfCast
+    GoalFish { fish: inkvale.content.Item }
     /// A place's name, as a title.
     Place { place: inkvale.content.Place }
     /// The action button at a signpost, and the notice when its way is still closed.

@@ -22,11 +22,13 @@ pub fn World.exit_towards(w: World, place: inkvale.content.Place) -> Option<inkv
 pub fn World.page(w: World, place: inkvale.content.Place) -> Away {
     if place != w.place {
         let left = w.away[place.index()]
-        return Away { stage: left.stage, restored_at: left.restored_at, ripe_at: left.ripe_at.clone() }
+        return Away { stage: left.stage, restored_at: left.restored_at, ripe_at: left.ripe_at.clone(), shoals_at: left.shoals_at.clone() }
     }
     let ripe_at: Vec<u64> = []
     for i in 0..w.nodes.len() { ripe_at.push(w.nodes[i].ripe_at) }
-    Away { stage: w.stage, restored_at: w.restored_at, ripe_at }
+    let shoals_at: Vec<u64> = []
+    for i in 0..w.shoals.len() { shoals_at.push(w.shoals[i].ready_at) }
+    Away { stage: w.stage, restored_at: w.restored_at, ripe_at, shoals_at }
 }
 
 /// Keeps the place the traveller is leaving as it is now.
@@ -41,6 +43,7 @@ pub fn World.set_page(mut w: World, place: inkvale.content.Place, move page: Awa
         w.stage = page.stage
         w.restored_at = page.restored_at
         for i in 0..std.num.min(w.nodes.len(), page.ripe_at.len()) { w.nodes[i].ripe_at = page.ripe_at[i] }
+        for i in 0..std.num.min(w.shoals.len(), page.shoals_at.len()) { w.shoals[i].ready_at = page.shoals_at[i] }
     }
     w.away[place.index()] = page
 }
@@ -54,6 +57,11 @@ priv fn enter(mut w: World, place: inkvale.content.Place) {
     let nodes = scatter(zone, solids)
     let left = w.away[place.index()].ripe_at
     for i in 0..std.num.min(nodes.len(), left.len()) { nodes[i].ripe_at = left[i] }
+    let shoals = shoals_of(zone)
+    let wary = w.away[place.index()].shoals_at
+    for i in 0..std.num.min(shoals.len(), wary.len()) { shoals[i].ready_at = wary[i] }
+    w.shoals = shoals
+    w.line = .None
     w.stage = w.away[place.index()].stage
     w.restored_at = w.away[place.index()].restored_at
     w.terrain = Terrain.generate(zone)

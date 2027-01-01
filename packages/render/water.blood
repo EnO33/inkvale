@@ -1,0 +1,89 @@
+/// A pond: its water, the shadows of its shoals and the float of a line.
+namespace inkvale.render
+
+/// The outline group of water, which the ink pass also paints ripples on.
+pub const INK_WATER: u32 = 44u32
+priv const INK_FLOAT: u32 = 45u32
+
+priv const SHALLOWS: math.Vec3 = math.Vec3 { x: 0.74, y: 0.87, z: 0.86 }
+priv const DEPTHS: math.Vec3 = math.Vec3 { x: 0.38, y: 0.58, z: 0.76 }
+priv const FISH_SHADOW: math.Vec3 = math.Vec3 { x: 0.27, y: 0.41, z: 0.56 }
+/// Water this deep has the colour of the depths.
+priv const DEEP_M: f32 = 1.5
+priv const WATER_RINGS: u32 = 7u32
+priv const WATER_SIDES: u32 = 28u32
+
+/// The height of the water in the place the traveller is in, in metres.
+pub fn water_level(world: inkvale.sim.World) -> f32 {
+    metres(world.zone.level_mm() - inkvale.content.FREEBOARD_MM)
+}
+
+/// Adds a point of the water's surface `from_middle` metres from the pond's middle,
+/// painted by how deep the water is there.
+priv fn water_vertex(mut m: Mesh, world: inkvale.sim.World, pond: inkvale.content.Pond, from_middle: f32, turn: f32) {
+    let x = metres(pond.at.x) + from_middle * std.f32.cos(turn)
+    let z = metres(pond.at.z) + from_middle * std.f32.sin(turn)
+    let level = water_level(world)
+    let bed = metres(world.terrain.height_at((x * 1000.0).to_i32(), (z * 1000.0).to_i32()))
+    let deep = std.f32.smoothstep(0.0, DEEP_M, level - bed)
+    m.vertex(math.Vec3 { x, y: level, z }, math.Vec3.Y, Paint { color: SHALLOWS.lerp(DEPTHS, deep), ink: INK_WATER })
+}
+
+/// The water of the place's pond as rings of flat triangles, paler towards the banks;
+/// empty in a place without a pond. Where the ground rises above it, the ground hides it.
+pub fn water_mesh(world: inkvale.sim.World) -> Mesh {
+    let m = Mesh.new()
+    let .Some(pond) = world.zone.pond else { return m }
+    let reach = metres(pond.radius_mm)
+    for ring in 0..WATER_RINGS {
+        let inner = reach * ring.to_f32() / WATER_RINGS.to_f32()
+        let outer = reach * (ring + 1u32).to_f32() / WATER_RINGS.to_f32()
+        for side in 0..WATER_SIDES {
+            let from = std.f32.TAU * side.to_f32() / WATER_SIDES.to_f32()
+            let to = std.f32.TAU * (side + 1u32).to_f32() / WATER_SIDES.to_f32()
+            // Two triangles, counter-clockwise seen from above, each corner with its own wash.
+            water_vertex(mut m, world, pond, inner, from)
+            water_vertex(mut m, world, pond, outer, to)
+            water_vertex(mut m, world, pond, inner, to)
+            water_vertex(mut m, world, pond, inner, from)
+            water_vertex(mut m, world, pond, outer, from)
+            water_vertex(mut m, world, pond, outer, to)
+        }
+    }
+    m
+}
+
+/// The shadow of a shoal seen from above: three fish, nose to tail around the origin.
+pub fn shoal_mesh() -> Mesh {
+    let m = Mesh.new()
+    let shadow = Paint { color: FISH_SHADOW, ink: INK_WATER }
+    for fish in 0..3u32 {
+        let turn = std.f32.TAU * fish.to_f32() / 3.0
+        let place = math.Mat4.from_rotation_y(turn).mul(math.Mat4.from_translation(rgb(0.0, 0.0, 0.34)))
+        let body = place.transform_point3(rgb(0.0, 0.0, 0.0))
+        let tail = place.transform_point3(rgb(-0.2, 0.0, 0.0))
+        // Flat ovals turned to swim round the circle.
+        m.blob(Blob { centre: body, radii: rgb(0.17, 0.006, 0.06), bands: 3u32, sides: 8u32 }, shadow)
+        m.blob(Blob { centre: tail, radii: rgb(0.06, 0.005, 0.075), bands: 3u32, sides: 6u32 }, shadow)
+    }
+    m
+}
+
+/// How large a shoal's shadow is drawn: small for minnows, large for carp.
+pub fn shoal_size(fish: inkvale.content.Item) -> f32 {
+    match fish {
+        .Minnow => 0.55,
+        .Carp => 1.5,
+        _ => 1.0,
+    }
+}
+
+/// A fishing float standing in the water at the origin: a white foot and a red top.
+pub fn float_mesh() -> Mesh {
+    let m = Mesh.new()
+    let foot = Paint { color: rgb(0.97, 0.95, 0.90), ink: INK_FLOAT }
+    let top = Paint { color: rgb(0.86, 0.30, 0.24), ink: INK_FLOAT }
+    m.lathe([Ring { y: -0.06, radius: 0.0 }, Ring { y: 0.0, radius: 0.045 }, Ring { y: 0.05, radius: 0.05 }], 7u32, math.Mat4.IDENTITY, foot)
+    m.lathe([Ring { y: 0.05, radius: 0.05 }, Ring { y: 0.1, radius: 0.035 }, Ring { y: 0.2, radius: 0.008 }], 7u32, math.Mat4.IDENTITY, top)
+    m
+}

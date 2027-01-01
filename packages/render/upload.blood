@@ -31,6 +31,15 @@ priv fn load(mut r: Renderer, mut f: Frame) {
     let beacon = beacon_mesh()
     f.create_buffer(BUFFER_BEACON, beacon.data())
     r.beacon_vertices = beacon.vertices
+    let shoal = shoal_mesh()
+    f.create_buffer(BUFFER_SHOAL, shoal.data())
+    r.shoal_vertices = shoal.vertices
+    let float = float_mesh()
+    f.create_buffer(BUFFER_FLOAT, float.data())
+    r.float_vertices = float.vertices
+    let wheel = wheel_mesh()
+    f.create_buffer(BUFFER_WHEEL, wheel.data())
+    r.wheel_vertices = wheel.vertices
 
     let trees = inkvale.content.TREE_KINDS
     for k in 0..trees.len() {
@@ -66,6 +75,9 @@ priv fn load_place(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
     let garden = garden_mesh(world)
     f.create_buffer(BUFFER_GARDEN, garden.data())
     r.garden_vertices = garden.vertices
+    let water = water_mesh(world)
+    f.create_buffer(BUFFER_WATER, water.data())
+    r.water_vertices = water.vertices
 
     let trees = inkvale.content.TREE_KINDS
     for k in 0..trees.len() {

@@ -51,13 +51,19 @@ pub enum Quest {
     TrueBlue
     HollowInk
     HollowPaint
+    StillWater
+    FirstCatch
+    TroutSupper
+    BrookInk
+    BrookPaint
 }
 
 /// Every quest. A villager offers theirs in this order.
-pub const QUESTS: [Quest; 14] = [
+pub const QUESTS: [Quest; 19] = [
     .FirstLines, .MeadowGives, .SteadyHand, .InkSurvey, .ColourReturns, .PosyDesk,
     .SeedsRemember, .WaterMorning, .BetterCan, .PeasPot,
     .HollowWelcome, .TrueBlue, .HollowInk, .HollowPaint,
+    .StillWater, .FirstCatch, .TroutSupper, .BrookInk, .BrookPaint,
 ]
 
 pub fn Quest.index(quest: Quest) -> u64 {
@@ -76,6 +82,11 @@ pub fn Quest.index(quest: Quest) -> u64 {
         .TrueBlue => 11,
         .HollowInk => 12,
         .HollowPaint => 13,
+        .StillWater => 14,
+        .FirstCatch => 15,
+        .TroutSupper => 16,
+        .BrookInk => 17,
+        .BrookPaint => 18,
     }
 }
 
@@ -96,6 +107,11 @@ pub fn Quest.key(quest: Quest) -> str {
         .TrueBlue => "true-blue",
         .HollowInk => "hollow-ink",
         .HollowPaint => "hollow-paint",
+        .StillWater => "still-water",
+        .FirstCatch => "first-catch",
+        .TroutSupper => "trout-supper",
+        .BrookInk => "brook-ink",
+        .BrookPaint => "brook-paint",
     }
 }
 
@@ -105,6 +121,7 @@ pub fn Quest.giver(quest: Quest) -> Who {
         .FirstLines | .MeadowGives | .SteadyHand | .InkSurvey | .ColourReturns | .PosyDesk => .Maren,
         .SeedsRemember | .WaterMorning | .BetterCan | .PeasPot => .Bram,
         .HollowWelcome | .TrueBlue | .HollowInk | .HollowPaint => .Sidonie,
+        .StillWater | .FirstCatch | .TroutSupper | .BrookInk | .BrookPaint => .Tomas,
     }
 }
 
@@ -126,6 +143,13 @@ pub fn Quest.after(quest: Quest) -> Vec<Quest> {
         .TrueBlue => [.HollowWelcome],
         .HollowInk => [.TrueBlue],
         .HollowPaint => [.HollowInk],
+        // The way to Mill Brook opens when Hollow is inked.
+        .StillWater => [.HollowInk],
+        .FirstCatch => [.StillWater],
+        .TroutSupper => [.FirstCatch],
+        .BrookInk => [.FirstCatch],
+        // The water's colours need the blue, which Sidonie teaches.
+        .BrookPaint => [.BrookInk, .TrueBlue],
     }
 }
 
@@ -142,13 +166,22 @@ pub enum Ask {
     RoseOnCan
 }
 
+/// Something a quest's giver hands over or gives that is not an item.
+@derive(Copy, Eq, Show)
+pub enum Tool {
+    /// A plain watering can.
+    Can
+    /// A reed fishing rod.
+    Rod
+}
+
 /// Something a quest gives.
 @derive(Copy, Eq, Show)
 pub enum Grant {
     Items { item: Item, count: u32 }
     Teach { recipe: Recipe }
-    /// A plain watering can, for a traveller who has none.
-    Can
+    /// A tool, for a traveller who has none of its kind.
+    Tool { tool: Tool }
     Friendship { points: u32 }
 }
 
@@ -168,13 +201,19 @@ pub fn Quest.asks(quest: Quest) -> Vec<Ask> {
         .TrueBlue => [.Bring { item: .Woad, count: 3u32 }],
         .HollowInk => [.Drawn { place: .Hollow, stage: .Ink }],
         .HollowPaint => [.Drawn { place: .Hollow, stage: .Paint }],
+        .StillWater => [],
+        .FirstCatch => [.Bring { item: .Minnow, count: 2u32 }],
+        .TroutSupper => [.Bring { item: .Trout, count: 2u32 }],
+        .BrookInk => [.Drawn { place: .MillBrook, stage: .Ink }],
+        .BrookPaint => [.Drawn { place: .MillBrook, stage: .Paint }],
     }
 }
 
 /// What the traveller is handed when the quest begins: what it takes to do it.
 pub fn Quest.hands_over(quest: Quest) -> Vec<Grant> {
     match quest {
-        .SeedsRemember => [.Can, .Items { item: .RadishSeed, count: 3u32 }],
+        .SeedsRemember => [.Tool(.Can), .Items { item: .RadishSeed, count: 3u32 }],
+        .FirstCatch => [.Tool(.Rod)],
         .PosyDesk => [.Teach(.Posy)],
         .BetterCan => [.Teach(.CanRose)],
         _ => [],
@@ -198,6 +237,11 @@ pub fn Quest.rewards(quest: Quest) -> Vec<Grant> {
         .TrueBlue => [.Teach(.BluePigment), .Friendship(5u32)],
         .HollowInk => [.Friendship(10u32)],
         .HollowPaint => [.Friendship(20u32)],
+        .StillWater => [.Friendship(5u32)],
+        .FirstCatch => [.Friendship(5u32)],
+        .TroutSupper => [.Items { item: .Twine, count: 2u32 }, .Friendship(10u32)],
+        .BrookInk => [.Friendship(10u32)],
+        .BrookPaint => [.Friendship(20u32)],
     }
 }
 

@@ -105,11 +105,78 @@ priv fn add_racks(mut m: Mesh, place: math.Mat4) {
     }
 }
 
-priv fn add_fixture(mut m: Mesh, world: inkvale.sim.World, fixed: inkvale.content.Fixed) {
+/// The mill: a stone foot, a timber upper floor under a pitched roof, and the axle its
+/// wheel turns on, which sticks out of the +x side.
+priv fn add_mill(mut m: Mesh, place: math.Mat4) {
+    let stone = Paint { color: rgb(0.80, 0.77, 0.70), ink: INK_STONE }
+    let timber = Paint { color: WOOD, ink: INK_WOOD }
+    let dark = Paint { color: DARK_WOOD, ink: INK_WOOD }
+    let roof = Paint { color: rgb(0.62, 0.36, 0.30), ink: INK_CLOTH }
+    m.slab(rgb(1.7, 0.9, 1.4), moved(place, 0.0, 0.9, 0.0), stone)
+    m.slab(rgb(1.78, 0.75, 1.48), moved(place, 0.0, 2.55, 0.0), timber)
+    // Two slopes meeting at the ridge, which runs along x.
+    for side in [-1.0f32, 1.0f32] {
+        let slope = moved(place, 0.0, 3.85, side * 0.82).mul(math.Mat4.from_rotation_x(side * 0.72))
+        m.slab(rgb(1.95, 0.05, 1.12), slope, roof)
+    }
+    m.slab(rgb(0.36, 0.62, 0.03), moved(place, -0.5, 0.62, 1.41), dark)
+    m.slab(rgb(0.22, 0.22, 0.03), moved(place, 0.8, 2.6, 1.49), dark)
+    let axle = moved(place, 1.7, MILL_AXLE_M, 0.0).mul(math.Mat4.from_rotation_z(-1.5708))
+    m.lathe([Ring { y: 0.0, radius: 0.09 }, Ring { y: 0.75, radius: 0.09 }], 6u32, axle, dark)
+}
+
+/// How high the mill's axle is above its foot, and how far out its wheel hangs.
+priv const MILL_AXLE_M: f32 = 1.25
+priv const MILL_WHEEL_OUT_M: f32 = 2.25
+
+/// A mill wheel standing on its rim, its axle along x through the origin: two rims,
+/// eight spokes and eight paddles.
+pub fn wheel_mesh() -> Mesh {
+    let m = Mesh.new()
+    let dark = Paint { color: DARK_WOOD, ink: INK_WOOD }
+    let paddle = Paint { color: WOOD, ink: INK_WOOD }
+    let radius = 1.15
+    for blade in 0..8u32 {
+        let turn = math.Mat4.from_rotation_x(std.f32.TAU * blade.to_f32() / 8.0)
+        m.slab(rgb(0.03, radius * 0.5, 0.035), turn.mul(math.Mat4.from_translation(rgb(0.0, radius * 0.5, 0.0))), dark)
+        m.slab(rgb(0.24, 0.03, 0.2), turn.mul(math.Mat4.from_translation(rgb(0.0, radius, 0.0))), paddle)
+        // A length of each rim, from this spoke towards the next.
+        let chord = turn.mul(math.Mat4.from_rotation_x(std.f32.TAU / 16.0)).mul(math.Mat4.from_translation(rgb(0.0, radius * 0.92, 0.0)))
+        for side in [-0.2f32, 0.2f32] {
+            m.slab(rgb(0.025, 0.03, radius * 0.39), chord.mul(math.Mat4.from_translation(rgb(side, 0.0, 0.0))), dark)
+        }
+    }
+    m
+}
+
+/// Where the wheel of the place's mill hangs, turned by `angle`; none where there is
+/// no mill.
+pub fn wheel_place(world: inkvale.sim.World, angle: f32) -> Option<math.Mat4> {
+    for fixed in world.zone.fixtures {
+        if fixed.what != .Mill { continue }
+        let mill = standing(world, fixed.at, fixture_turn(fixed))
+        return .Some(moved(mill, MILL_WHEEL_OUT_M, MILL_AXLE_M, 0.0).mul(math.Mat4.from_rotation_x(angle)))
+    }
+    .None
+}
+
+/// Which way a fixture is turned.
+priv fn fixture_turn(fixed: inkvale.content.Fixed) -> f32 {
     match fixed.what {
         // The house looks at the middle of the place.
-        .House => add_house_ruin(mut m, standing(world, fixed.at, outward(fixed.at) + 3.1416)),
-        .Racks => add_racks(mut m, standing(world, fixed.at, outward(fixed.at) + 1.5708)),
+        .House => outward(fixed.at) + 3.1416,
+        .Racks => outward(fixed.at) + 1.5708,
+        // The mill's wheel side looks at the middle, where the pond is.
+        .Mill => outward(fixed.at) + 1.5708,
+    }
+}
+
+priv fn add_fixture(mut m: Mesh, world: inkvale.sim.World, fixed: inkvale.content.Fixed) {
+    let place = standing(world, fixed.at, fixture_turn(fixed))
+    match fixed.what {
+        .House => add_house_ruin(mut m, place),
+        .Racks => add_racks(mut m, place),
+        .Mill => add_mill(mut m, place),
     }
 }
 

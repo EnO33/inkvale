@@ -142,7 +142,8 @@ test "a game is put back in the place it was saved in, as it was" {
 
 test "whatever way a traveller wanders between places, they stand somewhere allowed" (seed: u64, mut random: std.Tape) {
     let world = World.new()
-    world.stage = .Ink
+    // Every way is open.
+    for place in inkvale.content.PLACES { world.set_page(place, Away { stage: .Ink }) }
     for _ in 0..40u32 {
         let exits = world.zone.exits
         let exit = exits[random.pick(exits.len())]

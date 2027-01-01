@@ -6,6 +6,7 @@ priv fn english_place(place: inkvale.content.Place) -> str {
     match place {
         .Meadow => "The Meadow",
         .Hollow => "Hollow",
+        .MillBrook => "Mill Brook",
     }
 }
 
@@ -13,6 +14,7 @@ priv fn english_place_in_sentence(place: inkvale.content.Place) -> str {
     match place {
         .Meadow => "the Meadow",
         .Hollow => "Hollow",
+        .MillBrook => "Mill Brook",
     }
 }
 
@@ -21,6 +23,7 @@ priv fn english_skill(skill: inkvale.content.Skill) -> str {
         .Foraging => "Foraging",
         .Farming => "Farming",
         .Crafting => "Crafting",
+        .Fishing => "Fishing",
     }
 }
 
@@ -34,6 +37,8 @@ priv fn english_bonus(skill: inkvale.content.Skill, level: u32) -> str {
         (.Farming, 3u32) => ": every harvest gives one more",
         (.Crafting, 2u32) => ": twine comes by the pair",
         (.Crafting, 3u32) => ": ink comes by the pair",
+        (.Fishing, 2u32) => ": a bite lasts longer",
+        (.Fishing, 3u32) => ": shoals come back sooner",
         _ => "",
     }
 }
@@ -59,6 +64,9 @@ priv fn english_item(item: inkvale.content.Item, plural: bool) -> str {
         .Posy => if plural { "posies" } else { "posy" },
         .Woad => if plural { "woad leaves" } else { "woad leaf" },
         .BluePigment => if plural { "pans of woad blue" } else { "pan of woad blue" },
+        .Minnow => if plural { "minnows" } else { "minnow" },
+        .Trout => "brook trout",
+        .Carp => "mirror carp",
     }
 }
 

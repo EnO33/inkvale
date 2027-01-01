@@ -59,9 +59,13 @@ priv fn grant(mut w: World, who: inkvale.content.Who, given: inkvale.content.Gra
             events.push(Event.Gained { item, count })
         }
         .Teach(recipe) => if w.learn(recipe) { events.push(Event.Learned(recipe)) },
-        .Can => if w.can == .Missing {
+        .Tool(.Can) => if w.can == .Missing {
             w.can = .Plain
             events.push(Event.CanGiven)
+        },
+        .Tool(.Rod) => if w.rod == .Missing {
+            w.rod = .Reed
+            events.push(Event.RodGiven)
         },
         .Friendship(points) => befriend(mut w, who.index(), points, mut events),
     }
@@ -109,7 +113,7 @@ priv fn top_up(mut w: World, quest: inkvale.content.Quest, mut events: Vec<Event
             _ => .None,
         }
         let .Some(need) = short else { continue }
-        grant(mut w, quest.giver(), .Can, mut events)
+        grant(mut w, quest.giver(), .Tool(.Can), mut events)
         grant(mut w, quest.giver(), .Items { item: need.item, count: need.count }, mut events)
     }
 }

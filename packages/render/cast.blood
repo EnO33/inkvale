@@ -71,6 +71,28 @@ priv fn add_sidonie(mut m: Mesh) {
     m.slab(rgb(0.03, 0.09, 0.008), math.Mat4.from_translation(rgb(0.02, 1.46, -0.15)).mul(math.Mat4.from_rotation_x(0.25)), scarf)
 }
 
+/// Tomas: lanky, in a long waxed coat the colour of reeds, a wide flat hat, and his rod
+/// across his back, its tip well above his head.
+priv fn add_tomas(mut m: Mesh) {
+    let coat = Paint { color: rgb(0.50, 0.56, 0.44), ink: INK_COAT }
+    let flatten = math.Mat4.from_scale(rgb(1.0, 1.0, 0.74))
+    m.lathe(
+        [
+            Ring { y: 0.5, radius: 0.24 }, Ring { y: 0.95, radius: 0.19 }, Ring { y: 1.28, radius: 0.2 },
+            Ring { y: 1.40, radius: 0.17 }, Ring { y: 1.47, radius: 0.07 },
+        ],
+        10u32, flatten, coat,
+    )
+    let skin = Paint { color: rgb(0.88, 0.70, 0.56), ink: INK_SKIN }
+    m.blob(Blob { centre: rgb(0.0, 1.61, 0.01), radii: rgb(0.105, 0.135, 0.11), bands: 5u32, sides: 8u32 }, skin)
+    let hat = Paint { color: rgb(0.66, 0.60, 0.46), ink: INK_HAT }
+    m.lathe([Ring { y: 1.70, radius: 0.27 }, Ring { y: 1.715, radius: 0.27 }], 12u32, math.Mat4.IDENTITY, hat)
+    m.lathe([Ring { y: 1.715, radius: 0.125 }, Ring { y: 1.80, radius: 0.115 }, Ring { y: 1.81, radius: 0.04 }], 9u32, math.Mat4.IDENTITY, hat)
+    let rod = Paint { color: rgb(0.78, 0.68, 0.44), ink: INK_BAG }
+    let across = math.Mat4.from_translation(rgb(0.02, 0.7, -0.2)).mul(math.Mat4.from_rotation_z(-0.3))
+    m.lathe([Ring { y: 0.0, radius: 0.022 }, Ring { y: 1.9, radius: 0.008 }], 5u32, across, rod)
+}
+
 /// The colours of a villager's legs and arms.
 @derive(Copy)
 priv struct Limbs {
@@ -85,6 +107,8 @@ priv fn limbs_of(who: inkvale.content.Who) -> Limbs {
         .Maren => Limbs { trousers: rgb(0.34, 0.34, 0.40), boots: rgb(0.30, 0.24, 0.22), sleeves: rgb(0.40, 0.48, 0.60), hands: SKIN },
         .Bram => Limbs { trousers: rgb(0.52, 0.42, 0.32), boots: rgb(0.36, 0.28, 0.22), sleeves: rgb(0.43, 0.51, 0.33), hands: rgb(0.90, 0.72, 0.58) },
         .Sidonie => Limbs { trousers: rgb(0.62, 0.38, 0.36), boots: rgb(0.34, 0.26, 0.24), sleeves: rgb(0.90, 0.86, 0.78), hands: rgb(0.38, 0.48, 0.74) },
+        // Waders: the boots go all the way up.
+        .Tomas => Limbs { trousers: rgb(0.34, 0.36, 0.32), boots: rgb(0.34, 0.36, 0.32), sleeves: rgb(0.50, 0.56, 0.44), hands: rgb(0.88, 0.70, 0.56) },
     }
 }
 
@@ -95,6 +119,7 @@ pub fn villager_mesh(who: inkvale.content.Who) -> (Mesh, FigureParts) {
         .Maren => add_maren(mut m),
         .Bram => add_bram(mut m),
         .Sidonie => add_sidonie(mut m),
+        .Tomas => add_tomas(mut m),
     }
     let body = span_after(m, 0u32)
     let limbs = limbs_of(who)
@@ -111,5 +136,6 @@ pub fn villager_build(who: inkvale.content.Who) -> Build {
         .Maren => Build { wide: 0.92, tall: 1.08 },
         .Bram => Build { wide: 1.2, tall: 0.96 },
         .Sidonie => Build { wide: 1.04, tall: 1.0 },
+        .Tomas => Build { wide: 0.88, tall: 1.13 },
     }
 }

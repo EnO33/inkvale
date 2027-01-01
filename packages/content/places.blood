@@ -6,15 +6,17 @@ namespace inkvale.content
 pub enum Place {
     Meadow
     Hollow
+    MillBrook
 }
 
-pub const PLACES: [Place; 2] = [.Meadow, .Hollow]
+pub const PLACES: [Place; 3] = [.Meadow, .Hollow, .MillBrook]
 
 /// The place's position in `PLACES`.
 pub fn Place.index(place: Place) -> u64 {
     match place {
         .Meadow => 0,
         .Hollow => 1,
+        .MillBrook => 2,
     }
 }
 
@@ -23,6 +25,7 @@ pub fn Place.key(place: Place) -> str {
     match place {
         .Meadow => "meadow",
         .Hollow => "hollow",
+        .MillBrook => "mill-brook",
     }
 }
 
@@ -61,6 +64,7 @@ pub fn Place.zone(place: Place) -> Zone {
             garden: .Some(Spot { x: 4600i32, z: -2400i32 }),
             exits: [Exit { to: .Hollow, at: Spot { x: 5700i32, z: 2900i32 }, needs: .Meadow }],
             fixtures: [],
+            pond: .None,
         },
         // The village: a wide trodden green among a few old trees.
         .Hollow => Zone {
@@ -80,11 +84,37 @@ pub fn Place.zone(place: Place) -> Zone {
             easel: Spot { x: 1500i32, z: 6500i32 },
             bench: .Some(Spot { x: 5400i32, z: 3400i32 }),
             garden: .None,
-            exits: [Exit { to: .Meadow, at: Spot { x: -7600i32, z: -4200i32 }, needs: .Meadow }],
+            exits: [
+                Exit { to: .Meadow, at: Spot { x: -7600i32, z: -4200i32 }, needs: .Meadow },
+                Exit { to: .MillBrook, at: Spot { x: 7400i32, z: 6400i32 }, needs: .Hollow },
+            ],
             fixtures: [
                 Fixed { what: .House, at: Spot { x: -5000i32, z: 5600i32 } },
                 Fixed { what: .Racks, at: Spot { x: 7200i32, z: -600i32 } },
             ],
+            pond: .None,
+        },
+        // A mill pond in a wide water meadow, reeds all round it.
+        .MillBrook => Zone {
+            seed: 20270303u64,
+            cells: 56u32,
+            cell_mm: 1500i32,
+            relief_mm: 3400i32,
+            clearing_mm: 19000i32,
+            walk_mm: 34000i32,
+            ground: .Grass,
+            trees: 34u32,
+            tree_gap_mm: 4400i32,
+            tree_kinds: [.Birch, .Oak, .Pine],
+            plants: 40u32,
+            plant_gap_mm: 2400i32,
+            plant_kinds: [.Reeds, .Bramble, .MintPatch, .Stones],
+            easel: Spot { x: -4200i32, z: -3000i32 },
+            bench: .None,
+            garden: .None,
+            exits: [Exit { to: .Hollow, at: Spot { x: -2600i32, z: -7200i32 }, needs: .Hollow }],
+            fixtures: [Fixed { what: .Mill, at: Spot { x: 11200i32, z: 1200i32 } }],
+            pond: .Some(Pond { at: Spot { x: 0i32, z: 7200i32 }, radius_mm: 8600i32, depth_mm: 2200i32, wade_mm: 6400i32 }),
         },
     }
 }
@@ -133,7 +163,7 @@ pub fn Place.cost(place: Place, stage: Stage) -> Vec<Need> {
         .Pencil => [],
         .Ink => match place {
             .Meadow => [Need { item: .Ink, count: 2u32 }],
-            .Hollow => [Need { item: .Ink, count: 3u32 }],
+            .Hollow | .MillBrook => [Need { item: .Ink, count: 3u32 }],
         },
         .Paint => match place {
             .Meadow => [
@@ -146,8 +176,23 @@ pub fn Place.cost(place: Place, stage: Stage) -> Vec<Need> {
                 Need { item: .YellowPigment, count: 1u32 },
                 Need { item: .RedPigment, count: 1u32 },
             ],
+            .MillBrook => [
+                Need { item: .BluePigment, count: 2u32 },
+                Need { item: .GreenPigment, count: 2u32 },
+            ],
         },
     }
+}
+
+/// The place where a kind of fish swims, if any, and whether it keeps to the deep water.
+pub fn Item.swims_in(fish: Item) -> Option<Place> {
+    for place in PLACES {
+        let .Some(pond) = place.zone().pond else { continue }
+        for swim in pond.shoals() {
+            if swim.fish == fish { return .Some(place) }
+        }
+    }
+    .None
 }
 
 /// A place where a kind of wild plant grows, if any does: `near` when it grows there.

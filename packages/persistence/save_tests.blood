@@ -61,9 +61,9 @@ test "a game survives being saved and loaded" {
 
 test "a new game is written as this text, which every later version must still read" {
     let text = encode_world(meadow())
-    assert text.starts_with("{\"version\":6,\"tick\":0,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{\"meadow\":{\"seed\":20270101,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[0,0,")
-    assert text.contains(",0]},\"hollow\":{\"seed\":20270202,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[]}},\"can\":\"none\",\"plots\":[null,null,null,null,null,null],\"recipes\":[],")
-    assert text.ends_with("\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"sidonie\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"quests\":{}}")
+    assert text.starts_with("{\"version\":7,\"tick\":0,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{\"meadow\":{\"seed\":20270101,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[0,0,")
+    assert text.contains(",0],\"shoals\":[]},\"hollow\":{\"seed\":20270202,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[]},\"mill-brook\":{\"seed\":20270303,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[]}},\"can\":\"none\",\"rod\":\"none\",\"plots\":[null,null,null,null,null,null],\"recipes\":[],")
+    assert text.ends_with("\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"sidonie\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"tomas\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"quests\":{}}")
 }
 
 test "a save of the first version is read as it was written" {
@@ -154,7 +154,7 @@ test "plants saved in another zone are not mistaken for this one's" {
 }
 
 test "a save from a later version is refused as newer" {
-    assert load_refusal("{\"version\":7,\"whatever\":true}") == .Some(.Newer)
+    assert load_refusal("{\"version\":8,\"whatever\":true}") == .Some(.Newer)
 }
 
 test "text that is not a save is refused" {
@@ -251,4 +251,36 @@ test "saves from before there were places load in the Meadow, with Hollow a sket
     let w = restore(text)?
     assert w.place == .Meadow && w.stage == .Ink && w.nodes[0].ripe_at == 600
     assert w.stage_of(.Hollow) == .Pencil && w.page(.Hollow).ripe_at.is_empty()
+}
+
+test "a save of the seventh version is read as it was written" {
+    let text = "{\"version\":7,\"tick\":900,\"place\":\"mill-brook\",\"player\":{\"x\":-3000,\"z\":-3000,\"face_x\":0,\"face_z\":1000,\"walked\":7},\"bag\":{\"trout\":2},\"places\":{\"mill-brook\":{\"seed\":20270303,\"stage\":\"ink\",\"restored_at\":800,\"plants\":[],\"shoals\":[0,4000,0,0,0,0,0,0,5000]}},\"can\":\"none\",\"rod\":\"long\",\"plots\":[],\"recipes\":[],\"skills\":{\"fishing\":6},\"villagers\":{},\"quests\":{}}"
+    let w = restore(text)?
+    assert w.place == .MillBrook && w.rod == .Long && w.line == .None
+    assert w.shoals[1].ready_at == 4000 && w.shoals[8].ready_at == 5000 && w.shoals[0].ready(w.tick)
+    assert w.bag.count(.Trout) == 2u32 && w.skills.level(.Fishing) == 2u32
+}
+
+test "a seventh-version save with a rod the game does not know is refused" {
+    let text = "{\"version\":7,\"tick\":0,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{},\"can\":\"none\",\"rod\":\"harpoon\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"quests\":{}}"
+    assert load_refusal(text) == .Some(.Unreadable)
+    assert load_refusal(text.replace("harpoon", "reed")) == .None
+}
+
+test "saves from before there was fishing load without a rod, and every shoal bites" {
+    let text = "{\"version\":6,\"tick\":900,\"place\":\"hollow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{\"hollow\":{\"seed\":20270202,\"stage\":\"ink\",\"restored_at\":800,\"plants\":[]}},\"can\":\"plain\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"quests\":{}}"
+    let w = restore(text)?
+    assert w.rod == .Missing && w.place == .Hollow && w.page(.MillBrook).shoals_at.is_empty()
+}
+
+test "a line in the water is not saved: loading brings it in" {
+    let w = meadow()
+    for place in inkvale.content.PLACES { w.set_page(place, inkvale.sim.Away { stage: .Ink }) }
+    w.settle_in(.MillBrook, inkvale.sim.Player {})
+    w.rod = .Reed
+    let bank = w.bank(0)
+    w.put_player(inkvale.sim.Player { x: bank.x, z: bank.z })
+    assert w.apply(.Cast(0)) == [inkvale.sim.Event.LineCast]
+    let after = restore(encode_world(w))?
+    assert after.line == .None && after.rod == .Reed && after.player.x == w.player.x
 }

@@ -77,11 +77,13 @@ pub fn Intent.clamped(i: Intent) -> Intent {
 /// What is kept of a place while the traveller is elsewhere. Its ground, trees and
 /// where its plants stand grow again from its seed on arrival.
 pub struct Away {
-    pub stage: inkvale.content.Stage
-    pub restored_at: u64
+    pub stage: inkvale.content.Stage = .Pencil
+    pub restored_at: u64 = 0
     /// When each plant of the place can next be picked, in the order they are scattered
     /// in; empty before the first visit, when everything is ripe.
-    pub ripe_at: Vec<u64>
+    pub ripe_at: Vec<u64> = []
+    /// When each shoal of the place bites again, in the order of its pond's shoals.
+    pub shoals_at: Vec<u64> = []
 }
 
 /// Everything that exists: the place the traveller is in, in full, and what goes with
@@ -96,6 +98,8 @@ pub struct World {
     /// player to touch both at once.
     pub solids: Vec<Solid>
     pub nodes: Vec<Node>
+    /// The shoals of this place's pond, if it has one.
+    pub shoals: Vec<Shoal>
     /// How far the drawing of this place has come, and the tick it last advanced at.
     pub stage: inkvale.content.Stage
     pub restored_at: u64
@@ -108,6 +112,9 @@ pub struct World {
     pub player: Player
     pub bag: Bag
     pub can: Can
+    pub rod: Rod
+    /// The line the traveller has in the water, if any.
+    pub line: Option<Line>
     /// Which recipes the traveller knows, in the order of `inkvale.content.RECIPES`.
     pub known: Vec<bool>
     pub skills: Skills
@@ -124,13 +131,14 @@ pub fn World.new() -> World {
     let solids = solids_of(zone, trees)
     let nodes = scatter(zone, solids)
     let away: Vec<Away> = []
-    for _ in inkvale.content.PLACES { away.push(Away { stage: .Pencil, restored_at: 0, ripe_at: [] }) }
+    for _ in inkvale.content.PLACES { away.push(Away {}) }
     World {
         place,
         terrain: Terrain.generate(zone),
         trees,
         solids,
         nodes,
+        shoals: shoals_of(zone),
         stage: .Pencil,
         restored_at: 0,
         away,
@@ -140,6 +148,8 @@ pub fn World.new() -> World {
         player: Player {},
         bag: Bag.new(),
         can: .Missing,
+        rod: .Missing,
+        line: .None,
         known: Vec.filled(inkvale.content.RECIPES.len(), false),
         skills: Skills.new(),
         quests: Vec.filled(inkvale.content.QUESTS.len(), Progress.Waiting),
@@ -157,6 +167,8 @@ priv fn solids_of(zone: inkvale.content.Zone, trees: Vec<Tree>) -> Vec<Solid> {
     if zone.bench is .Some(bench) { solids.push(Solid { x: bench.x, z: bench.z, radius: PROP_RADIUS_MM }) }
     for exit in zone.exits { solids.push(Solid { x: exit.at.x, z: exit.at.z, radius: POST_RADIUS_MM }) }
     for fixed in zone.fixtures { solids.push(Solid { x: fixed.at.x, z: fixed.at.z, radius: fixed.what.radius_mm() }) }
+    // The deep water of a pond: the traveller wades in as far as its edge.
+    if zone.pond is .Some(pond) { solids.push(Solid { x: pond.at.x, z: pond.at.z, radius: pond.wade_mm - PLAYER_RADIUS_MM }) }
     solids
 }
 
@@ -218,8 +230,11 @@ pub fn World.step(mut w: World, intent: Intent) {
     let strength = distance(push.dx.to_i64(), push.dz.to_i64()).to_i32()
     if strength == 0i32 {
         w.player.moving = false
+        nibble(mut w)
         return
     }
+    // Walking off brings the line in.
+    w.line = .None
     let from = w.player
     let (x, z) = settle(w, from.x + push.dx * RUN_MM_PER_TICK / FULL, from.z + push.dz * RUN_MM_PER_TICK / FULL)
     let (face_x, face_z) = towards(push.dx, push.dz)

@@ -44,11 +44,8 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         can_skip_intro: s.world.in_introduction(),
         hint: !s.walked,
         context_lost: s.context_lost,
-        action: match s.target {
-            .Some(target) => match s.world.offer(target) {
-                .Some(offer) => .Some(offer_text(offer)),
-                .None => .None,
-            },
+        action: match offered(s.world, s.target) {
+            .Some(offer) => .Some(offer_text(offer)),
             .None => .None,
         },
         notices: s.notices.texts(),
