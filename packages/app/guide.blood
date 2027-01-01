@@ -46,7 +46,7 @@ priv fn doing_text(doing: inkvale.sim.Doing) -> inkvale.i18n.Text {
         .Water => .GoalWater,
         .Harvest(crop) => .Harvest(crop),
         .Wait(crop) => .GoalWait(crop),
-        .Restore(stage) => .GoalRestore(stage),
+        .Restore { place, stage } => .GoalRestore { place, stage },
     }
 }
 
@@ -69,7 +69,26 @@ priv fn pointer(s: State) -> Option<inkvale.ui.Pointer> {
         way: if far <= AT_HAND_M { inkvale.ui.HERE } else { way_to(dx, dz, s.camera.yaw) },
         metres: std.f32.floor(far + 0.5).to_u32(),
         doing: doing_text(goal.doing),
+        elsewhere: if goal.place == s.world.place { .None } else { .Some(goal.place) },
     })
+}
+
+/// Every place as the map shows it.
+priv fn map(s: State) -> Vec<inkvale.ui.Mapped> {
+    let goal = s.world.goal()
+    let mapped: Vec<inkvale.ui.Mapped> = []
+    for place in inkvale.content.PLACES {
+        mapped.push(inkvale.ui.Mapped {
+            place,
+            stage: s.world.stage_of(place),
+            here: place == s.world.place,
+            goal: match goal {
+                .Some(goal) => goal.place == place,
+                .None => false,
+            },
+        })
+    }
+    mapped
 }
 
 /// Every quest that has begun, with how much of what it asks to be brought is in the bag.

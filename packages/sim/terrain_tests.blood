@@ -1,13 +1,13 @@
 namespace inkvale.sim
 
 priv fn ground() -> Terrain {
-    Terrain.generate(inkvale.content.MEADOW)
+    Terrain.generate(inkvale.content.Place.Meadow.zone())
 }
 
 test "the clearing is level" {
     let terrain = ground()
     let centre = terrain.height_at(0i32, 0i32)
-    let reach = inkvale.content.MEADOW.clearing_mm / 2i32
+    let reach = inkvale.content.Place.Meadow.zone().clearing_mm / 2i32
     assert terrain.height_at(reach, 0i32) == centre
     assert terrain.height_at(0i32, -reach) == centre
     assert terrain.height_at(-reach / 2i32, reach / 2i32) == centre
@@ -36,8 +36,8 @@ test "the hills use most of the zone's relief" {
         }
     }
     assert lowest >= 0i32
-    assert highest <= inkvale.content.MEADOW.relief_mm
-    assert highest - lowest > inkvale.content.MEADOW.relief_mm / 2i32
+    assert highest <= inkvale.content.Place.Meadow.zone().relief_mm
+    assert highest - lowest > inkvale.content.Place.Meadow.zone().relief_mm / 2i32
 }
 
 test "the height at a corner is the corner's height" {

@@ -1,37 +1,20 @@
-/// What the renderer sends to the GPU once: programs, meshes, the paper, and where
-/// every tree and plant stands. Plants are sent again when what is ripe changes.
+/// What the renderer sends to the GPU: once, the programs, the paper and the meshes of
+/// everything that looks the same everywhere; on arriving in a place, its ground, its
+/// props and where its trees and plants stand. Plants are sent again when what is ripe
+/// changes.
 namespace inkvale.render
 
-/// Uploads everything that never changes: programs, meshes, tree instances and paper.
-priv fn load(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+/// Uploads everything that is the same in every place: programs, the paper, and the
+/// meshes of people, trees, plants, crops and marks.
+priv fn load(mut r: Renderer, mut f: Frame) {
     f.create_program(PROGRAM_SCENE, SCENE_VERT, SCENE_FRAG)
     f.create_program(PROGRAM_SHADOW, SCENE_VERT, SHADOW_FRAG)
     f.create_frag_program(PROGRAM_INK, INK_FRAG)
     f.create_texture_rgba(TEXTURE_PAPER, PAPER_PX, PAPER_PX, paint_paper(), Sampling { repeat: true })
 
-    let ground = ground_mesh(world)
-    f.create_buffer(BUFFER_GROUND, ground.data())
-    r.ground_vertices = ground.vertices
-
     let (figure, parts) = figure_mesh()
     f.create_buffer(BUFFER_FIGURE, figure.data())
     r.figure = parts
-
-    let one = std.bytes.Bytes.new()
-    push_instance(mut one, math.Vec3.ZERO, 1.0, [0.0; 4])
-    f.create_buffer(BUFFER_ONE, one.view_of())
-
-    let props = props_mesh(world)
-    f.create_buffer(BUFFER_PROPS, props.data())
-    r.props_vertices = props.vertices
-    let mark = mark_mesh()
-    f.create_buffer(BUFFER_MARK, mark.data())
-    r.mark_vertices = mark.vertices
-    let beacon = beacon_mesh()
-    f.create_buffer(BUFFER_BEACON, beacon.data())
-    r.beacon_vertices = beacon.vertices
-    load_plants(mut r, mut f, world)
-    load_garden(mut r, mut f, world)
     r.cast = []
     for who in inkvale.content.VILLAGERS {
         let (mesh, parts) = villager_mesh(who)
@@ -39,16 +22,62 @@ priv fn load(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
         r.cast.push(parts)
     }
 
-    let kinds = inkvale.content.TREE_KINDS
-    for k in 0..kinds.len() {
-        let mesh = tree_mesh(kinds[k])
+    let one = std.bytes.Bytes.new()
+    push_instance(mut one, math.Vec3.ZERO, 1.0, [0.0; 4])
+    f.create_buffer(BUFFER_ONE, one.view_of())
+    let mark = mark_mesh()
+    f.create_buffer(BUFFER_MARK, mark.data())
+    r.mark_vertices = mark.vertices
+    let beacon = beacon_mesh()
+    f.create_buffer(BUFFER_BEACON, beacon.data())
+    r.beacon_vertices = beacon.vertices
+
+    let trees = inkvale.content.TREE_KINDS
+    for k in 0..trees.len() {
+        let mesh = tree_mesh(trees[k])
         f.create_buffer(BUFFER_TREES + k.to_u32(), mesh.data())
         r.tree_vertices[k] = mesh.vertices
+    }
+    let plants = inkvale.content.PLANTS
+    for k in 0..plants.len() {
+        let mesh = plant_mesh(plants[k])
+        f.create_buffer(BUFFER_PLANT_STAND + k.to_u32(), mesh.stand.data())
+        f.create_buffer(BUFFER_PLANT_PICK + k.to_u32(), mesh.pick.data())
+        r.plant_stand[k] = mesh.stand.vertices
+        r.plant_pick[k] = mesh.pick.vertices
+    }
+    load_crops(mut r, mut f)
+    r.loaded = true
+}
+
+/// Uploads the place the traveller is in: its ground, its props, its garden beds, and
+/// where its trees and plants stand.
+priv fn load_place(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    let ground = ground_mesh(world)
+    f.create_buffer(BUFFER_GROUND, ground.data())
+    r.ground_vertices = ground.vertices
+    let props = props_mesh(world)
+    f.create_buffer(BUFFER_PROPS, props.data())
+    r.props_vertices = props.vertices
+    let garden = garden_mesh(world)
+    f.create_buffer(BUFFER_GARDEN, garden.data())
+    r.garden_vertices = garden.vertices
+
+    let trees = inkvale.content.TREE_KINDS
+    for k in 0..trees.len() {
         let stands = std.bytes.Bytes.new()
-        r.tree_stands[k] = push_stands(mut stands, world, kinds[k])
+        r.tree_stands[k] = push_stands(mut stands, world, trees[k])
         f.create_buffer(BUFFER_STANDS + k.to_u32(), stands.view_of())
     }
-    r.loaded = true
+    let plants = inkvale.content.PLANTS
+    for k in 0..plants.len() {
+        let spots = std.bytes.Bytes.new()
+        r.plant_spots[k] = push_plants(mut spots, world, plants[k], Growth.Any)
+        f.create_buffer(BUFFER_PLANT_SPOTS + k.to_u32(), spots.view_of())
+    }
+    // Which plants are ripe here is sent by the next refresh.
+    r.ripe_signature = std.u64.MAX
+    r.place = .Some(world.place)
 }
 
 /// One instance: where it stands, its size, and its turn, tint, outline group and the
@@ -84,26 +113,8 @@ priv fn push_stands(mut bytes: std.bytes.Bytes, world: inkvale.sim.World, kind: 
     count
 }
 
-/// Uploads the meshes of the wild plants and where every one of them stands.
-priv fn load_plants(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
-    let kinds = inkvale.content.PLANTS
-    for k in 0..kinds.len() {
-        let mesh = plant_mesh(kinds[k])
-        f.create_buffer(BUFFER_PLANT_STAND + k.to_u32(), mesh.stand.data())
-        f.create_buffer(BUFFER_PLANT_PICK + k.to_u32(), mesh.pick.data())
-        r.plant_stand[k] = mesh.stand.vertices
-        r.plant_pick[k] = mesh.pick.vertices
-        let spots = std.bytes.Bytes.new()
-        r.plant_spots[k] = push_plants(mut spots, world, kinds[k], Growth.Any)
-        f.create_buffer(BUFFER_PLANT_SPOTS + k.to_u32(), spots.view_of())
-    }
-}
-
-/// Uploads the beds, the wet patch and every crop at every stage.
-priv fn load_garden(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
-    let garden = garden_mesh(world)
-    f.create_buffer(BUFFER_GARDEN, garden.data())
-    r.garden_vertices = garden.vertices
+/// Uploads the wet patch and every crop at every stage.
+priv fn load_crops(mut r: Renderer, mut f: Frame) {
     let wet = wet_mesh()
     f.create_buffer(BUFFER_WET, wet.data())
     r.wet_vertices = wet.vertices

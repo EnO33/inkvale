@@ -12,6 +12,7 @@ priv fn crop_slot(planting: inkvale.sim.Planting) -> u32 {
 
 /// Draws what is in each plot: the dark patch of a watered bed, and the crop.
 priv fn draw_plots(r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    if world.zone.garden.is_none() { return }
     for i in 0..world.plots.len() {
         let plot = world.plots[i]
         let .Some(planting) = plot.planting else { continue }
@@ -75,7 +76,9 @@ priv fn draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: Vi
     }
     draw_figure(mut f, BUFFER_FIGURE, view.pose.limbs(r.figure, Build {}))
     for i in 0..std.num.min(view.cast.len(), r.cast.len()) {
-        let build = villager_build(inkvale.content.VILLAGERS[i])
+        let who = inkvale.content.VILLAGERS[i]
+        if who.home() != world.place { continue }
+        let build = villager_build(who)
         draw_figure(mut f, BUFFER_CAST + i.to_u32(), view.cast[i].limbs(r.cast[i], build))
     }
 }

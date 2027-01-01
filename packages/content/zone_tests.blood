@@ -1,22 +1,31 @@
 namespace inkvale.content
 
-test "the meadow can be built" {
-    assert MEADOW.problems().is_empty()
+priv fn meadow_zone() -> Zone {
+    Place.Meadow.zone()
+}
+
+test "every place can be built" {
+    for place in PLACES { assert place.zone().problems().is_empty() }
 }
 
 test "a zone whose walkable radius leaves the ground is refused" {
-    let zone = Zone { walk_mm: MEADOW.half_mm(), ..MEADOW }
+    let zone = Zone { walk_mm: meadow_zone().half_mm(), ..meadow_zone() }
     assert zone.problems().len() == 1
 }
 
 test "a zone without a clearing is refused" {
-    let zone = Zone { clearing_mm: 0i32, ..MEADOW }
+    let zone = Zone { clearing_mm: 0i32, ..meadow_zone() }
     assert !zone.problems().is_empty()
 }
 
 test "a bench outside the clearing is refused" {
-    let zone = Zone { bench: Spot { x: MEADOW.clearing_mm, z: 0i32 }, ..MEADOW }
+    let zone = Zone { bench: .Some(Spot { x: meadow_zone().clearing_mm, z: 0i32 }), ..meadow_zone() }
     assert !zone.problems().is_empty()
+}
+
+test "a zone with trees or plants and no kinds of them is refused" {
+    assert !Zone { tree_kinds: [], ..meadow_zone() }.problems().is_empty()
+    assert !Zone { plant_kinds: [], ..meadow_zone() }.problems().is_empty()
 }
 
 test "every item has its place in the list, and its own save key" {
@@ -40,11 +49,12 @@ test "each wild plant gives a foraged item of its own" {
 }
 
 test "the garden is two rows of three plots around its middle" {
-    let spots = MEADOW.plot_spots()
+    let spots = meadow_zone().plot_spots()
+    let garden = meadow_zone().garden ?? Spot { x: 0i32, z: 0i32 }
     assert spots.len() == 6
-    assert spots[0].x == MEADOW.garden.x - PLOT_PITCH_MM && spots[2].x == MEADOW.garden.x + PLOT_PITCH_MM
-    assert spots[1].x == MEADOW.garden.x
-    assert spots[0].z + spots[3].z == 2i32 * MEADOW.garden.z
+    assert spots[0].x == garden.x - PLOT_PITCH_MM && spots[2].x == garden.x + PLOT_PITCH_MM
+    assert spots[1].x == garden.x
+    assert spots[0].z + spots[3].z == 2i32 * garden.z
 }
 
 test "every crop grows from its own seed into its own harvest" {
@@ -106,7 +116,8 @@ test "every villager loves something and is somewhere in the clearing at every h
         assert loved
         for hour in 0..24u32 {
             let at = who.place(hour)
-            assert at.x.to_i64() * at.x.to_i64() + at.z.to_i64() * at.z.to_i64() < MEADOW.clearing_mm.to_i64() * MEADOW.clearing_mm.to_i64()
+            let clearing = who.home().zone().clearing_mm.to_i64()
+            assert at.x.to_i64() * at.x.to_i64() + at.z.to_i64() * at.z.to_i64() < clearing * clearing
         }
     }
 }
@@ -166,7 +177,7 @@ test "whatever a quest asks to be made, an earlier quest has taught" {
         for ask in quest.asks() {
             let needed: Vec<Need> = match ask {
                 .Bring { item, count } => [Need { item, count }],
-                .Drawn(stage) => stage.cost(),
+                .Drawn { place, stage } => place.cost(stage),
                 .RoseOnCan => {
                     assert taught_in_time(quest, .CanRose)
                     []
@@ -190,9 +201,83 @@ test "a quest that asks for plots or a rose hands over a can or the recipe to be
 
 test "each stage of the drawing costs something made, and the last has nothing after it" {
     assert Stage.Pencil.next() == .Some(.Ink) && Stage.Ink.next() == .Some(.Paint) && Stage.Paint.next() == .None
-    assert Stage.Pencil.cost().is_empty()
-    for stage in [Stage.Ink, Stage.Paint] {
-        assert !stage.cost().is_empty()
-        for need in stage.cost() { assert need.item.kind() == .Made }
+    for place in PLACES {
+        assert place.cost(.Pencil).is_empty()
+        for stage in [Stage.Ink, Stage.Paint] {
+            assert !place.cost(stage).is_empty()
+            for need in place.cost(stage) { assert need.item.kind() == .Made }
+        }
     }
+}
+
+test "every place has its place in the list and its own save key" {
+    for i in 0..PLACES.len() {
+        assert PLACES[i].index() == i
+        assert Place.from_key(PLACES[i].key()) == .Some(PLACES[i])
+        for j in (i + 1)..PLACES.len() { assert PLACES[i].key() != PLACES[j].key() }
+    }
+    assert Place.from_key("nowhere") == .None
+}
+
+test "every signpost has one that leads back, and both wait for the same place" {
+    for place in PLACES {
+        for exit in place.zone().exits {
+            assert exit.to != place
+            let .Some(back) = exit.to.exit_to(place) else { assert false; continue }
+            assert back.needs == exit.needs
+        }
+    }
+}
+
+test "every place can be reached from every other, one neighbour at a time" {
+    for from in PLACES {
+        for to in PLACES {
+            let here = from
+            for _ in 0..PLACES.len() {
+                if here == to { break }
+                let next = here.towards(to)
+                assert here.exit_to(next).is_some()
+                here = next
+            }
+            assert here == to
+        }
+    }
+}
+
+test "a way never waits for a place that can only be reached through it" {
+    // Walking out from the Meadow, every way met waits for a place already reached.
+    let reached: Vec<Place> = [.Meadow]
+    let next = 0
+    while next < reached.len() {
+        let here = reached[next]
+        next += 1
+        for exit in here.zone().exits {
+            assert reached.contains(exit.needs)
+            if !reached.contains(exit.to) { reached.push(exit.to) }
+        }
+    }
+    assert reached.len() == PLACES.len()
+}
+
+test "someone who arrives stands inside the clearing, a few steps from the signpost that leads back" {
+    for place in PLACES {
+        for exit in place.zone().exits {
+            let at = exit.to.arrival(place)
+            let .Some(back) = exit.to.exit_to(place) else { assert false; continue }
+            let clearing = exit.to.zone().clearing_mm.to_i64()
+            assert at.x.to_i64() * at.x.to_i64() + at.z.to_i64() * at.z.to_i64() < clearing * clearing
+            let apart = (at.x - back.at.x).abs() + (at.z - back.at.z).abs()
+            assert apart >= 2600i32 && apart <= 6000i32
+        }
+    }
+}
+
+test "every wild plant grows somewhere, and a workbench stands somewhere" {
+    for plant in PLANTS {
+        for near in PLACES {
+            let .Some(place) = plant.grows_in(near) else { assert false; continue }
+            assert place.zone().plant_kinds.contains(plant)
+        }
+    }
+    for near in PLACES { assert bench_place(near).zone().bench.is_some() }
 }

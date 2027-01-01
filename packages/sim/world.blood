@@ -1,4 +1,5 @@
-/// The world of one zone and the rule that advances it by one tick.
+/// The world: the place the traveller is in, what is remembered of the others, and the
+/// rule that advances it all by one tick.
 namespace inkvale.sim
 
 /// Simulation steps per second of game time.
@@ -16,8 +17,9 @@ priv const TRUNK_RADIUS_MM: i32 = 380i32
 priv const TREE_MARGIN_MM: i32 = 2500i32
 /// Placement tries per tree before giving up on a crowded zone.
 priv const TRIES_PER_TREE: u32 = 40u32
-/// Radius of the workbench and of the easel.
+/// Radius of the workbench and of the easel, and of a signpost.
 priv const PROP_RADIUS_MM: i32 = 650i32
+priv const POST_RADIUS_MM: i32 = 250i32
 
 /// Something the player cannot walk through: a circle on the ground.
 @derive(Copy, Eq)
@@ -72,8 +74,21 @@ pub fn Intent.clamped(i: Intent) -> Intent {
     Intent { dx: i.dx * FULL / length, dz: i.dz * FULL / length }
 }
 
-/// Everything that exists in a zone.
+/// What is kept of a place while the traveller is elsewhere. Its ground, trees and
+/// where its plants stand grow again from its seed on arrival.
+pub struct Away {
+    pub stage: inkvale.content.Stage
+    pub restored_at: u64
+    /// When each plant of the place can next be picked, in the order they are scattered
+    /// in; empty before the first visit, when everything is ripe.
+    pub ripe_at: Vec<u64>
+}
+
+/// Everything that exists: the place the traveller is in, in full, and what goes with
+/// the traveller from place to place.
 pub struct World {
+    /// Where the traveller is. The fields down to `restored_at` describe this place.
+    pub place: inkvale.content.Place
     pub zone: inkvale.content.Zone
     pub terrain: Terrain
     pub trees: Vec<Tree>
@@ -81,6 +96,13 @@ pub struct World {
     /// player to touch both at once.
     pub solids: Vec<Solid>
     pub nodes: Vec<Node>
+    /// How far the drawing of this place has come, and the tick it last advanced at.
+    pub stage: inkvale.content.Stage
+    pub restored_at: u64
+    /// Every place as it was left, in the order of `inkvale.content.PLACES`. The entry
+    /// of the place the traveller is in is out of date until they leave it.
+    pub away: Vec<Away>
+    /// The garden of the Meadow, which grows wherever the traveller is.
     pub plots: Vec<Plot>
     pub villagers: Vec<Villager>
     pub player: Player
@@ -91,23 +113,29 @@ pub struct World {
     pub skills: Skills
     /// How far each quest has come, in the order of `inkvale.content.QUESTS`.
     pub quests: Vec<Progress>
-    /// How far the drawing of the zone has come, and the tick it last advanced at.
-    pub stage: inkvale.content.Stage
-    pub restored_at: u64
     pub tick: u64
 }
 
-pub fn World.new(zone: inkvale.content.Zone) -> World {
+/// A new game: the traveller arrives in the Meadow, and every place is a pencil sketch.
+pub fn World.new() -> World {
+    let place = inkvale.content.Place.Meadow
+    let zone = place.zone()
     let trees = plant(zone)
     let solids = solids_of(zone, trees)
     let nodes = scatter(zone, solids)
+    let away: Vec<Away> = []
+    for _ in inkvale.content.PLACES { away.push(Away { stage: .Pencil, restored_at: 0, ripe_at: [] }) }
     World {
-        zone: zone.clone(),
+        place,
         terrain: Terrain.generate(zone),
         trees,
         solids,
         nodes,
+        stage: .Pencil,
+        restored_at: 0,
+        away,
         plots: dig(zone),
+        zone,
         villagers: gather(8u32),
         player: Player {},
         bag: Bag.new(),
@@ -115,8 +143,6 @@ pub fn World.new(zone: inkvale.content.Zone) -> World {
         known: Vec.filled(inkvale.content.RECIPES.len(), false),
         skills: Skills.new(),
         quests: Vec.filled(inkvale.content.QUESTS.len(), Progress.Waiting),
-        stage: .Pencil,
-        restored_at: 0,
         tick: 0,
     }
 }
@@ -127,9 +153,9 @@ priv fn solids_of(zone: inkvale.content.Zone, trees: Vec<Tree>) -> Vec<Solid> {
     for i in 0..trees.len() {
         solids.push(Solid { x: trees[i].x, z: trees[i].z, radius: trees[i].trunk_mm() })
     }
-    for spot in [zone.bench, zone.easel] {
-        solids.push(Solid { x: spot.x, z: spot.z, radius: PROP_RADIUS_MM })
-    }
+    solids.push(Solid { x: zone.easel.x, z: zone.easel.z, radius: PROP_RADIUS_MM })
+    if zone.bench is .Some(bench) { solids.push(Solid { x: bench.x, z: bench.z, radius: PROP_RADIUS_MM }) }
+    for exit in zone.exits { solids.push(Solid { x: exit.at.x, z: exit.at.z, radius: POST_RADIUS_MM }) }
     solids
 }
 
@@ -139,7 +165,7 @@ priv fn plant(zone: inkvale.content.Zone) -> Vec<Tree> {
     let rng = std.rand.seeded(zone.seed)
     let trees: Vec<Tree> = []
     let reach = zone.walk_mm - TREE_MARGIN_MM
-    let kinds = inkvale.content.TREE_KINDS
+    let kinds = zone.tree_kinds
     for _ in 0..zone.trees * TRIES_PER_TREE {
         if trees.len() == zone.trees.to_u64() { break }
         let x = rng.range_i32(-reach, reach)

@@ -89,7 +89,7 @@ priv fn grow(mut w: World) {
 priv fn sow(mut w: World, index: u64, seed: inkvale.content.Item) -> Vec<Event> {
     if index >= w.plots.len() { return refused(.NothingThere) }
     let plot = w.plots[index]
-    if !reaches(w, plot.x, plot.z) { return refused(.TooFar) }
+    if w.place != .Meadow || !reaches(w, plot.x, plot.z) { return refused(.TooFar) }
     let .Some(crop) = inkvale.content.Crop.from_seed(seed) else { return refused(.NotASeed) }
     if plot.planting.is_some() { return refused(.PlotTaken) }
     if !w.bag.take(seed, 1u32) { return refused(.NoSeed) }
@@ -115,7 +115,7 @@ priv fn sprinkled(w: World, index: u64) -> Vec<u64> {
 priv fn water(mut w: World, index: u64) -> Vec<Event> {
     if index >= w.plots.len() { return refused(.NothingThere) }
     let plot = w.plots[index]
-    if !reaches(w, plot.x, plot.z) { return refused(.TooFar) }
+    if w.place != .Meadow || !reaches(w, plot.x, plot.z) { return refused(.TooFar) }
     if w.can == .Missing { return refused(.NoCan) }
     let watered = 0u32
     for i in sprinkled(w, index) {
@@ -134,7 +134,7 @@ priv fn water(mut w: World, index: u64) -> Vec<Event> {
 priv fn harvest(mut w: World, index: u64) -> Vec<Event> {
     if index >= w.plots.len() { return refused(.NothingThere) }
     let plot = w.plots[index]
-    if !reaches(w, plot.x, plot.z) { return refused(.TooFar) }
+    if w.place != .Meadow || !reaches(w, plot.x, plot.z) { return refused(.TooFar) }
     let .Some(planting) = plot.planting else { return refused(.NothingThere) }
     if !planting.ripe() { return refused(.NotRipe) }
     let item = planting.crop.gives()

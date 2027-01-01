@@ -37,7 +37,7 @@ priv fn scatter(zone: inkvale.content.Zone, solids: Vec<Solid>) -> Vec<Node> {
     let rng = std.rand.seeded(zone.seed + PLANT_SEED_OFFSET)
     let nodes: Vec<Node> = []
     let reach = zone.walk_mm - PLANT_MARGIN_MM
-    let kinds = inkvale.content.PLANTS
+    let kinds = zone.plant_kinds
     for _ in 0..zone.plants * TRIES_PER_PLANT {
         if nodes.len() == zone.plants.to_u64() { break }
         let x = rng.range_i32(-reach, reach)

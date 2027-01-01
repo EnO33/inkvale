@@ -105,6 +105,13 @@ pub fn Who.keepsake(who: Who, level: u32) -> Keepsake {
     }
 }
 
+/// The place a villager lives in and spends their day.
+pub fn Who.home(who: Who) -> Place {
+    match who {
+        .Maren | .Bram => .Meadow,
+    }
+}
+
 /// Where a villager is from an hour of the day on, until their next stay begins.
 @derive(Copy, Eq, Show)
 pub struct Stay {

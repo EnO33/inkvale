@@ -72,7 +72,7 @@ test "a heading of zero looks along +z and a quarter turn looks along +x" {
 }
 
 priv fn meadow() -> inkvale.sim.World {
-    inkvale.sim.World.new(inkvale.content.MEADOW)
+    inkvale.sim.World.new()
 }
 
 test "the feet are drawn between two ticks, on the ground" {

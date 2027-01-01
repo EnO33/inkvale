@@ -1,7 +1,7 @@
 namespace inkvale.sim
 
 priv fn valley() -> World {
-    World.new(inkvale.content.MEADOW)
+    World.new()
 }
 
 /// Puts the player right beside plant `index`.
@@ -41,13 +41,13 @@ test "the bag counts what goes in and refuses to give what it lacks" {
 
 test "the meadow grows every plant it asks for, the same number of each kind" {
     let world = valley()
-    assert world.nodes.len() == inkvale.content.MEADOW.plants.to_u64()
+    assert world.nodes.len() == inkvale.content.Place.Meadow.zone().plants.to_u64()
     for plant in inkvale.content.PLANTS {
         let count = 0u32
         for i in 0..world.nodes.len() {
             if world.nodes[i].plant == plant { count += 1u32 }
         }
-        assert count == inkvale.content.MEADOW.plants / 6u32
+        assert count == inkvale.content.Place.Meadow.zone().plants / 6u32
     }
 }
 
@@ -69,7 +69,7 @@ test "plants keep their gap and stand clear of trunks, props and the edge" {
 
 test "the workbench and the easel are walked around" {
     let world = valley()
-    let bench = world.zone.bench
+    let bench = bench_spot(world)
     world.player = Player { x: bench.x - 3000i32, z: bench.z + 100i32 }
     for _ in 0..60u32 {
         world.step(Intent { dx: FULL })

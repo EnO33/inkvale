@@ -15,7 +15,7 @@ priv fn paint_long_ago(mut world: inkvale.sim.World) {
 /// A saved game in which the traveller stands beside the first reeds of the meadow,
 /// and the name of what picking them gives.
 priv fn game_by_the_reeds() -> str {
-    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    let world = inkvale.sim.World.new()
     for i in 0..world.nodes.len() {
         if world.nodes[i].plant != .Reeds { continue }
         world.put_player(inkvale.sim.Player { x: world.nodes[i].x + 500i32, z: world.nodes[i].z })
@@ -61,7 +61,7 @@ pub fn test_foraging(mut b: Browser, mut r: Report, site: str)
 /// A saved game in which the traveller stands at the first plot with a can and two
 /// radish seeds, a ripe radish in that plot and growing peas in the next.
 priv fn game_in_the_garden() -> str {
-    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    let world = inkvale.sim.World.new()
     world.put_player(inkvale.sim.Player { x: world.plots[0].x - 200i32, z: world.plots[0].z - 700i32 })
     world.can = .Plain
     world.bag.add(.RadishSeed, 2u32)
@@ -99,8 +99,9 @@ pub fn test_farming(mut b: Browser, mut r: Report, site: str)
 /// A saved game in which the traveller stands at the workbench knowing how to make
 /// twine and ink, with reeds enough for twine and nothing for ink.
 priv fn game_at_the_bench() -> str {
-    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
-    world.put_player(inkvale.sim.Player { x: world.zone.bench.x + 1200i32, z: world.zone.bench.z + 200i32 })
+    let world = inkvale.sim.World.new()
+    let bench = world.zone.bench ?? world.zone.easel
+    world.put_player(inkvale.sim.Player { x: bench.x + 1200i32, z: bench.z + 200i32 })
     let _ = world.learn(.Twine)
     let _ = world.learn(.Ink)
     world.bag.add(.Reed, 2u32)
@@ -130,7 +131,7 @@ pub fn test_crafting(mut b: Browser, mut r: Report, site: str)
 
 /// A saved game in which the traveller stands in front of Bram with two radishes.
 priv fn game_with_bram() -> str {
-    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    let world = inkvale.sim.World.new()
     let bram = world.villagers[inkvale.content.Who.Bram.index()].body
     world.put_player(inkvale.sim.Player { x: bram.x + 300i32, z: bram.z + 1200i32, face_x: 0i32, face_z: -1000i32 })
     world.bag.add(.Radish, 2u32)
@@ -169,7 +170,7 @@ pub fn test_villagers(mut b: Browser, mut r: Report, site: str)
 /// A saved game in which the traveller stands in front of Maren, who has asked for twigs
 /// and reeds, with exactly what she asked for.
 priv fn game_with_a_quest_ready() -> str {
-    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    let world = inkvale.sim.World.new()
     let maren = world.villagers[inkvale.content.Who.Maren.index()].body
     world.put_player(inkvale.sim.Player { x: maren.x, z: maren.z - 1200i32 })
     world.villagers[inkvale.content.Who.Maren.index()].met = true
@@ -183,7 +184,7 @@ priv fn game_with_a_quest_ready() -> str {
 /// A saved game in which the traveller stands at the easel with two bottles of ink,
 /// Maren having asked for the meadow to be inked.
 priv fn game_at_the_easel() -> str {
-    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    let world = inkvale.sim.World.new()
     world.put_player(inkvale.sim.Player { x: world.zone.easel.x - 900i32, z: world.zone.easel.z - 900i32 })
     world.villagers[inkvale.content.Who.Maren.index()].met = true
     for quest in [inkvale.content.Quest.FirstLines, inkvale.content.Quest.MeadowGives, inkvale.content.Quest.SteadyHand] {
@@ -219,10 +220,10 @@ pub fn test_quests(mut b: Browser, mut r: Report, site: str)
     b.goto("${site}/no-such-page")?
     let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_at_the_easel())})")?
     open_game(mut b, site)?
-    b.wait_for(hud_says("Ink the meadow"), 10000, "the easel offers to ink the meadow")?
+    b.wait_for(hud_says("Ink the Meadow"), 10000, "the easel offers to ink the meadow")?
     let pencil = distinct_colours(mut b)?
     press(mut b, "act")?
-    b.wait_for(hud_says("The meadow is inked!"), 5000, "the inking is announced")?
+    b.wait_for(hud_says("The Meadow is inked!"), 5000, "the inking is announced")?
     // The ink is spreading from the easel at this moment: a picture for a person to look at.
     b.screenshot("target/wave.png")?
     b.wait_for(hud_says("Talk to Maren"), 5000, "the goal turns to handing the quest in")?
@@ -234,4 +235,63 @@ pub fn test_quests(mut b: Browser, mut r: Report, site: str)
     r.check(true, "the meadow is inked by touch and stays inked")
     b.screenshot("target/inked.png")?
     r.phase("quests")
+}
+
+/// A saved game in which the Meadow is inked and the traveller stands by its signpost
+/// to Hollow, every quest finished.
+priv fn game_at_the_signpost() -> str {
+    let world = inkvale.sim.World.new()
+    world.stage = .Ink
+    world.tick = RESTORED_LONG_AGO
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    let exit = world.zone.exits[0]
+    world.put_player(inkvale.sim.Player { x: exit.at.x - 700i32, z: exit.at.z - 700i32 })
+    inkvale.persistence.encode_world(world)
+}
+
+/// A saved game in which the traveller is in Hollow, by the signpost that leads back.
+priv fn game_in_hollow() -> str {
+    let world = inkvale.sim.World.new()
+    world.stage = .Ink
+    world.tick = RESTORED_LONG_AGO
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    let back = inkvale.content.Place.Hollow.zone().exits[0]
+    world.settle_in(.Hollow, inkvale.sim.Player { x: back.at.x + 700i32, z: back.at.z + 700i32 })
+    inkvale.persistence.encode_world(world)
+}
+
+/// Travel by touch: the signpost leads to Hollow, the map says where the traveller is,
+/// the game is saved there, and the way back is open.
+pub fn test_travel(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_at_the_signpost())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Go to Hollow"), 10000, "the signpost offers the way to Hollow")?
+    press(mut b, "act")?
+    b.wait_for("(${STORED_GAME}).includes('\"place\":\"hollow\"')", 8000, "the traveller arrives in Hollow and the place is saved")?
+    r.check(true, "a signpost is followed by touch")
+    r.check(!b.holds(r#"!!document.querySelector(".act")"#)?, "nothing is offered on arrival that could undo the journey by mistake")
+    // The page takes half a second to come up.
+    std.time.sleep(std.time.millis(1200))
+    let colours = distinct_colours(mut b)?
+    r.check(colours > 60.0, "Hollow is drawn (${colours.to_i64()} distinct colours)")
+    press(mut b, "open-map")?
+    b.wait_for(hud_says("You are here"), 5000, "the map opens")?
+    r.check(b.holds(r#"document.querySelector(".place--here")?.textContent.includes("Hollow") ?? false"#)?, "the map shows the traveller in Hollow")
+    r.check(b.holds(r#"[...document.querySelectorAll(".place")].some(e => e.textContent.includes("The Meadow") && e.textContent.includes("in ink"))"#)?, "the map shows the Meadow inked")
+    check_layout(mut b, mut r)?
+    press(mut b, "panel__close")?
+    b.screenshot("target/hollow.png")?
+
+    // A game saved in Hollow is played there, and the way back is open.
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_in_hollow())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Go to the Meadow"), 10000, "the stored game is loaded in Hollow, by its signpost")?
+    press(mut b, "act")?
+    b.wait_for("(${STORED_GAME}).includes('\"place\":\"meadow\"')", 8000, "the way back leads to the Meadow")?
+    r.check(true, "a game saved in another place is played there, and the way back is open")
+    r.phase("travel")
 }

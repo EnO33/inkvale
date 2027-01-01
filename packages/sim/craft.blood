@@ -33,7 +33,8 @@ priv fn batch(w: World, recipe: inkvale.content.Recipe) -> u32 {
 }
 
 priv fn craft(mut w: World, recipe: inkvale.content.Recipe) -> Vec<Event> {
-    if !reaches(w, w.zone.bench.x, w.zone.bench.z) { return refused(.TooFar) }
+    let .Some(bench) = w.zone.bench else { return refused(.TooFar) }
+    if !reaches(w, bench.x, bench.z) { return refused(.TooFar) }
     if !w.knows(recipe) { return refused(.UnknownRecipe) }
     if recipe.makes() == .CanRose && w.can != .Plain {
         return refused(if w.can == .Missing { .NoCan } else { .AlreadyFitted })

@@ -10,9 +10,11 @@ priv const WET_SOIL: math.Vec3 = math.Vec3 { x: 0.42, y: 0.32, z: 0.28 }
 /// Height of a bed above the ground, which crops and wet patches sit on.
 pub const BED_TOP_M: f32 = 0.1
 
-/// The beds of the zone's garden as one mesh, each already in its place.
+/// The beds of the garden as one mesh, each already in its place; empty in a place
+/// that has no garden.
 pub fn garden_mesh(world: inkvale.sim.World) -> Mesh {
     let m = Mesh.new()
+    if world.zone.garden.is_none() { return m }
     let soil = Paint { color: SOIL, ink: INK_SOIL }
     for i in 0..world.plots.len() {
         let plot = world.plots[i]

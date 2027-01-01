@@ -2,8 +2,8 @@ namespace inkvale.sim
 
 /// A world whose traveller stands at the workbench.
 priv fn at_the_bench() -> World {
-    let world = World.new(inkvale.content.MEADOW)
-    world.put_player(Player { x: world.zone.bench.x + 1200i32, z: world.zone.bench.z })
+    let world = World.new()
+    world.put_player(Player { x: bench_spot(world).x + 1200i32, z: bench_spot(world).z })
     world
 }
 
@@ -13,7 +13,7 @@ test "the workbench is offered to a traveller beside it, and asks what to make" 
     assert world.offer(.Bench) == .Some(.Craft)
     assert world.command(.Bench) == .None
     let spot = world.spot(.Bench)
-    assert spot == world.zone.bench
+    assert spot == bench_spot(world)
 }
 
 test "a new traveller knows no recipe" {
@@ -45,7 +45,7 @@ test "making uses up what the recipe needs and gives what it makes" {
 }
 
 test "nothing is made away from the workbench" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     let _ = world.learn(.Twine)
     world.bag.add(.Reed, 2u32)
     assert world.apply(.Craft(.Twine)) == [Event.Refused(.TooFar)]
@@ -79,7 +79,7 @@ test "the third thing made raises crafting to level two, and twine then comes by
 }
 
 test "a practised forager finds two berries on a bramble and plants grow back sooner" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     let bramble: u64 = 0
     for i in 0..world.nodes.len() {
         if world.nodes[i].plant == .Bramble { bramble = i }
@@ -95,7 +95,7 @@ test "a practised forager finds two berries on a bramble and plants grow back so
 }
 
 test "a practised gardener's crops grow a quarter faster and a seasoned one harvests one more" {
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     world.player = Player { x: world.plots[0].x, z: world.plots[0].z + 600i32 }
     world.can = .Plain
     world.skills.set(.Farming, 6u32)
@@ -110,7 +110,7 @@ test "a practised gardener's crops grow a quarter faster and a seasoned one harv
 test "experience only ever adds up, and a level is announced once" {
     let skills = Skills.new()
     assert skills.level(.Foraging) == 1u32 && skills.xp(.Foraging) == 0u32
-    let world = World.new(inkvale.content.MEADOW)
+    let world = World.new()
     let ups = 0u32
     for i in 0..world.nodes.len() {
         world.player = Player { x: world.nodes[i].x + 300i32, z: world.nodes[i].z }

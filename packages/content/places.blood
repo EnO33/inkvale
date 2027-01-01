@@ -1,0 +1,164 @@
+/// The places of the valley, what each is made of, and how they are joined.
+namespace inkvale.content
+
+/// A place of the valley: one page of the sketchbook, with its own ground and stage.
+@derive(Copy, Eq, Show)
+pub enum Place {
+    Meadow
+    Hollow
+}
+
+pub const PLACES: [Place; 2] = [.Meadow, .Hollow]
+
+/// The place's position in `PLACES`.
+pub fn Place.index(place: Place) -> u64 {
+    match place {
+        .Meadow => 0,
+        .Hollow => 1,
+    }
+}
+
+/// The place's name in saves. It never changes once a save has been written with it.
+pub fn Place.key(place: Place) -> str {
+    match place {
+        .Meadow => "meadow",
+        .Hollow => "hollow",
+    }
+}
+
+pub fn Place.from_key(key: str) -> Option<Place> {
+    for place in PLACES {
+        if place.key() == key { return .Some(place) }
+    }
+    .None
+}
+
+/// How far inside its signpost, and how far to its side, someone arriving from it
+/// stands: out of its reach, so that the way back is not taken by mistake, and not
+/// behind it as seen from a camera that looks at the middle of the place.
+priv const ARRIVAL_STEP_MM: i32 = 2600i32
+priv const ARRIVAL_ASIDE_MM: i32 = 1100i32
+
+pub fn Place.zone(place: Place) -> Zone {
+    match place {
+        // Where the traveller arrives: open grass ringed by woods.
+        .Meadow => Zone {
+            seed: 20270101u64,
+            cells: 64u32,
+            cell_mm: 1500i32,
+            relief_mm: 5500i32,
+            clearing_mm: 7000i32,
+            walk_mm: 40000i32,
+            ground: .Grass,
+            trees: 70u32,
+            tree_gap_mm: 4200i32,
+            tree_kinds: [.Oak, .Pine, .Birch],
+            plants: 72u32,
+            plant_gap_mm: 2400i32,
+            plant_kinds: [.TwigPile, .Stones, .Reeds, .Bramble, .MintPatch, .Sunbells],
+            easel: Spot { x: 300i32, z: 5200i32 },
+            bench: .Some(Spot { x: -4200i32, z: -2600i32 }),
+            garden: .Some(Spot { x: 4600i32, z: -2400i32 }),
+            exits: [Exit { to: .Hollow, at: Spot { x: 5700i32, z: 2900i32 }, needs: .Meadow }],
+        },
+        // The village: a wide trodden green among a few old trees.
+        .Hollow => Zone {
+            seed: 20270202u64,
+            cells: 48u32,
+            cell_mm: 1500i32,
+            relief_mm: 2600i32,
+            clearing_mm: 11000i32,
+            walk_mm: 30000i32,
+            ground: .Village,
+            trees: 30u32,
+            tree_gap_mm: 4600i32,
+            tree_kinds: [.Oak, .Birch],
+            plants: 30u32,
+            plant_gap_mm: 2600i32,
+            plant_kinds: [.MintPatch, .Sunbells, .TwigPile],
+            easel: Spot { x: 1500i32, z: 6500i32 },
+            bench: .None,
+            garden: .None,
+            exits: [Exit { to: .Meadow, at: Spot { x: -7600i32, z: -4200i32 }, needs: .Meadow }],
+        },
+    }
+}
+
+/// The signpost in `place` that leads straight to `to`, if the two are neighbours.
+pub fn Place.exit_to(place: Place, to: Place) -> Option<Exit> {
+    for exit in place.zone().exits {
+        if exit.to == to { return .Some(exit) }
+    }
+    .None
+}
+
+/// The neighbour of `place` to go through on the shortest way to `to`; `place` itself
+/// when they are the same or no way leads there.
+pub fn Place.towards(place: Place, to: Place) -> Place {
+    if place == to { return place }
+    // Breadth first from `to`: the first neighbour of `place` reached is on a shortest way.
+    let reached: Vec<Place> = [to]
+    let next = 0
+    while next < reached.len() {
+        let here = reached[next]
+        next += 1
+        for exit in here.zone().exits {
+            if exit.to == place { return here }
+            if !reached.contains(exit.to) { reached.push(exit.to) }
+        }
+    }
+    place
+}
+
+/// Where someone who took the signpost from `from` arrives: a few steps inside the
+/// signpost that leads back, towards the middle of the place and a little aside.
+pub fn Place.arrival(place: Place, from: Place) -> Spot {
+    let .Some(back) = place.exit_to(from) else { return Spot { x: 0i32, z: 0i32 } }
+    let from_centre = std.num.max(back.at.x.abs(), back.at.z.abs())
+    if from_centre == 0i32 { return back.at }
+    Spot {
+        x: back.at.x - back.at.x * ARRIVAL_STEP_MM / from_centre + back.at.z * ARRIVAL_ASIDE_MM / from_centre,
+        z: back.at.z - back.at.z * ARRIVAL_STEP_MM / from_centre - back.at.x * ARRIVAL_ASIDE_MM / from_centre,
+    }
+}
+
+/// What bringing a place to a stage uses up at its easel.
+pub fn Place.cost(place: Place, stage: Stage) -> Vec<Need> {
+    match stage {
+        .Pencil => [],
+        .Ink => match place {
+            .Meadow => [Need { item: .Ink, count: 2u32 }],
+            .Hollow => [Need { item: .Ink, count: 3u32 }],
+        },
+        .Paint => match place {
+            .Meadow => [
+                Need { item: .YellowPigment, count: 1u32 },
+                Need { item: .GreenPigment, count: 1u32 },
+                Need { item: .RedPigment, count: 1u32 },
+            ],
+            .Hollow => [
+                Need { item: .YellowPigment, count: 2u32 },
+                Need { item: .GreenPigment, count: 2u32 },
+                Need { item: .RedPigment, count: 2u32 },
+            ],
+        },
+    }
+}
+
+/// A place where a kind of wild plant grows, if any does: `near` when it grows there.
+pub fn Plant.grows_in(plant: Plant, near: Place) -> Option<Place> {
+    if near.zone().plant_kinds.contains(plant) { return .Some(near) }
+    for place in PLACES {
+        if place.zone().plant_kinds.contains(plant) { return .Some(place) }
+    }
+    .None
+}
+
+/// A place with a workbench: `near` when it has one.
+pub fn bench_place(near: Place) -> Place {
+    if near.zone().bench.is_some() { return near }
+    for place in PLACES {
+        if place.zone().bench.is_some() { return place }
+    }
+    near
+}

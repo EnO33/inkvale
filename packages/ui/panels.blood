@@ -147,6 +147,21 @@ priv fn draw_journal(hud: Hud, mut v: web.View<Press>) {
     }
 }
 
+/// Every place of the valley: its name, how far its drawing has come, and whether the
+/// traveller or the goal is there.
+priv fn draw_map(hud: Hud, mut v: web.View<Press>) {
+    let lang = hud.lang
+    for i in 0..hud.map.len() {
+        let mapped = hud.map[i]
+        v.cls("div", if mapped.here { "quest place place--here" } else { "quest place" }) { v =>
+            v.cls_text("p", "quest__title", lang.say(.Place(mapped.place)))
+            v.cls_text("p", "place__stage", lang.say(.StageOf(mapped.stage)))
+            if mapped.here { v.cls_text("p", "place__here", lang.say(.YouAreHere)) }
+            if mapped.goal { v.cls_text("p", "place__goal", "${arrow(HERE)} ${lang.say(.GoalIsHere)}") }
+        }
+    }
+}
+
 /// The open panel: its title, its content and a button to close it.
 priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
     let .Some(panel) = hud.panel else { return }
@@ -158,6 +173,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
         .Talk(who) => hud.lang.say(.Name(who)),
         .Gift(_) => hud.lang.say(.GiftChoice),
         .Journal => hud.lang.say(.Journal),
+        .Map => hud.lang.say(.Map),
     }
     v.el("section", key: "panel", class: "panel", label: title) { v =>
         v.cls("header", "panel__head") { v =>
@@ -172,6 +188,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
             .Talk(who) => draw_talk(hud, who, mut v),
             .Gift(_) => draw_gifts(hud, mut v),
             .Journal => draw_journal(hud, mut v),
+            .Map => draw_map(hud, mut v),
         }
     }
 }

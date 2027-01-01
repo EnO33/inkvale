@@ -8,7 +8,7 @@ priv const ARRIVED_MM: i64 = 250i64
 /// A villager waits for a traveller who comes this close, and turns to them.
 priv const NOTICE_MM: i64 = 2300i64
 
-/// A villager in the zone.
+/// A villager, who lives in one place of the valley.
 @derive(Copy, Eq, Show)
 pub struct Villager {
     pub who: inkvale.content.Who
@@ -45,6 +45,12 @@ priv fn stroll(mut w: World) {
     let hour = w.hour()
     for i in 0..w.villagers.len() {
         let body = w.villagers[i].body
+        if w.villagers[i].who.home() != w.place {
+            // Out of sight, a villager is simply where their day has them.
+            let at = w.villagers[i].who.place(hour)
+            w.villagers[i].body = Player { x: at.x, z: at.z, moving: false, ..body }
+            continue
+        }
         let to_player_x = w.player.x - body.x
         let to_player_z = w.player.z - body.z
         if distance(to_player_x.to_i64(), to_player_z.to_i64()) <= NOTICE_MM && (to_player_x != 0i32 || to_player_z != 0i32) {
@@ -99,7 +105,7 @@ priv fn befriend(mut w: World, index: u64, points: u32, mut events: Vec<Event>) 
 priv fn talk(mut w: World, who: inkvale.content.Who) -> Vec<Event> {
     let index = who.index()
     let villager = w.villagers[index]
-    if !reaches(w, villager.body.x, villager.body.z) { return refused(.TooFar) }
+    if who.home() != w.place || !reaches(w, villager.body.x, villager.body.z) { return refused(.TooFar) }
     let after: Vec<Event> = []
     let line: inkvale.content.Line = if !villager.met {
         quest_of_meeting(mut w, who, mut after)
@@ -123,7 +129,7 @@ priv fn talk(mut w: World, who: inkvale.content.Who) -> Vec<Event> {
 priv fn give(mut w: World, who: inkvale.content.Who, item: inkvale.content.Item) -> Vec<Event> {
     let index = who.index()
     let villager = w.villagers[index]
-    if !reaches(w, villager.body.x, villager.body.z) { return refused(.TooFar) }
+    if who.home() != w.place || !reaches(w, villager.body.x, villager.body.z) { return refused(.TooFar) }
     if w.bag.count(item) == 0u32 { return refused(.Lacking) }
     if villager.gifted_day == w.day() { return [Event.Said { who, line: .Enough }] }
     let _ = w.bag.take(item, 1u32)

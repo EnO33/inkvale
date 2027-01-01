@@ -18,14 +18,26 @@ priv fn write_game(s: State, mut cmds: web.Cmds<Msg>) {
     cmds.storage_set(inkvale.persistence.SAVE_KEY, inkvale.persistence.encode_world(s.world))
 }
 
-/// Makes `world` the game in play: the picture and the camera jump to where it is.
-priv fn adopt(mut s: State, move world: inkvale.sim.World) {
-    s.before = world.player
-    s.world = move world
+/// The traveller is somewhere they did not walk to, in this place or another: the
+/// picture and the camera jump there.
+priv fn jump(mut s: State) {
+    s.before = s.world.player
     s.pose = standing(s.world, s.before)
     s.cast_before = bodies(s.world)
     s.cast = standing_cast(s.world)
     s.camera = inkvale.render.Camera { yaw: s.pose.yaw, ..opening_camera(s.pose.at) }
+}
+
+/// The traveller followed a signpost: the page turns to the new place.
+priv fn arrive(mut s: State) {
+    jump(mut s)
+    s.turn = if s.calm() { 0.0 } else { 1.0 }
+}
+
+/// Makes `world` the game in play: the picture and the camera jump to where it is.
+priv fn adopt(mut s: State, move world: inkvale.sim.World) {
+    s.world = move world
+    jump(mut s)
     s.said = .None
     s.panel = .None
     // A traveller who has walked before needs no telling how.
@@ -41,7 +53,7 @@ priv fn on_stored_game(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>)
         s.saving.open(false)
         return
     }
-    let world = inkvale.persistence.restore(stored, inkvale.content.MEADOW) catch {
+    let world = inkvale.persistence.restore(stored) catch {
         inkvale.persistence.LoadError.Newer => {
             s.notices.push(.SaveNewer)
             s.saving.open(true)
@@ -64,7 +76,7 @@ priv fn on_import(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>) {
         s.notices.push(.ImportFailed)
         return
     }
-    let world = inkvale.persistence.restore(chosen, inkvale.content.MEADOW) catch {
+    let world = inkvale.persistence.restore(chosen) catch {
         inkvale.persistence.LoadError.Newer => {
             s.notices.push(.ImportNewer)
             return
@@ -85,7 +97,7 @@ priv fn on_import(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>) {
 /// Brings back the game that the last import replaced.
 priv fn undo_import(mut s: State, mut cmds: web.Cmds<Msg>) {
     let .Some(kept) = std.mem.take(mut s.before_import) else { return }
-    let .Ok(world) = try inkvale.persistence.restore(kept, inkvale.content.MEADOW) else { return }
+    let .Ok(world) = try inkvale.persistence.restore(kept) else { return }
     adopt(mut s, move world)
     s.saving.touch()
     cmds.storage_remove(BEFORE_IMPORT_KEY)

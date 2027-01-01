@@ -21,6 +21,7 @@ uniform float u_sky;
 uniform mat4 u_unproject;
 uniform vec4 u_wave;
 uniform vec2 u_stages;
+uniform float u_turn;
 uniform vec4 u_stick;
 uniform float u_stick_on;
 out vec4 o_color;
@@ -133,6 +134,8 @@ void main() {
   float pencil = mix(0.55 + 0.7 * grain.r, 1.0, inked);
   float mark = max(line * 0.92, hatch * mix(0.5, 0.3, painted)) * pencil;
   color = mix(color, pen, clamp(mark, 0.0, 1.0));
+  // A page just turned is bare paper; the drawing comes up on it.
+  color = mix(color, sheet_color, u_turn);
 
   if (u_stick_on > 0.5) {
     float ring = abs(length(frag - u_stick.xy) - 46.0 * px);

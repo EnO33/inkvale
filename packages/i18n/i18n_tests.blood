@@ -4,7 +4,7 @@ namespace inkvale.i18n
 priv fn every_text() -> Vec<Text> {
     let texts: Vec<Text> = [
         .Title, .Tagline, .SceneLabel, .FrameRate(60u32), .Graphics(true), .Graphics(false),
-        .WalkHint, .ContextLost, .Journal, .UnderWay, .Finished, .NoQuests, .AllDone, .CanGiven, .GoalWater, .Away(12u32),
+        .WalkHint, .ContextLost, .Journal, .UnderWay, .Finished, .NoQuests, .AllDone, .CanGiven, .GoalWater, .Away(12u32), .Map, .YouAreHere, .GoalIsHere,
         .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
         .Sow, .Water, .Watered(1u32), .Watered(3u32), .NoCan, .NothingToWater, .SeedChoice,
         .UseBench, .Workbench, .NoRecipes, .CanFitted, .Lacking, .Skills,
@@ -45,9 +45,18 @@ priv fn every_text() -> Vec<Text> {
         }
     }
     for stage in [inkvale.content.Stage.Pencil, inkvale.content.Stage.Ink, inkvale.content.Stage.Paint] {
-        texts.push(.Restored(stage))
-        texts.push(.Restore(stage))
-        texts.push(.GoalRestore(stage))
+        texts.push(.StageOf(stage))
+        for place in inkvale.content.PLACES {
+            texts.push(.Restored { place, stage })
+            texts.push(.Restore { place, stage })
+            texts.push(.GoalRestore { place, stage })
+        }
+    }
+    for place in inkvale.content.PLACES {
+        texts.push(.Place(place))
+        texts.push(.Travel(place))
+        texts.push(.WayClosed(place))
+        texts.push(.InPlace(place))
     }
     for crop in inkvale.content.CROPS {
         texts.push(.GoalWait(crop))
@@ -95,7 +104,7 @@ test "no text is empty in any language" {
 }
 
 test "french and english word their sentences differently" {
-    let texts: Vec<Text> = [.Tagline, .SceneLabel, .FrameRate(30u32), .Graphics(true), .Restore(.Ink), .WalkHint, .ContextLost]
+    let texts: Vec<Text> = [.Tagline, .SceneLabel, .FrameRate(30u32), .Graphics(true), .Restore { place: .Meadow, stage: .Ink }, .WalkHint, .ContextLost]
     for text in texts {
         assert Lang.En.say(text) != Lang.Fr.say(text)
     }
@@ -214,6 +223,23 @@ test "a quest is asked, recalled and thanked for in three different sentences" {
             let remind = lang.say(.Line { who, line: .Quest { quest, beat: .Remind } })
             let thanks = lang.say(.Line { who, line: .Quest { quest, beat: .Thanks } })
             assert ask != remind && remind != thanks && ask != thanks
+        }
+    }
+}
+
+test "French agrees with the gender of a place and contracts its article" {
+    assert Lang.Fr.say(.Restored { place: .Meadow, stage: .Ink }) == "La Prairie est encrée\u{00a0}!"
+    assert Lang.Fr.say(.Restored { place: .Hollow, stage: .Ink }) == "Le Creux est encré\u{00a0}!"
+    assert Lang.Fr.say(.Travel(.Meadow)) == "Aller à la Prairie"
+    assert Lang.Fr.say(.Travel(.Hollow)) == "Aller au Creux"
+}
+
+test "every place has its own name, in both languages" {
+    for lang in LANGS {
+        for i in 0..inkvale.content.PLACES.len() {
+            for j in (i + 1)..inkvale.content.PLACES.len() {
+                assert lang.say(.Place(inkvale.content.PLACES[i])) != lang.say(.Place(inkvale.content.PLACES[j]))
+            }
         }
     }
 }

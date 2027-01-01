@@ -2,6 +2,8 @@
 namespace inkvale.app
 
 priv const STAGE: str = "#stage"
+/// How long the drawing takes to come up on a page just turned, in seconds.
+priv const TURN_S: f32 = 0.55
 
 /// Everything the island keeps between events.
 pub struct State {
@@ -29,6 +31,8 @@ pub struct State {
     pub browser_calm: bool
     /// The goal as the HUD last showed it.
     pub pointer: Option<inkvale.ui.Pointer>
+    /// How much of the page is still bare after the traveller arrived in a place.
+    pub turn: f32
     pub time_s: f32
     pub meter: Meter
     /// The player has walked at least once, so the hint can go.
@@ -66,7 +70,7 @@ pub enum Msg {
 }
 
 priv fn init(move _props: ()) -> State {
-    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    let world = inkvale.sim.World.new()
     let at = feet(world, world.player, world.player, 0.0)
     State {
         before: world.player,
@@ -85,6 +89,7 @@ priv fn init(move _props: ()) -> State {
         browser_lang: .En,
         browser_calm: false,
         pointer: .None,
+        turn: 0.0,
         time_s: 0.0,
         meter: Meter {},
         walked: false,
@@ -227,6 +232,8 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     }
     key_turn(mut s.camera, s.keys.turn(), dt_s)
     follow(mut s.camera, s.pose, if s.calm() { .Held } else { .Free }, dt_s)
+    // The drawing comes up on a page just turned in about half a second.
+    s.turn = std.f32.max(s.turn - dt_s / TURN_S, 0.0)
     let pointer = pointer(s)
     if pointer != s.pointer {
         s.pointer = pointer
@@ -247,6 +254,7 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
             pose: s.pose,
             drawing: drawing(s.world, s.pace.blend()),
             calm: s.calm(),
+            turn: s.turn,
             stick,
             mark: mark(s),
             beacon: match s.world.goal() {

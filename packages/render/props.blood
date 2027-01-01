@@ -1,5 +1,5 @@
-/// What people have put in the meadow: the workbench, the easel, and the mark drawn
-/// under whatever the traveller can act on.
+/// What people have put in a place: the workbench, the easel, the signposts, and the
+/// mark drawn under whatever the traveller can act on.
 namespace inkvale.render
 
 priv const INK_WOOD: u32 = 36u32
@@ -52,11 +52,28 @@ priv fn add_easel(mut m: Mesh, place: math.Mat4) {
     m.slab(rgb(0.52, 0.02, 0.05), moved(face, 0.0, -0.4, 0.04), leg)
 }
 
-/// The zone's props as one mesh, each already standing in its place.
+/// A post with a pointed board near its top, pointing along the prop's own +z.
+priv fn add_signpost(mut m: Mesh, place: math.Mat4) {
+    let post = Paint { color: DARK_WOOD, ink: INK_WOOD }
+    let board = Paint { color: WOOD, ink: INK_WOOD }
+    m.slab(rgb(0.045, 0.95, 0.045), moved(place, 0.0, 0.95, 0.0), post)
+    m.slab(rgb(0.03, 0.11, 0.34), moved(place, 0.0, 1.55, 0.12), board)
+    // The point of the board: a square turned on its corner.
+    let tip = moved(place, 0.0, 1.55, 0.46).mul(math.Mat4.from_rotation_x(0.7854))
+    m.slab(rgb(0.028, 0.078, 0.078), tip, board)
+}
+
+/// The turn that makes a prop at `spot` point away from the middle of the zone.
+priv fn outward(spot: inkvale.content.Spot) -> f32 {
+    std.f32.atan2(metres(spot.x), metres(spot.z))
+}
+
+/// The place's props as one mesh, each already standing in its spot.
 pub fn props_mesh(world: inkvale.sim.World) -> Mesh {
     let m = Mesh.new()
-    add_bench(mut m, standing(world, world.zone.bench, 0.5))
+    if world.zone.bench is .Some(bench) { add_bench(mut m, standing(world, bench, 0.5)) }
     add_easel(mut m, standing(world, world.zone.easel, 3.1416))
+    for exit in world.zone.exits { add_signpost(mut m, standing(world, exit.at, outward(exit.at))) }
     m
 }
 

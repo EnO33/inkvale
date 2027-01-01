@@ -17,24 +17,12 @@ pub fn Stage.index(stage: Stage) -> u32 {
     }
 }
 
-/// The stage after `stage`, and what bringing a place to it uses up at the easel.
+/// The stage after `stage`.
 pub fn Stage.next(stage: Stage) -> Option<Stage> {
     match stage {
         .Pencil => .Some(.Ink),
         .Ink => .Some(.Paint),
         .Paint => .None,
-    }
-}
-
-pub fn Stage.cost(stage: Stage) -> Vec<Need> {
-    match stage {
-        .Pencil => [],
-        .Ink => [Need { item: .Ink, count: 2u32 }],
-        .Paint => [
-            Need { item: .YellowPigment, count: 1u32 },
-            Need { item: .GreenPigment, count: 1u32 },
-            Need { item: .RedPigment, count: 1u32 },
-        ],
     }
 }
 
@@ -129,8 +117,8 @@ pub enum Ask {
     Bring { item: Item, count: u32 }
     /// This many plots with something growing in them.
     Planted { plots: u32 }
-    /// The zone's drawing brought to a stage.
-    Drawn { stage: Stage }
+    /// A place's drawing brought to a stage.
+    Drawn { place: Place, stage: Stage }
     /// The watering can fitted with its rose.
     RoseOnCan
 }
@@ -150,8 +138,8 @@ pub fn Quest.asks(quest: Quest) -> Vec<Ask> {
         .FirstLines => [],
         .MeadowGives => [.Bring { item: .Twig, count: 3u32 }, .Bring { item: .Reed, count: 2u32 }],
         .SteadyHand => [.Bring { item: .Twine, count: 1u32 }],
-        .InkSurvey => [.Drawn(.Ink)],
-        .ColourReturns => [.Drawn(.Paint)],
+        .InkSurvey => [.Drawn { place: .Meadow, stage: .Ink }],
+        .ColourReturns => [.Drawn { place: .Meadow, stage: .Paint }],
         .PosyDesk => [.Bring { item: .Posy, count: 1u32 }],
         .SeedsRemember => [.Planted(3u32)],
         .WaterMorning => [.Bring { item: .Radish, count: 2u32 }],
