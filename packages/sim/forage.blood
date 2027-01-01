@@ -33,6 +33,7 @@ pub fn Node.ripe(n: Node, tick: u64) -> bool {
 /// each other, closer together near the centre. A crowded zone gets fewer plants than
 /// it asked for.
 priv fn scatter(zone: inkvale.content.Zone, solids: Vec<Solid>) -> Vec<Node> {
+    let garden = zone.plot_spots()
     let rng = std.rand.seeded(zone.seed + PLANT_SEED_OFFSET)
     let nodes: Vec<Node> = []
     let reach = zone.walk_mm - PLANT_MARGIN_MM
@@ -45,7 +46,7 @@ priv fn scatter(zone: inkvale.content.Zone, solids: Vec<Solid>) -> Vec<Node> {
         if from_centre < PLANT_START_MM || from_centre > reach { continue }
         // Kept with a chance that falls as the distance from the centre grows.
         if rng.range_i32(0i32, from_centre) >= PLANT_DENSE_MM { continue }
-        if hemmed_in(nodes, solids, x, z, zone.plant_gap_mm) { continue }
+        if hemmed_in(nodes, solids, x, z, zone.plant_gap_mm) || in_garden(garden, x, z) { continue }
         nodes.push(Node { x, z, plant: kinds[nodes.len() % kinds.len()], ripe_at: 0 })
     }
     nodes
@@ -59,6 +60,14 @@ priv fn hemmed_in(nodes: Vec<Node>, solids: Vec<Solid>, x: i32, z: i32, gap: i32
     for i in 0..solids.len() {
         let keep = (solids[i].radius + PLANT_CLEARANCE_MM).to_i64()
         if distance((solids[i].x - x).to_i64(), (solids[i].z - z).to_i64()) < keep { return true }
+    }
+    false
+}
+
+/// Whether `(x, z)` is on or right beside a plot of the garden.
+priv fn in_garden(garden: Vec<inkvale.content.Spot>, x: i32, z: i32) -> bool {
+    for i in 0..garden.len() {
+        if distance((garden[i].x - x).to_i64(), (garden[i].z - z).to_i64()) < inkvale.content.PLOT_PITCH_MM.to_i64() { return true }
     }
     false
 }

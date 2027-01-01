@@ -7,10 +7,13 @@
 /// and in `read_world` read them only from saves of that version or later, giving older
 /// saves the value a game had before the feature existed. A save is never refused for
 /// being old.
+///
+/// Version 1: the clock, the player, the bag, the wild plants.
+/// Version 2: adds the watering can and the garden's plots.
 namespace inkvale.persistence
 
 /// The version `encode_world` writes.
-pub const SAVE_VERSION: u64 = 1
+pub const SAVE_VERSION: u64 = 2
 
 /// Where the game lives in the browser's local storage, and where a save that could
 /// not be read is set aside before a new game overwrites it.
@@ -36,8 +39,27 @@ pub fn encode_world(w: inkvale.sim.World) -> str {
         if i > 0 { out.push(",") }
         out.push("${w.nodes[i].ripe_at}")
     }
+    out.push("],\"can\":\"${can_key(w.can)}\",\"plots\":[")
+    for i in 0..w.plots.len() {
+        if i > 0 { out.push(",") }
+        out.push(plot_text(w.plots[i]))
+    }
     out.push("]}")
     out
+}
+
+priv fn can_key(can: inkvale.sim.Can) -> str {
+    match can {
+        .Missing => "none",
+        .Plain => "plain",
+        .Rose => "rose",
+    }
+}
+
+/// A plot as JSON: `null` when empty, else what grows in it.
+priv fn plot_text(plot: inkvale.sim.Plot) -> str {
+    let .Some(p) = plot.planting else { return "null" }
+    "{\"crop\":\"${p.crop.key()}\",\"stage\":${p.stage},\"watered\":${p.watered},\"grows_at\":${p.grows_at}}"
 }
 
 /// The game that `text` holds, in `zone`. Anything the save does not say is as in a new
@@ -64,7 +86,37 @@ priv fn read_world(root: std.json.Cursor, zone: inkvale.content.Zone) -> inkvale
     }
     // Plants are known by their order, which only means something in the same zone.
     if root.field("seed")?.as_u64()? == zone.seed { read_plants(mut w, root.field("plants")?)? }
+    if version >= 2 {
+        w.can = read_can(root.field("can")?.as_str()?)?
+        read_plots(mut w, root.field("plots")?)?
+    }
     w
+}
+
+priv fn read_can(key: str) -> inkvale.sim.Can fails { LoadError } {
+    match key {
+        "none" => .Missing,
+        "plain" => .Plain,
+        "rose" => .Rose,
+        _ => fail .Unreadable,
+    }
+}
+
+/// Reads what grows in each plot. Plots the save does not list stay empty.
+priv fn read_plots(mut w: inkvale.sim.World, list: std.json.Cursor) fails { LoadError, std.json.Bad } {
+    let rest = list
+    for i in 0..w.plots.len() {
+        let .Some(entry) = rest.next_elem()? else { return }
+        if entry.kind()? == .Null { continue }
+        let .Some(crop) = inkvale.content.Crop.from_key(entry.field("crop")?.as_str()?) else { fail .Unreadable }
+        w.plots[i].planting = .Some(inkvale.sim.Planting {
+            crop,
+            // A stage past ripe means nothing: the crop is ripe.
+            stage: std.num.min(whole(entry.field("stage")?.as_u64()?)?, crop.stages()),
+            watered: entry.field("watered")?.as_bool()?,
+            grows_at: entry.field("grows_at")?.as_u64()?,
+        })
+    }
 }
 
 /// A stored number that must fit the 32 bits the game counts in.

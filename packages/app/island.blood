@@ -265,10 +265,19 @@ priv fn on_stored(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>) {
     announce_lang(s, mut cmds)
 }
 
-/// Does what the action button offers and tells the player what came of it.
+/// Does what the action button offers and tells the player what came of it. When the
+/// offer needs a choice, the panel that asks for it is opened instead.
 priv fn act(mut s: State) {
     let .Some(target) = s.target else { return }
-    for event in s.world.apply(target.command()) {
+    match s.world.command(target) {
+        .Some(command) => carry_out(mut s, command),
+        .None => if s.world.offer(target) == .Some(.Sow) { s.panel = .Some(.Seeds) },
+    }
+}
+
+/// Gives the simulation a command, tells the player what came of it and has the game saved.
+priv fn carry_out(mut s: State, command: inkvale.sim.Command) {
+    for event in s.world.apply(command) {
         if notice_of(event) is .Some(text) { s.notices.push(text) }
     }
     // What was acted on may no longer be there to act on: the button must not outlive it.
@@ -276,22 +285,37 @@ priv fn act(mut s: State) {
     s.saving.touch()
 }
 
+/// Sows `seed` in the plot in reach, after the player chose it.
+priv fn sow_chosen(mut s: State, seed: inkvale.content.Item) {
+    s.panel = .None
+    let .Some(.Plot(plot)) = s.target else { return }
+    carry_out(mut s, .Sow { plot, seed })
+}
+
 /// What to tell the player about something the simulation did.
 priv fn notice_of(event: inkvale.sim.Event) -> Option<inkvale.i18n.Text> {
     match event {
         .Gained { item, count } => .Some(.Gained { item, count }),
+        .Sown(crop) => .Some(.Sown(crop)),
+        .Watered(plots) => .Some(.Watered(plots)),
         .Refused(why) => match why {
             .TooFar => .Some(.TooFar),
             .NotRipe => .Some(.NotRipe),
-            .NothingThere => .None,
+            .NoCan => .Some(.NoCan),
+            .NothingToWater => .Some(.NothingToWater),
+            // The HUD never offers these.
+            .NothingThere | .NotASeed | .NoSeed | .PlotTaken => .None,
         },
     }
 }
 
-/// What the action button says for a target.
-priv fn offer(world: inkvale.sim.World, target: inkvale.sim.Target) -> inkvale.i18n.Text {
-    match target {
-        .Node(index) => .Gather(world.nodes[index].plant),
+/// What the action button says for an offer.
+priv fn offer_text(offer: inkvale.sim.Offer) -> inkvale.i18n.Text {
+    match offer {
+        .Gather(plant) => .Gather(plant),
+        .Sow => .Sow,
+        .Water => .Water,
+        .Harvest(crop) => .Harvest(crop),
     }
 }
 
@@ -322,6 +346,7 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
         .Export => cmds.download_text(EXPORT_NAME, inkvale.persistence.encode_world(s.world), "application/json"),
         .ImportChosen => cmds.read_files(IMPORT_KEY, .Select("#${inkvale.ui.IMPORT_INPUT}")),
         .UndoImport => undo_import(mut s, mut cmds),
+        .SowSeed(seed) => sow_chosen(mut s, seed),
     }
 }
 
@@ -426,6 +451,13 @@ priv fn mark(s: State) -> Option<math.Vec3> {
     })
 }
 
+/// The seeds the bag holds and how many of each.
+priv fn seeds(s: State) -> Vec<inkvale.ui.Held> {
+    let seeds: Vec<inkvale.ui.Held> = []
+    for seed in s.world.bag.seeds() { seeds.push(inkvale.ui.Held { item: seed, count: s.world.bag.count(seed) }) }
+    seeds
+}
+
 /// What the bag holds, in the player's order.
 priv fn held(s: State) -> Vec<inkvale.ui.Held> {
     let held: Vec<inkvale.ui.Held> = []
@@ -445,7 +477,10 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         hint: !s.walked,
         context_lost: s.context_lost,
         action: match s.target {
-            .Some(target) => .Some(offer(s.world, target)),
+            .Some(target) => match s.world.offer(target) {
+                .Some(offer) => .Some(offer_text(offer)),
+                .None => .None,
+            },
             .None => .None,
         },
         notices: s.notices.texts(),
@@ -453,6 +488,7 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         bag: held(s),
         order: s.order,
         can_undo_import: s.before_import.is_some(),
+        seeds: seeds(s),
     }
 }
 

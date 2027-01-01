@@ -41,6 +41,19 @@ pub enum Text {
     Gained { item: inkvale.content.Item, count: u32 }
     /// The action button beside a wild plant.
     Gather { plant: inkvale.content.Plant }
+    /// The action button beside a plot: sow it, water it, or harvest what is ripe.
+    Sow
+    Water
+    Harvest { crop: inkvale.content.Crop }
+    /// Notices that a seed went into a plot, and that crops were watered.
+    Sown { crop: inkvale.content.Crop }
+    Watered { plots: u32 }
+    NoCan
+    NothingToWater
+    /// The title of the panel that asks which seed to sow.
+    SeedChoice
+    /// A number of an item, such as "3 radish seeds".
+    Stock { item: inkvale.content.Item, count: u32 }
     /// A notice that a plant has nothing to pick yet.
     NotRipe
     /// A notice that something is out of reach.

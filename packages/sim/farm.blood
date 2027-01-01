@@ -1,0 +1,137 @@
+/// The garden: plots, what grows in them, and the watering can.
+namespace inkvale.sim
+
+/// The watering can the traveller carries.
+@derive(Copy, Eq, Show)
+pub enum Can {
+    /// No can yet.
+    Missing
+    /// Waters one plot.
+    Plain
+    /// Fitted with a rose: waters a plot and the plots beside it.
+    Rose
+}
+
+/// A crop growing in a plot.
+@derive(Copy, Eq, Show)
+pub struct Planting {
+    pub crop: inkvale.content.Crop
+    /// Stages grown so far; the crop is ripe when it has grown all of its stages.
+    pub stage: u32
+    /// Whether it has been watered for the stage it is growing now.
+    pub watered: bool
+    /// The tick at which a watered crop finishes the stage it is growing.
+    pub grows_at: u64
+}
+
+pub fn Planting.ripe(p: Planting) -> bool {
+    p.stage >= p.crop.stages()
+}
+
+/// A plot of the garden.
+@derive(Copy, Eq, Show)
+pub struct Plot {
+    pub x: i32
+    pub z: i32
+    pub planting: Option<Planting>
+}
+
+/// The empty plots of a zone's garden.
+priv fn dig(zone: inkvale.content.Zone) -> Vec<Plot> {
+    let plots: Vec<Plot> = []
+    for spot in zone.plot_spots() { plots.push(Plot { x: spot.x, z: spot.z, planting: .None }) }
+    plots
+}
+
+/// What the traveller can do at a plot right now, if anything.
+@derive(Copy, Eq, Show)
+pub enum PlotOffer {
+    Sow
+    Water
+    Harvest { crop: inkvale.content.Crop }
+}
+
+/// The seeds the bag holds, one entry per kind.
+pub fn Bag.seeds(b: Bag) -> Vec<inkvale.content.Item> {
+    let seeds: Vec<inkvale.content.Item> = []
+    for crop in inkvale.content.CROPS {
+        if b.count(crop.seed()) > 0u32 { seeds.push(crop.seed()) }
+    }
+    seeds
+}
+
+/// What can be done at plot `index`: sow an empty plot when there is a seed to sow,
+/// water a thirsty crop when there is a can, harvest a ripe one.
+pub fn World.plot_offer(w: World, index: u64) -> Option<PlotOffer> {
+    match w.plots[index].planting {
+        .None => if w.bag.seeds().is_empty() { .None } else { .Some(.Sow) },
+        .Some(planting) => {
+            if planting.ripe() { return .Some(.Harvest(planting.crop)) }
+            if planting.watered || w.can == .Missing { .None } else { .Some(.Water) }
+        }
+    }
+}
+
+/// Grows every watered crop whose stage is over. A crop that finishes a stage needs
+/// watering again, unless it is ripe.
+priv fn grow(mut w: World) {
+    for i in 0..w.plots.len() {
+        let .Some(planting) = w.plots[i].planting else { continue }
+        if !planting.watered || w.tick < planting.grows_at { continue }
+        w.plots[i].planting = .Some(Planting { stage: planting.stage + 1u32, watered: false, ..planting })
+    }
+}
+
+priv fn sow(mut w: World, index: u64, seed: inkvale.content.Item) -> Vec<Event> {
+    if index >= w.plots.len() { return refused(.NothingThere) }
+    let plot = w.plots[index]
+    if !reaches(w, plot.x, plot.z) { return refused(.TooFar) }
+    let .Some(crop) = inkvale.content.Crop.from_seed(seed) else { return refused(.NotASeed) }
+    if plot.planting.is_some() { return refused(.PlotTaken) }
+    if !w.bag.take(seed, 1u32) { return refused(.NoSeed) }
+    w.plots[index].planting = .Some(Planting { crop, stage: 0u32, watered: false, grows_at: 0 })
+    [Event.Sown(crop)]
+}
+
+/// The plots a can waters from plot `index`: the plot itself, and with a rose the plots
+/// beside it in its row and its column.
+priv fn sprinkled(w: World, index: u64) -> Vec<u64> {
+    let reached: Vec<u64> = [index]
+    if w.can != .Rose { return reached }
+    let columns = inkvale.content.PLOT_COLUMNS.to_u64()
+    if index % columns > 0 { reached.push(index - 1) }
+    if index % columns < columns - 1 { reached.push(index + 1) }
+    if index >= columns { reached.push(index - columns) }
+    if index + columns < w.plots.len() { reached.push(index + columns) }
+    reached
+}
+
+priv fn water(mut w: World, index: u64) -> Vec<Event> {
+    if index >= w.plots.len() { return refused(.NothingThere) }
+    let plot = w.plots[index]
+    if !reaches(w, plot.x, plot.z) { return refused(.TooFar) }
+    if w.can == .Missing { return refused(.NoCan) }
+    let watered = 0u32
+    for i in sprinkled(w, index) {
+        let .Some(planting) = w.plots[i].planting else { continue }
+        if planting.watered || planting.ripe() { continue }
+        let grows_at = w.tick + planting.crop.hours_per_stage().to_u64() * TICKS_PER_HOUR
+        w.plots[i].planting = .Some(Planting { watered: true, grows_at, ..planting })
+        watered += 1u32
+    }
+    if watered == 0u32 { return refused(.NothingToWater) }
+    [Event.Watered(watered)]
+}
+
+priv fn harvest(mut w: World, index: u64) -> Vec<Event> {
+    if index >= w.plots.len() { return refused(.NothingThere) }
+    let plot = w.plots[index]
+    if !reaches(w, plot.x, plot.z) { return refused(.TooFar) }
+    let .Some(planting) = plot.planting else { return refused(.NothingThere) }
+    if !planting.ripe() { return refused(.NotRipe) }
+    let item = planting.crop.gives()
+    let count = planting.crop.harvest()
+    w.bag.add(item, count)
+    w.plots[index].planting = .None
+    [Event.Gained { item, count }]
+}

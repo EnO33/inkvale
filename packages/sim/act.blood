@@ -10,12 +10,17 @@ pub const REACH_MM: i32 = 1800i32
 pub enum Target {
     /// A wild plant, by its place in `World.nodes`.
     Node { index: u64 }
+    /// A plot of the garden, by its place in `World.plots`.
+    Plot { index: u64 }
 }
 
 /// Something the player asks the traveller to do.
 @derive(Copy, Eq, Show)
 pub enum Command {
     Forage { node: u64 }
+    Sow { plot: u64, seed: inkvale.content.Item }
+    Water { plot: u64 }
+    Harvest { plot: u64 }
 }
 
 /// Why a command did nothing.
@@ -24,31 +29,52 @@ pub enum Refusal {
     TooFar
     NotRipe
     NothingThere
+    NotASeed
+    NoSeed
+    PlotTaken
+    NoCan
+    NothingToWater
 }
 
 /// What a command changed, for whoever shows it to the player.
 @derive(Copy, Eq, Show)
 pub enum Event {
     Gained { item: inkvale.content.Item, count: u32 }
+    Sown { crop: inkvale.content.Crop }
+    /// How many crops a pass of the can watered.
+    Watered { plots: u32 }
     Refused { why: Refusal }
 }
 
 /// Whether the traveller reaches the point `(x, z)`.
-priv fn World.reaches(w: World, x: i32, z: i32) -> bool {
+priv fn reaches(w: World, x: i32, z: i32) -> bool {
     distance((w.player.x - x).to_i64(), (w.player.z - z).to_i64()) <= REACH_MM.to_i64()
+}
+
+/// A candidate for the target: something at `(x, z)`.
+@derive(Copy)
+priv struct Near {
+    target: Target
+    x: i32
+    z: i32
 }
 
 /// The nearest thing in reach that can be acted on now.
 pub fn World.target(w: World) -> Option<Target> {
+    let near: Vec<Near> = []
+    for i in 0..w.nodes.len() {
+        if w.nodes[i].ripe(w.tick) { near.push(Near { target: .Node(i), x: w.nodes[i].x, z: w.nodes[i].z }) }
+    }
+    for i in 0..w.plots.len() {
+        if w.plot_offer(i).is_some() { near.push(Near { target: .Plot(i), x: w.plots[i].x, z: w.plots[i].z }) }
+    }
     let best: Option<Target> = .None
     let nearest = REACH_MM.to_i64() + 1i64
-    for i in 0..w.nodes.len() {
-        let node = w.nodes[i]
-        if !node.ripe(w.tick) { continue }
-        let apart = distance((w.player.x - node.x).to_i64(), (w.player.z - node.z).to_i64())
+    for i in 0..near.len() {
+        let apart = distance((w.player.x - near[i].x).to_i64(), (w.player.z - near[i].z).to_i64())
         if apart < nearest {
             nearest = apart
-            best = .Some(.Node(i))
+            best = .Some(near[i].target)
         }
     }
     best
@@ -58,13 +84,46 @@ pub fn World.target(w: World) -> Option<Target> {
 pub fn World.spot(w: World, target: Target) -> inkvale.content.Spot {
     match target {
         .Node(index) => inkvale.content.Spot { x: w.nodes[index].x, z: w.nodes[index].z },
+        .Plot(index) => inkvale.content.Spot { x: w.plots[index].x, z: w.plots[index].z },
     }
 }
 
-/// The command the action button gives for a target.
-pub fn Target.command(target: Target) -> Command {
+/// What the action button does for a target.
+@derive(Copy, Eq, Show)
+pub enum Offer {
+    Gather { plant: inkvale.content.Plant }
+    Sow
+    Water
+    Harvest { crop: inkvale.content.Crop }
+}
+
+/// What can be done with a target right now, if anything still can.
+pub fn World.offer(w: World, target: Target) -> Option<Offer> {
     match target {
-        .Node(index) => .Forage(index),
+        .Node(index) => if w.nodes[index].ripe(w.tick) { .Some(.Gather(w.nodes[index].plant)) } else { .None },
+        .Plot(index) => match w.plot_offer(index) {
+            .Some(.Sow) => .Some(.Sow),
+            .Some(.Water) => .Some(.Water),
+            .Some(.Harvest(crop)) => .Some(.Harvest(crop)),
+            .None => .None,
+        },
+    }
+}
+
+/// The command that carries out what a target offers, when it needs no choice from the
+/// player. Sowing needs one when the bag holds more than one kind of seed.
+pub fn World.command(w: World, target: Target) -> Option<Command> {
+    match target {
+        .Node(index) => .Some(.Forage(index)),
+        .Plot(index) => match w.plot_offer(index) {
+            .Some(.Sow) => {
+                let seeds = w.bag.seeds()
+                if seeds.len() == 1 { .Some(.Sow { plot: index, seed: seeds[0] }) } else { .None }
+            }
+            .Some(.Water) => .Some(.Water(index)),
+            .Some(.Harvest(_)) => .Some(.Harvest(index)),
+            .None => .None,
+        },
     }
 }
 
@@ -72,7 +131,10 @@ pub fn Target.command(target: Target) -> Command {
 /// out changes nothing and says why.
 pub fn World.apply(mut w: World, command: Command) -> Vec<Event> {
     match command {
-        .Forage(node) => w.forage(node),
+        .Forage(node) => forage(mut w, node),
+        .Sow { plot, seed } => sow(mut w, plot, seed),
+        .Water(plot) => water(mut w, plot),
+        .Harvest(plot) => harvest(mut w, plot),
     }
 }
 
@@ -81,10 +143,10 @@ priv fn refused(why: Refusal) -> Vec<Event> {
 }
 
 /// Picks a wild plant: its item goes into the bag and the plant starts growing back.
-priv fn World.forage(mut w: World, index: u64) -> Vec<Event> {
+priv fn forage(mut w: World, index: u64) -> Vec<Event> {
     if index >= w.nodes.len() { return refused(.NothingThere) }
     let node = w.nodes[index]
-    if !w.reaches(node.x, node.z) { return refused(.TooFar) }
+    if !reaches(w, node.x, node.z) { return refused(.TooFar) }
     if !node.ripe(w.tick) { return refused(.NotRipe) }
     let item = node.plant.gives()
     w.bag.add(item, 1u32)

@@ -38,3 +38,21 @@ test "each wild plant gives a foraged item of its own" {
         }
     }
 }
+
+test "the garden is two rows of three plots around its middle" {
+    let spots = MEADOW.plot_spots()
+    assert spots.len() == 6
+    assert spots[0].x == MEADOW.garden.x - PLOT_PITCH_MM && spots[2].x == MEADOW.garden.x + PLOT_PITCH_MM
+    assert spots[1].x == MEADOW.garden.x
+    assert spots[0].z + spots[3].z == 2i32 * MEADOW.garden.z
+}
+
+test "every crop grows from its own seed into its own harvest" {
+    for crop in CROPS {
+        assert crop.seed().kind() == .Seed && crop.gives().kind() == .Crop
+        assert Crop.from_seed(crop.seed()) == .Some(crop)
+        assert Crop.from_key(crop.key()) == .Some(crop)
+        assert crop.stages() > 0u32 && crop.hours_per_stage() > 0u32 && crop.harvest() > 0u32
+    }
+    assert Crop.from_seed(.Twig) == .None
+}

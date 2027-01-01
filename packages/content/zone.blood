@@ -12,7 +12,7 @@ pub enum TreeKind {
 pub const TREE_KINDS: [TreeKind; 3] = [.Oak, .Pine, .Birch]
 
 /// One walkable area of the valley. Lengths are in millimetres.
-@derive(Copy, Eq)
+@derive(Eq)
 pub struct Zone {
     pub seed: u64
     /// Ground cells per side.
@@ -34,7 +34,14 @@ pub struct Zone {
     /// Where the workbench and the easel stand.
     pub bench: Spot
     pub easel: Spot
+    /// The middle of the garden: two rows of three plots.
+    pub garden: Spot
 }
+
+pub const PLOT_ROWS: u32 = 2u32
+pub const PLOT_COLUMNS: u32 = 3u32
+/// Distance between the middles of two neighbouring plots.
+pub const PLOT_PITCH_MM: i32 = 1300i32
 
 /// A point of the ground, in millimetres from the centre of the zone.
 @derive(Copy, Eq, Show)
@@ -57,11 +64,26 @@ pub const MEADOW: Zone = Zone {
     plant_gap_mm: 2400i32,
     bench: Spot { x: -4200i32, z: -2600i32 },
     easel: Spot { x: 300i32, z: 5200i32 },
+    garden: Spot { x: 4600i32, z: -2400i32 },
 }
 
 /// Distance from the centre of a zone to the middle of one of its sides.
 pub fn Zone.half_mm(z: Zone) -> i32 {
     z.cells.to_i32() * z.cell_mm / 2i32
+}
+
+/// The middle of each plot of the garden, row by row.
+pub fn Zone.plot_spots(z: Zone) -> Vec<Spot> {
+    let spots: Vec<Spot> = []
+    for row in 0..PLOT_ROWS {
+        for column in 0..PLOT_COLUMNS {
+            spots.push(Spot {
+                x: z.garden.x + (column.to_i32() * 2i32 - (PLOT_COLUMNS.to_i32() - 1i32)) * PLOT_PITCH_MM / 2i32,
+                z: z.garden.z + (row.to_i32() * 2i32 - (PLOT_ROWS.to_i32() - 1i32)) * PLOT_PITCH_MM / 2i32,
+            })
+        }
+    }
+    spots
 }
 
 /// What is wrong with a zone description; empty when the zone can be built.
@@ -73,9 +95,11 @@ pub fn Zone.problems(z: Zone) -> Vec<str> {
     if z.walk_mm >= z.half_mm() { found.push("the walkable radius must stay inside the ground") }
     if z.tree_gap_mm <= 0i32 { found.push("trees need a positive gap") }
     if z.plant_gap_mm <= 0i32 { found.push("plants need a positive gap") }
-    for spot in [z.bench, z.easel] {
+    let placed: Vec<Spot> = [z.bench, z.easel]
+    for spot in z.plot_spots() { placed.push(spot) }
+    for spot in placed {
         let from_centre_sq = spot.x.to_i64() * spot.x.to_i64() + spot.z.to_i64() * spot.z.to_i64()
-        if from_centre_sq >= z.clearing_mm.to_i64() * z.clearing_mm.to_i64() { found.push("the bench and the easel stand in the clearing") }
+        if from_centre_sq >= z.clearing_mm.to_i64() * z.clearing_mm.to_i64() { found.push("the bench, the easel and the garden lie in the clearing") }
     }
     found
 }

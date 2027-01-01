@@ -1,0 +1,72 @@
+/// What can be grown in a plot.
+namespace inkvale.content
+
+@derive(Copy, Eq, Show)
+pub enum Crop {
+    Radish
+    Peas
+}
+
+pub const CROPS: [Crop; 2] = [.Radish, .Peas]
+
+/// The seed a crop grows from.
+pub fn Crop.seed(crop: Crop) -> Item {
+    match crop {
+        .Radish => .RadishSeed,
+        .Peas => .PeaSeed,
+    }
+}
+
+/// The crop a seed grows into, if the item is a seed.
+pub fn Crop.from_seed(seed: Item) -> Option<Crop> {
+    for crop in CROPS {
+        if crop.seed() == seed { return .Some(crop) }
+    }
+    .None
+}
+
+/// What a harvest gives, and how many.
+pub fn Crop.gives(crop: Crop) -> Item {
+    match crop {
+        .Radish => .Radish,
+        .Peas => .Peas,
+    }
+}
+
+pub fn Crop.harvest(crop: Crop) -> u32 {
+    match crop {
+        .Radish => 1u32,
+        .Peas => 2u32,
+    }
+}
+
+/// How many times a crop must be watered and grow before it is ripe.
+pub fn Crop.stages(crop: Crop) -> u32 {
+    match crop {
+        .Radish => 3u32,
+        .Peas => 4u32,
+    }
+}
+
+/// Hours of the valley a watered crop takes to grow one stage.
+pub fn Crop.hours_per_stage(crop: Crop) -> u32 {
+    match crop {
+        .Radish => 2u32,
+        .Peas => 3u32,
+    }
+}
+
+/// The crop's name in saves. It never changes once a save has been written with it.
+pub fn Crop.key(crop: Crop) -> str {
+    match crop {
+        .Radish => "radish",
+        .Peas => "peas",
+    }
+}
+
+pub fn Crop.from_key(key: str) -> Option<Crop> {
+    for crop in CROPS {
+        if crop.key() == key { return .Some(crop) }
+    }
+    .None
+}

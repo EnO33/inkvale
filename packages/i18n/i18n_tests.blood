@@ -6,6 +6,7 @@ priv fn every_text() -> Vec<Text> {
         .Title, .Tagline, .SceneLabel, .FrameRate(60u32), .Graphics(true), .Graphics(false),
         .Drawing(.Sketch), .Drawing(.Ink), .Drawing(.Paint), .WalkHint, .ContextLost,
         .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
+        .Sow, .Water, .Watered(1u32), .Watered(3u32), .NoCan, .NothingToWater, .SeedChoice,
         .SaveNewer, .SaveUnreadable, .ExportSave, .ImportSave, .Imported, .UndoImport, .ImportFailed, .ImportNewer,
     ]
     for item in inkvale.content.ITEMS {
@@ -14,6 +15,11 @@ priv fn every_text() -> Vec<Text> {
         texts.push(.Gained { item, count: 3u32 })
     }
     for plant in inkvale.content.PLANTS { texts.push(.Gather(plant)) }
+    for crop in inkvale.content.CROPS {
+        texts.push(.Harvest(crop))
+        texts.push(.Sown(crop))
+        texts.push(.Stock { item: crop.seed(), count: 2u32 })
+    }
     texts
 }
 
@@ -75,4 +81,12 @@ test "every item has a singular and a plural name in english" {
     for item in inkvale.content.ITEMS {
         assert Lang.En.say(.ItemName { item, count: 1u32 }) != Lang.En.say(.ItemName { item, count: 2u32 })
     }
+}
+
+test "a stock is a number and a name that agrees with it" {
+    assert Lang.En.say(.Stock { item: .RadishSeed, count: 1u32 }) == "1 radish seed"
+    assert Lang.En.say(.Stock { item: .RadishSeed, count: 3u32 }) == "3 radish seeds"
+    assert Lang.Fr.say(.Stock { item: .PeaSeed, count: 1u32 }) == "1 graine de pois"
+    assert Lang.Fr.say(.Stock { item: .PeaSeed, count: 2u32 }) == "2 graines de pois"
+    assert Lang.Fr.say(.Watered(3u32)) == "3 plants arrosés"
 }

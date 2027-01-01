@@ -17,6 +17,8 @@ pub enum Press {
     /// A file was chosen to import a game from.
     ImportChosen
     UndoImport
+    /// A seed was chosen to sow in the plot in reach.
+    SowSeed { seed: inkvale.content.Item }
 }
 
 /// A panel that can be open over the game.
@@ -24,6 +26,8 @@ pub enum Press {
 pub enum Panel {
     Bag
     Settings
+    /// The choice of a seed to sow.
+    Seeds
 }
 
 /// What the HUD shows.
@@ -46,6 +50,8 @@ pub struct Hud {
     pub order: inkvale.i18n.BagOrder
     /// An import replaced a game that can still be brought back.
     pub can_undo_import: bool
+    /// The seeds the bag holds, for the choice of what to sow.
+    pub seeds: Vec<Held>
 }
 
 /// The id of the file input a game is imported through.
@@ -86,12 +92,23 @@ priv fn draw_settings(hud: Hud, mut v: web.View<Press>) {
     }
 }
 
+/// One button per kind of seed held, saying how many there are.
+priv fn draw_seeds(hud: Hud, mut v: web.View<Press>) {
+    for i in 0..hud.seeds.len() {
+        let held = hud.seeds[i]
+        let key = "sow-${held.item.key()}"
+        let class = "panel__button ${key}"
+        v.button(key, hud.lang.say(.Stock { item: held.item, count: held.count }), .SowSeed(held.item), class: class)
+    }
+}
+
 /// The open panel: its title, its content and a button to close it.
 priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
     let .Some(panel) = hud.panel else { return }
     let title = match panel {
         .Bag => hud.lang.say(.Bag),
         .Settings => hud.lang.say(.Settings),
+        .Seeds => hud.lang.say(.SeedChoice),
     }
     v.el("section", key: "panel", class: "panel", label: title) { v =>
         v.cls("header", "panel__head") { v =>
@@ -101,6 +118,7 @@ priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
         match panel {
             .Bag => draw_bag(hud, mut v),
             .Settings => draw_settings(hud, mut v),
+            .Seeds => draw_seeds(hud, mut v),
         }
     }
 }
