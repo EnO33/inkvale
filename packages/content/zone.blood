@@ -1,0 +1,59 @@
+/// The places the player walks through and what grows there.
+namespace inkvale.content
+
+/// A species of tree; the renderer gives each its own silhouette.
+@derive(Copy, Eq, Show)
+pub enum TreeKind {
+    Oak
+    Pine
+    Birch
+}
+
+pub const TREE_KINDS: [TreeKind; 3] = [.Oak, .Pine, .Birch]
+
+/// One walkable area of the valley. Lengths are in millimetres.
+@derive(Copy, Eq)
+pub struct Zone {
+    pub seed: u64
+    /// Ground cells per side.
+    pub cells: u32
+    /// Side of one ground cell.
+    pub cell_mm: i32
+    /// Height difference between the lowest and the highest ground.
+    pub relief_mm: i32
+    /// Radius of the flat clearing around the centre, where the player starts.
+    pub clearing_mm: i32
+    /// Radius the player may walk within.
+    pub walk_mm: i32
+    pub trees: u32
+    /// Smallest distance between two trunks.
+    pub tree_gap_mm: i32
+}
+
+/// The meadow the player arrives in.
+pub const MEADOW: Zone = Zone {
+    seed: 20270101u64,
+    cells: 64u32,
+    cell_mm: 1500i32,
+    relief_mm: 5500i32,
+    clearing_mm: 7000i32,
+    walk_mm: 40000i32,
+    trees: 70u32,
+    tree_gap_mm: 4200i32,
+}
+
+/// Distance from the centre of a zone to the middle of one of its sides.
+pub fn Zone.half_mm(z: Zone) -> i32 {
+    z.cells.to_i32() * z.cell_mm / 2i32
+}
+
+/// What is wrong with a zone description; empty when the zone can be built.
+pub fn Zone.problems(z: Zone) -> Vec<str> {
+    let found: Vec<str> = []
+    if z.cells < 2u32 || z.cell_mm <= 0i32 { found.push("the ground needs at least two cells of a positive size") }
+    if z.relief_mm < 0i32 { found.push("the relief cannot be negative") }
+    if z.clearing_mm <= 0i32 || z.clearing_mm >= z.walk_mm { found.push("the clearing must lie inside the walkable radius") }
+    if z.walk_mm >= z.half_mm() { found.push("the walkable radius must stay inside the ground") }
+    if z.tree_gap_mm <= 0i32 { found.push("trees need a positive gap") }
+    found
+}

@@ -1,0 +1,68 @@
+namespace inkvale.sim
+
+priv fn ground() -> Terrain {
+    Terrain.generate(inkvale.content.MEADOW)
+}
+
+test "the clearing is level" {
+    let terrain = ground()
+    let centre = terrain.height_at(0i32, 0i32)
+    let reach = inkvale.content.MEADOW.clearing_mm / 2i32
+    assert terrain.height_at(reach, 0i32) == centre
+    assert terrain.height_at(0i32, -reach) == centre
+    assert terrain.height_at(-reach / 2i32, reach / 2i32) == centre
+}
+
+test "the ground has no cliffs" {
+    let terrain = ground()
+    let steepest = terrain.cell_mm * 3i32 / 5i32
+    for iz in 0..terrain.cells {
+        for ix in 0..terrain.cells {
+            let here = terrain.corner(ix, iz)
+            assert (terrain.corner(ix + 1u32, iz) - here).abs() < steepest
+            assert (terrain.corner(ix, iz + 1u32) - here).abs() < steepest
+        }
+    }
+}
+
+test "the hills use most of the zone's relief" {
+    let terrain = ground()
+    let lowest = std.i32.MAX
+    let highest = std.i32.MIN
+    for iz in 0..=terrain.cells {
+        for ix in 0..=terrain.cells {
+            lowest = std.num.min(lowest, terrain.corner(ix, iz))
+            highest = std.num.max(highest, terrain.corner(ix, iz))
+        }
+    }
+    assert lowest >= 0i32
+    assert highest <= inkvale.content.MEADOW.relief_mm
+    assert highest - lowest > inkvale.content.MEADOW.relief_mm / 2i32
+}
+
+test "the height at a corner is the corner's height" {
+    let terrain = ground()
+    let half = terrain.half_mm()
+    for i in 0..terrain.cells {
+        let x = i.to_i32() * terrain.cell_mm - half
+        assert terrain.height_at(x, x) == terrain.corner(i, i)
+    }
+}
+
+test "the same seed grows the same ground" {
+    let first = ground()
+    let second = ground()
+    for i in 0..=first.cells {
+        assert first.corner(i, first.cells - i) == second.corner(i, first.cells - i)
+    }
+}
+
+test "the ground is continuous under a step of one millimetre" (seed: u64, mut random: std.Tape) {
+    let terrain = ground()
+    let half = terrain.half_mm().to_i64()
+    let x = random.int_span(-half, half - 2i64).to_i32()
+    let z = random.int_span(-half, half - 2i64).to_i32()
+    let here = terrain.height_at(x, z)
+    assert (terrain.height_at(x + 1i32, z) - here).abs() <= 2i32
+    assert (terrain.height_at(x, z + 1i32) - here).abs() <= 2i32
+}

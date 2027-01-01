@@ -1,0 +1,8 @@
+/// Typed descriptions of the valley: zones and what grows in them. Data and lookups only.
+Package {
+    name: "inkvale.content"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: []
+}

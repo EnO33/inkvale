@@ -1,0 +1,11 @@
+/// The deterministic simulation: ground, trees and the player. Integers only, no clock,
+/// no storage and no ambient randomness, so a session replays identically everywhere.
+Package {
+    name: "inkvale.sim"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: [
+        Dep { name: "inkvale.content" }
+    ]
+}
