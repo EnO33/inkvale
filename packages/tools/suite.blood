@@ -216,7 +216,7 @@ pub fn test_foraging(mut b: Browser, mut r: Report, site: str)
     check_layout(mut b, mut r)?
     press(mut b, "act")?
     b.wait_for(hud_says("+1 reed"), 5000, "picking is announced")?
-    r.check(!b.holds(element("act"))?, "a picked plant is no longer offered")
+    r.check(!b.holds(element("act"))?, "a picked plant is no longer offered, in the same redraw")
     press(mut b, "open-bag")?
     b.wait_for(r#"document.querySelector(".bag__name")?.textContent === "reed""#, 5000, "the bag lists the reed")?
     r.check(b.text(r#"document.querySelector(".bag__count").textContent"#)? == "1", "the bag holds what was picked")

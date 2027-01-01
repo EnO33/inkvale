@@ -271,3 +271,13 @@ test "a file that is not a game changes nothing" {
     assert s.before_import.is_none()
     assert s.notices.texts() == [inkvale.i18n.Text.ImportFailed, inkvale.i18n.Text.ImportFailed, inkvale.i18n.Text.ImportNewer]
 }
+
+test "the action button goes as soon as what it offered has been done" {
+    let s = init(())
+    s.world.put_player(inkvale.sim.Player { x: s.world.nodes[0].x + 400i32, z: s.world.nodes[0].z })
+    s.target = s.world.target()
+    assert s.target == .Some(.Node(0))
+    act(mut s)
+    assert s.target == .None
+    assert s.world.bag.count(s.world.nodes[0].plant.gives()) == 1u32
+}
