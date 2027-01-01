@@ -1,0 +1,22 @@
+/// The frame rate the player sees, averaged over half a second.
+namespace inkvale.app
+
+priv const WINDOW_MS: f32 = 500.0
+
+@derive(Copy, Eq)
+pub struct Meter {
+    priv frames: u32 = 0u32
+    priv elapsed_ms: f32 = 0.0
+    pub fps: u32 = 0u32
+}
+
+/// Counts a frame. Returns whether the reading changed.
+pub fn Meter.frame(mut m: Meter, dt_ms: f32) -> bool {
+    m.frames += 1u32
+    m.elapsed_ms += dt_ms
+    if m.elapsed_ms < WINDOW_MS { return false }
+    let fps = std.f32.floor(m.frames.to_f32() * 1000.0 / m.elapsed_ms + 0.5).to_u32()
+    let changed = fps != m.fps
+    m = Meter { fps }
+    changed
+}

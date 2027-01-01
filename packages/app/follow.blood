@@ -1,0 +1,93 @@
+/// Everything between the simulation's ticks and the picture: where the character is
+/// drawn, how it turns, and how the camera follows.
+namespace inkvale.app
+
+/// Height above the feet that the camera looks at.
+priv const FOCUS_HEIGHT_M: f32 = 2.3
+/// The camera closes this fraction of its distance to the character every second.
+priv const FOLLOW_RATE: f32 = 9.0
+/// How fast the camera swings behind a character walking sideways, per radian off.
+priv const SWING_RATE: f32 = 0.7
+/// Headings further than this from the camera's are walking towards it: it stays put.
+priv const SWING_LIMIT: f32 = 2.3
+priv const TURN_RATE: f32 = 12.0
+priv const KEY_TURN_RATE: f32 = 1.8
+priv const NEAREST_M: f32 = 4.0
+priv const FARTHEST_M: f32 = 16.0
+
+/// An angle brought into `-PI..=PI`.
+pub fn wrap_angle(a: f32) -> f32 {
+    let turns = std.f32.floor((a + std.f32.PI) / std.f32.TAU)
+    a - turns * std.f32.TAU
+}
+
+/// `from` turned towards `to` by at most `step` radians, the short way round.
+pub fn turn_towards(from: f32, to: f32, step: f32) -> f32 {
+    let off = wrap_angle(to - from)
+    if std.f32.abs(off) <= step { return to }
+    from + std.f32.copysign(step, off)
+}
+
+/// The share of a gap closed in `dt_s` seconds when `rate` of it closes per second.
+priv fn ease(rate: f32, dt_s: f32) -> f32 {
+    1.0 - std.f32.exp(-rate * dt_s)
+}
+
+/// The heading of a ground vector: 0 along +z, turning towards +x.
+pub fn heading(x: i32, z: i32) -> f32 {
+    std.f32.atan2(x.to_f32(), z.to_f32())
+}
+
+/// Where the character's feet are drawn: between its place before the latest tick and
+/// its place after it, standing on the ground.
+pub fn feet(world: inkvale.sim.World, before: inkvale.sim.Player, blend: f32) -> math.Vec3 {
+    let now = world.player
+    let x = std.f32.lerp(before.x.to_f32(), now.x.to_f32(), blend)
+    let z = std.f32.lerp(before.z.to_f32(), now.z.to_f32(), blend)
+    let ground = world.terrain.height_at(x.to_i32(), z.to_i32())
+    math.Vec3 { x: x / 1000.0, y: inkvale.render.metres(ground), z: z / 1000.0 }
+}
+
+/// The camera a new game starts with: behind the character, looking where it looks.
+pub fn opening_camera(at: math.Vec3) -> inkvale.render.Camera {
+    inkvale.render.Camera { focus: focus_over(at), yaw: 0.0, pitch: 0.3, distance: 8.5 }
+}
+
+priv fn focus_over(at: math.Vec3) -> math.Vec3 {
+    math.Vec3 { x: at.x, y: at.y + FOCUS_HEIGHT_M, z: at.z }
+}
+
+/// Moves the camera for one frame: it glides after the character, and swings slowly
+/// behind it while it walks anywhere but towards the camera.
+pub fn follow(mut camera: inkvale.render.Camera, pose: inkvale.render.Pose, dt_s: f32) {
+    camera.focus = camera.focus.lerp(focus_over(pose.at), ease(FOLLOW_RATE, dt_s))
+    let off = wrap_angle(pose.yaw - camera.yaw)
+    if pose.gait > 0.05 && std.f32.abs(off) < SWING_LIMIT {
+        camera.yaw = wrap_angle(camera.yaw + off * pose.gait * std.f32.min(SWING_RATE * dt_s, 1.0))
+    }
+}
+
+/// Applies a two-finger camera move.
+pub fn orbit(mut camera: inkvale.render.Camera, by: inkvale.ui.Orbit) {
+    camera.yaw = wrap_angle(camera.yaw + by.turn)
+    camera.distance = std.f32.clamp(camera.distance * by.zoom, NEAREST_M, FARTHEST_M)
+}
+
+/// Turns the camera while a turn key is held: `turn` is -1, 0 or 1.
+pub fn key_turn(mut camera: inkvale.render.Camera, turn: f32, dt_s: f32) {
+    camera.yaw = wrap_angle(camera.yaw + turn * KEY_TURN_RATE * dt_s)
+}
+
+/// The pose for this frame: the character turns towards where it is heading and eases
+/// in and out of its walk, so neither changes in a single frame.
+pub fn next_pose(pose: inkvale.render.Pose, world: inkvale.sim.World, before: inkvale.sim.Player, blend: f32, dt_s: f32) -> inkvale.render.Pose {
+    let now = world.player
+    let stride = (now.walked_mm - before.walked_mm).to_f32()
+    let effort = if now.moving { std.f32.min(stride / inkvale.sim.RUN_MM_PER_TICK.to_f32(), 1.0) } else { 0.0 }
+    inkvale.render.Pose {
+        at: feet(world, before, blend),
+        yaw: turn_towards(pose.yaw, heading(now.face_x, now.face_z), TURN_RATE * dt_s),
+        walked: std.f32.lerp(before.walked_mm.to_f32(), now.walked_mm.to_f32(), blend) / 1000.0,
+        gait: std.f32.lerp(pose.gait, effort, ease(10.0, dt_s)),
+    }
+}
