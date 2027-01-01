@@ -256,7 +256,19 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.uniform_3f("u_sky_top", day.sky_top)
     f.uniform_3f("u_sky_low", day.sky_low)
     f.uniform_1f("u_night", if weather == .Clear { day.night } else { 0.0 })
-    f.uniform_2f("u_weather", if weather == .Rain { 1.0 } else { 0.0 }, if weather == .Mist { 1.0 } else { 0.0 })
+    let falls = math.Vec3 {
+        x: if weather == .Rain { 1.0 } else { 0.0 },
+        y: if weather == .Mist { 1.0 } else { 0.0 },
+        z: if weather == .Snow { 1.0 } else { 0.0 },
+    }
+    f.uniform_3f("u_weather", falls)
+    let season = world.season()
+    let turn = math.Vec3 {
+        x: if season == .Spring { 1.0 } else { 0.0 },
+        y: if season == .Autumn { 1.0 } else { 0.0 },
+        z: if season == .Winter { 1.0 } else { 0.0 },
+    }
+    f.uniform_3f("u_season", turn)
     f.uniform_1f("u_time", if view.calm { 0.0 } else { view.time_s })
     ink_stick(mut f, view)
     f.draw_fullscreen()

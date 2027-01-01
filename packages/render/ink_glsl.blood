@@ -27,7 +27,8 @@ uniform vec3 u_tint;
 uniform vec3 u_sky_top;
 uniform vec3 u_sky_low;
 uniform float u_night;
-uniform vec2 u_weather;
+uniform vec3 u_weather;
+uniform vec3 u_season;
 uniform float u_time;
 uniform vec4 u_stick;
 uniform float u_stick_on;
@@ -124,6 +125,36 @@ float starlight(vec2 at) {
   return 1.0 - smoothstep(size, size * 1.6, length(fract(grid) - spot));
 }
 
+// What the seasons repaint: the ground, the crowns of trees that shed their leaves,
+// and wild plants. `u_season` is 1 in its first part in spring, its second in autumn
+// and its third in winter; summer is how things are painted.
+vec3 seasoned(vec3 wash, int group) {
+  bool ground = group == 2;
+  bool leafy = ground || group == 34 || group == 35 || (group >= 10 && group <= 32 && (group & 1) == 0);
+  if (leafy) {
+    float much = ground ? 0.45 : 1.0;
+    vec3 fresh = wash * vec3(1.05, 1.1, 0.8) + vec3(0.03, 0.05, 0.0);
+    vec3 turned = vec3(wash.g * 1.12 + 0.06, wash.g * 0.74 + wash.r * 0.12, wash.b * 0.5);
+    wash = mix(wash, fresh, 0.6 * much * u_season.x);
+    wash = mix(wash, turned, much * u_season.y);
+    wash = mix(wash, vec3(0.94, 0.96, 0.99), (ground ? 0.88 : 0.8) * u_season.z);
+  } else if (group >= 53 && (group & 1) == 1) {
+    // Needles keep their green, under a little snow.
+    wash = mix(wash, vec3(0.94, 0.96, 0.99), 0.3 * u_season.z);
+  }
+  return wash;
+}
+
+// Snow: soft specks of bare paper drifting down. `at` is in CSS pixels.
+float snow(vec2 at) {
+  vec2 drifting = vec2(at.x + 10.0 * sin(at.y * 0.02 + u_time * 0.7), at.y + u_time * 60.0);
+  vec2 grid = drifting / 24.0;
+  vec2 cell = floor(grid);
+  if (scatter(cell) < 0.72) return 0.0;
+  vec2 spot = 0.25 + 0.5 * vec2(scatter(cell + 3.0), scatter(cell + 5.0));
+  return 1.0 - smoothstep(0.07, 0.13, length(fract(grid) - spot));
+}
+
 // Rain: short slanted strokes of the pencil, falling. `at` is in CSS pixels.
 float rain(vec2 at) {
   vec2 slanted = vec2(at.x + at.y * 0.16, at.y + u_time * 820.0);
@@ -181,8 +212,9 @@ void main() {
   float tooth = grain.r - 0.5;
   vec3 wash = group == SKY ? sky(v_uv, px) : here.rgb;
   if (group == WATER) wash = mix(wash, vec3(1.0), 0.6 * glint(ground));
-  // The light of the hour colours every wash but the sky's, which has its own.
-  if (group != SKY) wash *= u_tint;
+  // The season repaints what grows; the light of the hour then colours every wash but
+  // the sky's, which has its own.
+  if (group != SKY) wash = seasoned(wash, group) * u_tint;
   // Pigment settles into the hollows of the paper and pools where the wash was wettest.
   vec3 pigment = wash * (1.0 - 0.13 * tooth);
   pigment = mix(pigment, pigment * pigment * 1.06, 0.4 * grain.g);
@@ -197,6 +229,7 @@ void main() {
   float veil = group == SKY ? 0.55 : smoothstep(5.0, 34.0, depth);
   color = mix(color, sheet_color, u_weather.y * 0.92 * veil);
   color = mix(color, pen, u_weather.x * 0.32 * rain(frag / px));
+  color = mix(color, sheet_color, u_weather.z * snow(frag / px));
   if (u_help > 0.5) color = helped(color);
   // A page just turned is bare paper; the drawing comes up on it.
   color = mix(color, sheet_color, u_turn);

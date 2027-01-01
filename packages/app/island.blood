@@ -95,7 +95,7 @@ priv fn init(move _props: ()) -> State {
         browser_lang: .En,
         browser_calm: false,
         mixer: Mixer.new(),
-        clock: inkvale.ui.Clock { day: 1u32, hour: 8u32, minute: 0u32, weather: .Clear },
+        clock: inkvale.ui.Clock { day: 1u32, hour: 8u32, minute: 0u32, weather: .Clear, season: .Spring },
         offered: .None,
         pointer: .None,
         turn: 0.0,
@@ -269,6 +269,7 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     let now = clock(s.world)
     if now != s.clock {
         // A day that brings other weather than the one before says so.
+        if now.season != s.clock.season { s.notices.push(.SeasonBegins(now.season)) }
         if now.weather != s.clock.weather { s.notices.push(.WeatherToday(now.weather)) }
         s.clock = now
         s.stale = true

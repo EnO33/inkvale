@@ -40,8 +40,15 @@ pub struct Shoal {
     pub z: i32
     pub fish: inkvale.content.Item
     pub deep: bool
+    /// The fish of the season swims here instead of `fish`.
+    pub seasonal: bool
     /// The tick from which it bites again.
     pub ready_at: u64
+}
+
+/// The fish the shoal is of at `tick`: its own, or the season's.
+pub fn Shoal.swims(s: Shoal, tick: u64) -> inkvale.content.Item {
+    if s.seasonal { season_at(tick).fish() } else { s.fish }
 }
 
 pub fn Shoal.ready(s: Shoal, tick: u64) -> bool {
@@ -60,7 +67,7 @@ priv fn shoals_of(zone: inkvale.content.Zone) -> Vec<Shoal> {
     let shoals: Vec<Shoal> = []
     let .Some(pond) = zone.pond else { return shoals }
     for swim in pond.shoals() {
-        shoals.push(Shoal { x: swim.at.x, z: swim.at.z, fish: swim.fish, deep: swim.deep, ready_at: 0 })
+        shoals.push(Shoal { x: swim.at.x, z: swim.at.z, fish: swim.fish, deep: swim.deep, seasonal: swim.seasonal, ready_at: 0 })
     }
     shoals
 }
@@ -70,7 +77,7 @@ pub fn World.bank(w: World, index: u64) -> inkvale.content.Spot {
     let shoal = w.shoals[index]
     let at = inkvale.content.Spot { x: shoal.x, z: shoal.z }
     let .Some(pond) = w.zone.pond else { return at }
-    pond.stand(inkvale.content.Swim { at, fish: shoal.fish, deep: shoal.deep }, BANK_CLEAR_MM)
+    pond.stand(inkvale.content.Swim { at, fish: shoal.fish, deep: shoal.deep, seasonal: shoal.seasonal }, BANK_CLEAR_MM)
 }
 
 /// How far the traveller is from shoal `index`.
@@ -134,7 +141,7 @@ priv fn reel(mut w: World) -> Vec<Event> {
     let caught = w.biting()
     w.line = .None
     if !caught { return [Event.ReeledEmpty] }
-    let fish = w.shoals[line.shoal].fish
+    let fish = w.shoals[line.shoal].swims(w.tick)
     let hours = if w.skills.level(.Fishing) >= 3u32 { WARY_HOURS - 1 } else { WARY_HOURS }
     w.shoals[line.shoal].ready_at = w.tick + hours * TICKS_PER_HOUR
     w.bag.add(fish, 1u32)

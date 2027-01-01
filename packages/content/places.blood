@@ -59,9 +59,9 @@ pub fn Place.zone(place: Place) -> Zone {
             trees: 70u32,
             tree_gap_mm: 4200i32,
             tree_kinds: [.Oak, .Pine, .Birch],
-            plants: 72u32,
+            plants: 84u32,
             plant_gap_mm: 2400i32,
-            plant_kinds: [.TwigPile, .Stones, .Reeds, .Bramble, .MintPatch, .Sunbells],
+            plant_kinds: [.TwigPile, .Stones, .Reeds, .Bramble, .MintPatch, .Sunbells, .WildGarlic],
             easel: Spot { x: 300i32, z: 5200i32 },
             bench: .Some(Spot { x: -4200i32, z: -2600i32 }),
             stove: .None,
@@ -85,9 +85,9 @@ pub fn Place.zone(place: Place) -> Zone {
             trees: 30u32,
             tree_gap_mm: 4600i32,
             tree_kinds: [.Oak, .Birch],
-            plants: 40u32,
+            plants: 50u32,
             plant_gap_mm: 2400i32,
-            plant_kinds: [.Woad, .MintPatch, .Sunbells, .TwigPile],
+            plant_kinds: [.Woad, .MintPatch, .Sunbells, .TwigPile, .Chamomile],
             easel: Spot { x: 1500i32, z: 6500i32 },
             bench: .Some(Spot { x: 5400i32, z: 3400i32 }),
             stove: .Some(Spot { x: -2200i32, z: -6600i32 }),
@@ -118,9 +118,9 @@ pub fn Place.zone(place: Place) -> Zone {
             trees: 34u32,
             tree_gap_mm: 4400i32,
             tree_kinds: [.Birch, .Oak, .Pine],
-            plants: 40u32,
+            plants: 50u32,
             plant_gap_mm: 2400i32,
-            plant_kinds: [.Reeds, .Bramble, .MintPatch, .Stones],
+            plant_kinds: [.Reeds, .Bramble, .MintPatch, .Stones, .Chestnuts],
             easel: Spot { x: -4200i32, z: -3000i32 },
             bench: .None,
             stove: .None,
@@ -144,9 +144,9 @@ pub fn Place.zone(place: Place) -> Zone {
             trees: 16u32,
             tree_gap_mm: 5200i32,
             tree_kinds: [.Pine, .Birch],
-            plants: 24u32,
+            plants: 32u32,
             plant_gap_mm: 2600i32,
-            plant_kinds: [.Stones, .TwigPile, .Bramble],
+            plant_kinds: [.Stones, .TwigPile, .Bramble, .Rosehips],
             easel: Spot { x: -5600i32, z: 2400i32 },
             bench: .None,
             stove: .None,
@@ -236,7 +236,7 @@ pub fn Item.swims_in(fish: Item) -> Option<Place> {
     for place in PLACES {
         let .Some(pond) = place.zone().pond else { continue }
         for swim in pond.shoals() {
-            if swim.fish == fish { return .Some(place) }
+            if swim.fish == fish || (swim.seasonal && fish.fish_season().is_some()) { return .Some(place) }
         }
     }
     .None

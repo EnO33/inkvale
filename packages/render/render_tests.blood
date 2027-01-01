@@ -594,3 +594,39 @@ test "rain and mist grey the light and soften what casts; a clear day is left al
     assert misty.shade < noon.shade && misty.shade > rainy.shade
     assert rainy.light == noon.light && misty.night == noon.night
 }
+
+test "conifers have outline groups of their own, apart from every other tree's and from everything else" {
+    let world = meadow()
+    for kind in inkvale.content.TREE_KINDS {
+        let bytes = std.bytes.Bytes.new()
+        let count = push_stands(mut bytes, world, kind)
+        assert count > 0u32
+        let data = bytes.view_of()
+        for tree in 0..count.to_u64() {
+            // The group offset is the seventh float of an instance.
+            let at = tree * INSTANCE_BYTES.to_u64() + 24
+            let offset = std.f32.from_bits(data[at].to_u32() | (data[at + 1].to_u32() << 8u32) | (data[at + 2].to_u32() << 16u32) | (data[at + 3].to_u32() << 24u32))
+            let foliage = (if kind == .Pine { INK_PINE_NEEDLES } else { INK_FOLIAGE }).to_f32() + offset
+            if kind == .Pine {
+                assert foliage >= 53.0 && foliage <= 63.0
+            } else {
+                assert foliage >= 10.0 && foliage <= 32.0
+            }
+        }
+    }
+}
+
+test "the season changes what the ink pass is told and which plants are drawn" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let _ = renderer.draw(world, test_view(detail))
+    let spring = renderer.draw(world, test_view(detail))
+    // The same hour, eight days on: autumn.
+    world.tick += 8 * 24 * inkvale.sim.TICKS_PER_HOUR
+    assert world.season() == .Autumn
+    let _ = renderer.draw(world, test_view(detail))
+    let autumn = renderer.draw(world, test_view(detail))
+    // The wild garlic of spring is gone, so there is a little less to draw.
+    assert autumn.len() < spring.len()
+}

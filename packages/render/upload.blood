@@ -146,7 +146,7 @@ priv fn push_stands(mut bytes: std.bytes.Bytes, world: inkvale.sim.World, kind: 
         let look: [f32; 4] = [
             turn * std.f32.TAU,
             noise.cell_hash01(i.to_u32(), 7u32) * 2.0 - 1.0,
-            ((i.to_u32() % INK_TREE_GROUPS) * 2u32).to_f32(),
+            ((i.to_u32() % (if kind == .Pine { INK_PINE_GROUPS } else { INK_TREE_GROUPS })) * 2u32).to_f32(),
             turn * 40.0,
         ]
         push_instance(mut bytes, at, size, look)

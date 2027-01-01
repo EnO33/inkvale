@@ -141,7 +141,7 @@ test "with reduced motion the camera follows but does not swing on its own" {
 test "the HUD's clock moves every ten minutes of the valley, and not in between" {
     let s = init(())
     let cmds = web.Cmds.new<Msg>()
-    assert hud(s).clock == inkvale.ui.Clock { day: 1u32, hour: 8u32, minute: 0u32, weather: .Clear }
+    assert hud(s).clock == inkvale.ui.Clock { day: 1u32, hour: 8u32, minute: 0u32, weather: .Clear, season: .Spring }
     // Nine minutes of the valley pass: nothing to redraw for.
     s.world.tick = inkvale.sim.TICKS_PER_HOUR * 9 / 60
     s.stale = false

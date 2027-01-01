@@ -11,7 +11,7 @@ priv fn seeds(s: State) -> Vec<inkvale.ui.Held> {
 /// The recipes the traveller knows, and whether each can be made right now.
 /// The valley's time as the HUD shows it: to the ten minutes.
 priv fn clock(world: inkvale.sim.World) -> inkvale.ui.Clock {
-    inkvale.ui.Clock { day: world.day().to_u32(), hour: world.hour(), minute: world.minute() / 10u32 * 10u32, weather: world.weather() }
+    inkvale.ui.Clock { day: world.day().to_u32(), hour: world.hour(), minute: world.minute() / 10u32 * 10u32, weather: world.weather(), season: world.season() }
 }
 
 /// The furniture the bag holds, with how many of each.

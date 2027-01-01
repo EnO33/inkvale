@@ -1,4 +1,4 @@
-/// The valley's calendar: what the weather is on a day.
+/// The valley's calendar: the season a day falls in, and its weather.
 namespace inkvale.content
 
 /// The weather of a day.
@@ -9,9 +9,75 @@ pub enum Weather {
     Rain
     /// Mist hides what is far off, and does nothing else.
     Mist
+    /// Snow falls where rain would in winter. It waters nothing.
+    Snow
 }
 
-pub const WEATHERS: [Weather; 3] = [.Clear, .Rain, .Mist]
+pub const WEATHERS: [Weather; 4] = [.Clear, .Rain, .Mist, .Snow]
+
+/// A season of the valley's year.
+@derive(Copy, Eq, Show)
+pub enum Season {
+    Spring
+    Summer
+    Autumn
+    Winter
+}
+
+pub const SEASONS: [Season; 4] = [.Spring, .Summer, .Autumn, .Winter]
+
+/// A season lasts this many days: forty minutes of play.
+pub const DAYS_PER_SEASON: u64 = 4
+
+pub fn Season.index(season: Season) -> u64 {
+    match season {
+        .Spring => 0,
+        .Summer => 1,
+        .Autumn => 2,
+        .Winter => 3,
+    }
+}
+
+/// The season a day of the game falls in, counted from 1. The game begins in spring.
+pub fn season_on(day: u64) -> Season {
+    SEASONS[(std.num.max(day, 1) - 1) / DAYS_PER_SEASON % SEASONS.len()]
+}
+
+/// The wild plant that only grows in a season.
+pub fn Season.plant(season: Season) -> Plant {
+    match season {
+        .Spring => .WildGarlic,
+        .Summer => .Chamomile,
+        .Autumn => .Chestnuts,
+        .Winter => .Rosehips,
+    }
+}
+
+/// The fish that only swims in a season.
+pub fn Season.fish(season: Season) -> Item {
+    match season {
+        .Spring => .Dace,
+        .Summer => .Perch,
+        .Autumn => .Tench,
+        .Winter => .Pike,
+    }
+}
+
+/// The season a wild plant keeps to, if it keeps to one.
+pub fn Plant.season(plant: Plant) -> Option<Season> {
+    for season in SEASONS {
+        if season.plant() == plant { return .Some(season) }
+    }
+    .None
+}
+
+/// The season a fish keeps to, if it keeps to one.
+pub fn Item.fish_season(fish: Item) -> Option<Season> {
+    for season in SEASONS {
+        if season.fish() == fish { return .Some(season) }
+    }
+    .None
+}
 
 /// The weather on a day of the game, counted from 1. The first day is clear; after
 /// that, of every twenty days about five are rainy and three misty, in an order that
@@ -19,5 +85,7 @@ pub const WEATHERS: [Weather; 3] = [.Clear, .Rain, .Mist]
 pub fn weather_on(day: u64) -> Weather {
     if day <= 1 { return .Clear }
     let draw = std.rand.splitmix_word(20270101, day) % 20
-    if draw < 5 { .Rain } else if draw < 8 { .Mist } else { .Clear }
+    if draw >= 8 { return .Clear }
+    if draw >= 5 { return .Mist }
+    if season_on(day) == .Winter { .Snow } else { .Rain }
 }

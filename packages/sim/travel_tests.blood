@@ -61,7 +61,8 @@ test "a place is found as it was left: its stage, and what was picked there" {
     assert world.stage_of(.Meadow) == .Ink && world.stage_of(.Hollow) == .Pencil
     assert world.trees.len() != trees
     for i in 0..world.nodes.len() {
-        assert world.nodes[i].ripe(world.tick)
+        // Everything is ripe on a first visit, but what keeps to another season.
+        assert world.nodes[i].ripe(world.tick) || world.nodes[i].plant.season().is_some()
         assert world.zone.plant_kinds.contains(world.nodes[i].plant)
     }
     let .Some(back) = world.place.exit_to(.Meadow) else { assert false; return }

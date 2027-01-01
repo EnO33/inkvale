@@ -253,7 +253,7 @@ pub fn World.offer(w: World, target: Target) -> Option<Offer> {
         },
         .Exit(to) => .Some(.Travel(to)),
         .Shoal(index) => if w.line.is_none() {
-            .Some(.Cast(w.shoals[index].fish))
+            .Some(.Cast(w.shoals[index].swims(w.tick)))
         } else if w.biting() {
             .Some(.Pull)
         } else {

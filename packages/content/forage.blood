@@ -12,9 +12,19 @@ pub enum Plant {
     Sunbells
     /// The dyer's plant, whose leaves give a blue.
     Woad
+    /// Spring, in the Meadow.
+    WildGarlic
+    /// Summer, in Hollow.
+    Chamomile
+    /// Autumn, at Mill Brook.
+    Chestnuts
+    /// Winter, on Quarry Ridge.
+    Rosehips
 }
 
-pub const PLANTS: [Plant; 7] = [.TwigPile, .Stones, .Reeds, .Bramble, .MintPatch, .Sunbells, .Woad]
+pub const PLANTS: [Plant; 11] = [
+    .TwigPile, .Stones, .Reeds, .Bramble, .MintPatch, .Sunbells, .Woad, .WildGarlic, .Chamomile, .Chestnuts, .Rosehips,
+]
 
 /// What picking the plant gives.
 pub fn Plant.gives(plant: Plant) -> Item {
@@ -26,6 +36,10 @@ pub fn Plant.gives(plant: Plant) -> Item {
         .MintPatch => .Mint,
         .Sunbells => .Sunbell,
         .Woad => .Woad,
+        .WildGarlic => .WildGarlic,
+        .Chamomile => .Chamomile,
+        .Chestnuts => .Chestnut,
+        .Rosehips => .Rosehip,
     }
 }
 

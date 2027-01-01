@@ -24,9 +24,10 @@ pub struct Node {
     pub ripe_at: u64
 }
 
-/// Whether the plant can be picked at `tick`.
+/// Whether the plant can be picked at `tick`: it has grown back, and it is its season
+/// if it keeps to one. Out of its season such a plant is not there at all.
 pub fn Node.ripe(n: Node, tick: u64) -> bool {
-    tick >= n.ripe_at
+    tick >= n.ripe_at && (n.plant.season() ?? season_at(tick)) == season_at(tick)
 }
 
 /// Scatters the zone's plants, the same number of each kind, clear of every solid and of
