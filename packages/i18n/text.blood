@@ -12,6 +12,17 @@ pub enum TextSize {
 
 pub const TEXT_SIZES: [TextSize; 3] = [.Normal, .Large, .Larger]
 
+/// How loud the effects, or the ambience, are.
+@derive(Copy, Eq, Show)
+pub enum Volume {
+    Off
+    Low
+    Medium
+    High
+}
+
+pub const VOLUMES: [Volume; 4] = [.Off, .Low, .Medium, .High]
+
 /// The orders the bag can be listed in.
 @derive(Copy, Eq, Show)
 pub enum BagOrder {
@@ -159,6 +170,9 @@ pub enum Text {
     TextSized { size: TextSize }
     Motion { calm: bool }
     Contrast { high: bool }
+    /// The settings buttons for the volume of the effects and of the ambience.
+    Effects { volume: Volume }
+    Ambience { volume: Volume }
     /// The journal's button that finishes the introductory quests at once.
     SkipIntro
     /// A notice that a plant has nothing to pick yet.

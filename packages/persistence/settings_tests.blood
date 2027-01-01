@@ -7,8 +7,10 @@ test "settings survive being written and read back" {
             for text in inkvale.i18n.TEXT_SIZES {
                 let calms: Vec<Option<bool>> = [.None, .Some(true), .Some(false)]
                 for calm in calms {
-                    let settings = Settings { lang, graphics, text, calm, contrast: graphics == .Low }
-                    assert decode(settings.encode())? == settings
+                    for volume in inkvale.i18n.VOLUMES {
+                        let settings = Settings { lang, graphics, text, calm, contrast: graphics == .Low, effects: volume, ambience: if volume == .Off { .High } else { .Off } }
+                        assert decode(settings.encode())? == settings
+                    }
                 }
             }
         }
@@ -16,9 +18,9 @@ test "settings survive being written and read back" {
 }
 
 test "the written form is stable" {
-    assert Settings {}.encode() == "{\"version\":2,\"graphics\":\"high\",\"text\":\"normal\",\"contrast\":false}"
-    let chosen = Settings { lang: .Some(.Fr), graphics: .Low, text: .Larger, calm: .Some(true), contrast: true }
-    assert chosen.encode() == "{\"version\":2,\"graphics\":\"low\",\"lang\":\"fr\",\"text\":\"larger\",\"calm\":true,\"contrast\":true}"
+    assert Settings {}.encode() == "{\"version\":3,\"graphics\":\"high\",\"text\":\"normal\",\"contrast\":false,\"effects\":\"medium\",\"ambience\":\"low\"}"
+    let chosen = Settings { lang: .Some(.Fr), graphics: .Low, text: .Larger, calm: .Some(true), contrast: true, effects: .Off, ambience: .High }
+    assert chosen.encode() == "{\"version\":3,\"graphics\":\"low\",\"lang\":\"fr\",\"text\":\"larger\",\"calm\":true,\"contrast\":true,\"effects\":\"off\",\"ambience\":\"high\"}"
 }
 
 priv fn refusal(text: str) -> Option<LoadError> {
@@ -29,7 +31,7 @@ priv fn refusal(text: str) -> Option<LoadError> {
 }
 
 test "settings from a later version are refused as newer, not misread" {
-    assert refusal("{\"version\":3,\"graphics\":\"ultra\"}") == .Some(.Newer)
+    assert refusal("{\"version\":4,\"graphics\":\"ultra\"}") == .Some(.Newer)
 }
 
 test "text that is not settings is refused" {
@@ -58,4 +60,15 @@ test "settings of the first version load with the newer choices at their default
 test "second-version settings with a text size the game does not know are refused" {
     assert refusal("{\"version\":2,\"graphics\":\"high\",\"text\":\"huge\",\"contrast\":false}") == .Some(.Unreadable)
     assert refusal("{\"version\":2,\"graphics\":\"high\"}") == .Some(.Unreadable)
+}
+
+test "settings of the second version load with the volumes at their defaults" {
+    let old = decode("{\"version\":2,\"graphics\":\"low\",\"text\":\"large\",\"calm\":true,\"contrast\":true}")?
+    assert old.text == .Large && old.calm == .Some(true) && old.contrast
+    assert old.effects == .Medium && old.ambience == .Low
+}
+
+test "third-version settings with a volume the game does not know are refused" {
+    assert refusal("{\"version\":3,\"graphics\":\"high\",\"text\":\"normal\",\"contrast\":false,\"effects\":\"deafening\",\"ambience\":\"low\"}") == .Some(.Unreadable)
+    assert refusal("{\"version\":3,\"graphics\":\"high\",\"text\":\"normal\",\"contrast\":false}") == .Some(.Unreadable)
 }

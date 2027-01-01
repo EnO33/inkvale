@@ -29,6 +29,8 @@ pub struct State {
     pub browser_lang: inkvale.i18n.Lang
     /// Whether the browser asks for reduced motion, used until the player chooses.
     pub browser_calm: bool
+    /// What has been sent to the browser's audio, and the effects waiting to be.
+    pub mixer: Mixer
     /// What the action button last offered for the target.
     pub offered: Option<inkvale.sim.Offer>
     /// The goal as the HUD last showed it.
@@ -90,6 +92,7 @@ priv fn init(move _props: ()) -> State {
         may_save: false,
         browser_lang: .En,
         browser_calm: false,
+        mixer: Mixer.new(),
         offered: .None,
         pointer: .None,
         turn: 0.0,
@@ -147,11 +150,23 @@ pub fn listen(_s: State, mut sub: web.Subs<Msg>) {
     sub.window_key("up", keyup: true) { move e => .Key { key: e.key.key.clone(), held: false } }
 }
 
-/// Handles one message: updates the state and issues commands to the host.
+/// Handles one message: updates the state and issues commands to the host, the last
+/// of which plays whatever the message made heard.
 pub fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
+    let dt_s = match msg {
+        .Frame(e) => std.f32.clamp(e.dt_ms, 0.0, 250.0) / 1000.0,
+        _ => 0.0,
+    }
+    handle(mut s, move msg, mut cmds)
+    let air = Air { effects: s.settings.effects, ambience: s.settings.ambience, painted: s.world.stage == .Paint, dt_s }
+    if s.mixer.mix(air) is .Some(batch) { cmds.audio(move batch) }
+}
+
+priv fn handle(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
     match msg {
         .Frame(e) => on_frame(mut s, e, mut cmds),
         .Down(e) => {
+            s.mixer.touch()
             s.pad.down(e.pointer_id, e.x, e.y)
             cmds.set_pointer_capture(.Select(STAGE), e.pointer_id)
             cmds.skip_draw()
@@ -165,6 +180,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
             cmds.skip_draw()
         }
         .Key { key, held } => {
+            if held { s.mixer.touch() }
             if held && inkvale.ui.is_act_key(key) {
                 act(mut s)
                 cmds.prevent_default()
@@ -173,7 +189,13 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
             if s.keys.set(key, held) { cmds.prevent_default() }
             cmds.skip_draw()
         }
-        .Press(press) => on_press(mut s, press, mut cmds),
+        .Press(press) => {
+            s.mixer.touch()
+            // A press that brings no other sound of its own still answers with a tap.
+            let before = s.mixer.waiting().len()
+            on_press(mut s, press, mut cmds)
+            if s.mixer.waiting().len() == before { s.mixer.play(.Tap) }
+        }
         .Stored(text) => on_stored(mut s, text, mut cmds),
         .StoredGame(text) => on_stored_game(mut s, text, mut cmds),
         .ImportRead(text) => on_import(mut s, text, mut cmds),
@@ -224,7 +246,10 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     let offered = offered(s.world, target)
     if target != s.target || offered != s.offered {
         // A fish on the line is the one thing the player must be told at once.
-        if offered == .Some(.Pull) { s.notices.push(.Bite) }
+        if offered == .Some(.Pull) {
+            s.notices.push(.Bite)
+            s.mixer.play(.Bite)
+        }
         s.target = target
         s.offered = offered
         s.stale = true

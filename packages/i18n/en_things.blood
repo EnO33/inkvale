@@ -142,3 +142,12 @@ priv fn english_made(recipe: inkvale.content.Recipe) -> str {
         .Lantern => "a lantern",
     }
 }
+
+priv fn english_volume(volume: Volume) -> str {
+    match volume {
+        .Off => "off",
+        .Low => "low",
+        .Medium => "medium",
+        .High => "high",
+    }
+}

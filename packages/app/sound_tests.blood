@@ -1,0 +1,169 @@
+namespace inkvale.app
+
+/// The loudest sample, as a distance from silence.
+priv fn peak(samples: Vec<f32>) -> f32 {
+    let loudest = 0.0
+    for i in 0..samples.len() { loudest = std.f32.max(loudest, std.f32.abs(samples[i])) }
+    loudest
+}
+
+test "every effect is short, never clips, starts and ends in silence, and is the same every time" {
+    for sound in SOUNDS {
+        let samples = sound.samples()
+        assert samples.len() > 400 && samples.len() <= 2 * SOUND_RATE.to_u64()
+        assert peak(samples) > 0.02 && peak(samples) <= 1.0
+        assert std.f32.abs(samples[0]) < 0.01 && std.f32.abs(samples[samples.len() - 1]) < 0.01
+        assert sound.samples() == samples
+    }
+}
+
+test "every effect is its own sound" {
+    for i in 0..SOUNDS.len() {
+        assert SOUNDS[i].index() == i
+        for j in (i + 1)..SOUNDS.len() { assert SOUNDS[i].samples() != SOUNDS[j].samples() }
+    }
+}
+
+test "a part is added where it is placed, and parts on top of each other add up" {
+    let take = Take {}
+    take.ping(0.5, 440.0, 0.1, 0.5)
+    assert take.samples.len() == (0.6 * SOUND_RATE.to_f32()).to_u64()
+    for i in 0..(SOUND_RATE.to_u64() / 2) { assert take.samples[i] == 0.0 }
+    let alone = peak(take.samples)
+    take.ping(0.5, 440.0, 0.1, 0.5)
+    assert peak(take.samples) > alone * 1.9
+}
+
+test "soft noise has less of a hiss than sharp noise" {
+    let sharp = Take {}
+    sharp.hiss(0.0, 0.2, 0.5, 0.0)
+    let soft = Take {}
+    soft.hiss(0.0, 0.2, 0.5, 0.95)
+    // How much a sample differs from the one before it, all told.
+    let rough = 0.0
+    let smooth = 0.0
+    for i in 1..sharp.samples.len() {
+        rough += std.f32.abs(sharp.samples[i] - sharp.samples[i - 1])
+        smooth += std.f32.abs(soft.samples[i] - soft.samples[i - 1])
+    }
+    assert smooth * 4.0 < rough
+}
+
+test "the wind loops without a seam and never clips" {
+    let wind = wind_loop(1.0)
+    assert wind.len() == SOUND_RATE.to_u64()
+    assert peak(wind) > 0.05 && peak(wind) <= 1.0
+    // The step from the last sample back to the first is no larger than the steps inside.
+    let largest = 0.0
+    for i in 1..wind.len() { largest = std.f32.max(largest, std.f32.abs(wind[i] - wind[i - 1])) }
+    assert std.f32.abs(wind[0] - wind[wind.len() - 1]) <= largest
+}
+
+test "what happens in the game has its sound" {
+    assert sound_of(.Gained { item: .Twig, count: 1u32 }) == .Some(.Pick)
+    assert sound_of(.Gained { item: .Radish, count: 1u32 }) == .Some(.Harvest)
+    assert sound_of(.Gained { item: .Trout, count: 1u32 }) == .Some(.Catch)
+    assert sound_of(.Gained { item: .Stone, count: 1u32 }) == .Some(.Break)
+    assert sound_of(.Gained { item: .MintTea, count: 1u32 }) == .Some(.Cook)
+    assert sound_of(.Gained { item: .Stool, count: 1u32 }) == .Some(.Make)
+    assert sound_of(.Struck { left: 1u32 }) == .Some(.Strike)
+    assert sound_of(.QuestDone(.FirstLines)) == .Some(.QuestDone)
+    assert sound_of(.Restored { place: .Meadow, stage: .Ink }) == .Some(.Restore)
+    assert sound_of(.Refused(.TooFar)) == .Some(.Refuse)
+}
+
+priv fn air(effects: inkvale.i18n.Volume, ambience: inkvale.i18n.Volume) -> Air {
+    Air { effects, ambience, painted: false, dt_s: 0.016 }
+}
+
+test "nothing is sent to the browser's audio before the player has touched the page" {
+    let mixer = Mixer.new()
+    mixer.play(.Tap)
+    assert mixer.mix(air(.Medium, .Low)) == .None
+    // What was asked for before the touch is not played late.
+    mixer.touch()
+    let first = mixer.mix(air(.Medium, .Off)) ?? []
+    mixer.play(.Tap)
+    let with_tap = mixer.mix(air(.Medium, .Off)) ?? []
+    assert with_tap.len() > first.len()
+}
+
+test "an effect's samples are sent once, and only played after that" {
+    let mixer = Mixer.new()
+    mixer.touch()
+    let _ = mixer.mix(air(.Medium, .Off))
+    mixer.play(.QuestDone)
+    let first = (mixer.mix(air(.Medium, .Off)) ?? []).len()
+    mixer.play(.QuestDone)
+    let again = (mixer.mix(air(.Medium, .Off)) ?? []).len()
+    assert first > 4 * Sound.QuestDone.samples().len() && again < 200
+    // With nothing waiting and nothing changed, nothing is sent.
+    assert mixer.mix(air(.Medium, .Off)) == .None
+}
+
+test "with the effects off nothing is played, and what was waiting is dropped" {
+    let mixer = Mixer.new()
+    mixer.touch()
+    let _ = mixer.mix(air(.Off, .Off))
+    mixer.play(.Pick)
+    assert mixer.mix(air(.Off, .Off)) == .None
+    assert mixer.waiting().is_empty()
+    assert mixer.mix(air(.High, .Off)) == .None
+}
+
+test "the ambience starts after the first touch and follows its volume" {
+    let mixer = Mixer.new()
+    mixer.touch()
+    let start = (mixer.mix(air(.Off, .Low)) ?? []).len()
+    // The wind loop is sent once.
+    assert start > 4 * (SOUND_RATE.to_u64() * 3)
+    assert mixer.mix(air(.Off, .Low)) == .None
+    let louder = (mixer.mix(air(.Off, .High)) ?? []).len()
+    assert louder > 0 && louder < 200
+    let silenced = (mixer.mix(air(.Off, .Off)) ?? []).len()
+    assert silenced > 0 && silenced < 200
+}
+
+test "birds sing now and then in a painted place, and never in a sketch" {
+    let mixer = Mixer.new()
+    mixer.touch()
+    let _ = mixer.mix(Air { effects: .Off, ambience: .Low, painted: false, dt_s: 0.0 })
+    let in_sketch = 0u32
+    for _ in 0..40u32 {
+        if mixer.mix(Air { effects: .Off, ambience: .Low, painted: false, dt_s: 1.0 }).is_some() { in_sketch += 1u32 }
+    }
+    assert in_sketch == 0u32
+    let in_paint = 0u32
+    for _ in 0..60u32 {
+        if mixer.mix(Air { effects: .Off, ambience: .Low, painted: true, dt_s: 1.0 }).is_some() { in_paint += 1u32 }
+    }
+    assert in_paint >= 4u32 && in_paint <= 12u32
+}
+
+test "a press that makes no sound of its own answers with a tap, and an action with its own sound" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    on(mut s, .Press(.OpenBag), mut cmds)
+    // The tap was mixed and sent with the press.
+    assert s.mixer.waiting().is_empty() && cmds.host_count() == 1
+    s.world.put_player(inkvale.sim.Player { x: s.world.nodes[0].x + 400i32, z: s.world.nodes[0].z })
+    s.target = s.world.target()
+    s.settings.effects = .Off
+    let quiet = web.Cmds.new<Msg>()
+    on(mut s, .Press(.Act), mut quiet)
+    assert s.world.bag.count(s.world.nodes[0].plant.gives()) == 1u32
+    // With the effects off, and the ambience already playing, nothing is sent.
+    assert quiet.host_count() == 0
+}
+
+test "the volumes walk through off, low, medium and high, and are stored" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    assert s.settings.effects == .Medium && s.settings.ambience == .Low
+    on_press(mut s, .Effects, mut cmds)
+    on_press(mut s, .Ambience, mut cmds)
+    assert s.settings.effects == .High && s.settings.ambience == .Medium
+    assert hud(s).effects == .High && hud(s).ambience == .Medium
+    on_press(mut s, .Effects, mut cmds)
+    assert s.settings.effects == .Off
+}
