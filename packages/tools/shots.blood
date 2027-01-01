@@ -91,13 +91,35 @@ priv fn bell_shot(hung: bool) -> str {
     inkvale.persistence.encode_world(world)
 }
 
-/// A saved game that shows the painted clearing at an hour of the second day.
+/// The tick of an hour, counted from the midnight that begins it, on the first day
+/// after the first that is clear and is followed by a clear day. An hour of 24 or
+/// more is in that next day.
+priv fn clear_tick(hour: u64) -> u64 {
+    for day in 2..200 {
+        if inkvale.content.weather_on(day) != .Clear || inkvale.content.weather_on(day + 1) != .Clear { continue }
+        // The game starts at eight in the morning of the first day.
+        return ((day - 1) * 24 + hour - 8) * inkvale.sim.TICKS_PER_HOUR
+    }
+    0
+}
+
+/// A saved game that shows the forge of Quarry Ridge late in the afternoon, looking
+/// into the light: metal, stone and a figure with the sun behind them.
+priv fn forge_against_the_light() -> str {
+    let world = inkvale.sim.World.new()
+    world.tick = clear_tick(18)
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    world.settle_in(.QuarryRidge, inkvale.sim.Player { x: 2200i32, z: 2600i32, face_x: 830i32, face_z: 550i32 })
+    inkvale.persistence.encode_world(world)
+}
+
+/// A saved game that shows the painted clearing at an hour of a clear day.
 priv fn meadow_at_hour(hour: u64) -> str {
     let world = inkvale.sim.World.new()
     world.put_player(inkvale.sim.Player { x: 1200i32, z: -5200i32 })
     world.stage = .Paint
-    // The game starts at eight: sixteen hours on is midnight.
-    world.tick = (hour + 16) * inkvale.sim.TICKS_PER_HOUR
+    world.tick = clear_tick(hour)
     for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
     inkvale.persistence.encode_world(world)
 }
@@ -139,89 +161,59 @@ priv fn meadow_in_weather(weather: inkvale.content.Weather) -> str {
     inkvale.persistence.encode_world(world)
 }
 
-/// Takes the reference pictures of the site at `site`: `DIR/PREFIX-pencil.jpg` and so on.
-/// Nothing is checked here: the pictures are for a person.
-pub fn take_shots(mut b: Browser, site: str, dir: str, prefix: str)
-    needs { std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
-    fails { Stuck } {
+/// A reference picture: the name of its file, the saved game it shows, and how long
+/// the game runs before it is taken.
+priv struct Picture {
+    name: str
+    save: str
+    wait_ms: i64 = 3000
+}
+
+/// Every reference picture.
+priv fn pictures() -> Vec<Picture> {
+    let all: Vec<Picture> = []
     for stage in [inkvale.content.Stage.Pencil, inkvale.content.Stage.Ink, inkvale.content.Stage.Paint] {
-        b.goto("${site}/no-such-page")?
-        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_at_stage(stage))})")?
-        open_game(mut b, site)?
-        // Let the wind move the trees and the villagers settle.
-        std.time.sleep(std.time.millis(3000))
-        b.screenshot("${dir}/${prefix}-${stage.key()}.jpg")?
+        all.push(Picture { name: stage.key(), save: game_at_stage(stage) })
     }
     for stage in [inkvale.content.Stage.Pencil, inkvale.content.Stage.Paint] {
-        b.goto("${site}/no-such-page")?
-        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(hollow_at_stage(stage))})")?
-        open_game(mut b, site)?
-        std.time.sleep(std.time.millis(3000))
-        b.screenshot("${dir}/${prefix}-hollow-${stage.key()}.jpg")?
+        all.push(Picture { name: "hollow-${stage.key()}", save: hollow_at_stage(stage) })
+        all.push(Picture { name: "brook-${stage.key()}", save: brook_at_stage(stage) })
+        all.push(Picture { name: "ridge-${stage.key()}", save: ridge_at_stage(stage) })
+        all.push(Picture { name: "orchard-${stage.key()}", save: orchard_at_stage(stage) })
     }
-    for stage in [inkvale.content.Stage.Pencil, inkvale.content.Stage.Paint] {
-        b.goto("${site}/no-such-page")?
-        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(brook_at_stage(stage))})")?
-        open_game(mut b, site)?
-        std.time.sleep(std.time.millis(3000))
-        b.screenshot("${dir}/${prefix}-brook-${stage.key()}.jpg")?
-    }
-    for stage in [inkvale.content.Stage.Pencil, inkvale.content.Stage.Paint] {
-        b.goto("${site}/no-such-page")?
-        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(ridge_at_stage(stage))})")?
-        open_game(mut b, site)?
-        std.time.sleep(std.time.millis(3000))
-        b.screenshot("${dir}/${prefix}-ridge-${stage.key()}.jpg")?
-    }
-    for stage in [inkvale.content.Stage.Pencil, inkvale.content.Stage.Paint] {
-        b.goto("${site}/no-such-page")?
-        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(orchard_at_stage(stage))})")?
-        open_game(mut b, site)?
-        std.time.sleep(std.time.millis(3000))
-        b.screenshot("${dir}/${prefix}-orchard-${stage.key()}.jpg")?
-    }
-    for open in [false, true] {
-        b.goto("${site}/no-such-page")?
-        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(inn_shot(open))})")?
-        open_game(mut b, site)?
-        std.time.sleep(std.time.millis(3000))
-        b.screenshot("${dir}/${prefix}-inn-${if open { "open" } else { "shut" }}.jpg")?
-    }
-    for hung in [false, true] {
-        b.goto("${site}/no-such-page")?
-        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(bell_shot(hung))})")?
-        open_game(mut b, site)?
-        std.time.sleep(std.time.millis(3000))
-        b.screenshot("${dir}/${prefix}-bell-${if hung { "hung" } else { "fallen" }}.jpg")?
-    }
+    all.push(Picture { name: "inn-shut", save: inn_shot(false) })
+    all.push(Picture { name: "inn-open", save: inn_shot(true) })
+    all.push(Picture { name: "bell-fallen", save: bell_shot(false) })
+    all.push(Picture { name: "bell-hung", save: bell_shot(true) })
+    all.push(Picture { name: "forge-light", save: forge_against_the_light() })
     // The painted meadow at sunset and in the night.
-    for hour in [20u64, 24u64] {
-        b.goto("${site}/no-such-page")?
-        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(meadow_at_hour(hour))})")?
-        open_game(mut b, site)?
-        std.time.sleep(std.time.millis(3000))
-        b.screenshot("${dir}/${prefix}-hour-${hour}.jpg")?
-    }
-    // The painted meadow in the rain and in the mist.
+    for hour in [20u64, 24u64] { all.push(Picture { name: "hour-${hour}", save: meadow_at_hour(hour) }) }
     for weather in [inkvale.content.Weather.Rain, inkvale.content.Weather.Mist] {
-        b.goto("${site}/no-such-page")?
-        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(meadow_in_weather(weather))})")?
-        open_game(mut b, site)?
-        std.time.sleep(std.time.millis(3000))
-        b.screenshot("${dir}/${prefix}-weather-${weather_key(weather)}.jpg")?
+        all.push(Picture { name: "weather-${weather_key(weather)}", save: meadow_in_weather(weather) })
     }
-    // The painted meadow in each season, at noon of its second day.
     for season in inkvale.content.SEASONS {
-        b.goto("${site}/no-such-page")?
-        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(meadow_in_season(season))})")?
-        open_game(mut b, site)?
-        std.time.sleep(std.time.millis(3000))
-        b.screenshot("${dir}/${prefix}-season-${season.index()}.jpg")?
+        all.push(Picture { name: "season-${season.index()}", save: meadow_in_season(season) })
     }
     // The paint on its way out from the easel, a moment after the meadow was restored.
-    b.goto("${site}/no-such-page")?
-    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_being_painted())})")?
-    open_game(mut b, site)?
-    std.time.sleep(std.time.millis(1300))
-    b.screenshot("${dir}/${prefix}-wave.jpg")?
+    all.push(Picture { name: "wave", save: game_being_painted(), wait_ms: 1300 })
+    all
+}
+
+/// Takes the reference pictures of the site at `site`: `DIR/PREFIX-pencil.jpg` and so
+/// on; with `only`, those whose name contains it. Nothing is checked here: the
+/// pictures are for a person.
+pub fn take_shots(mut b: Browser, site: str, dir: str, prefix: str, only: Option<str>)
+    needs { std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    for picture in pictures() {
+        if only is .Some(part) {
+            if !picture.name.contains(part) { continue }
+        }
+        b.goto("${site}/no-such-page")?
+        let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(picture.save)})")?
+        open_game(mut b, site)?
+        // Let the wind move the trees and the villagers settle.
+        std.time.sleep(std.time.millis(picture.wait_ms))
+        b.screenshot("${dir}/${prefix}-${picture.name}.jpg")?
+    }
 }

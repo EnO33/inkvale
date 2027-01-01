@@ -29,6 +29,7 @@ uniform vec3 u_sky_low;
 uniform float u_night;
 uniform vec3 u_weather;
 uniform vec3 u_season;
+uniform vec3 u_rim;
 uniform float u_time;
 uniform vec4 u_stick;
 uniform float u_stick_on;
@@ -70,6 +71,19 @@ float outline(ivec2 p, ivec2 step, int group, float raw, float depth) {
   float raw_b = texelFetch(u_depth, b, 0).r;
   float jump = (raw_a + raw_b - 2.0 * raw) * depth * (u_lens.y - u_lens.x) / (u_lens.x * u_lens.y);
   return max(smoothstep(0.02, 0.05, jump), max(seam(a, raw_a, group, depth), seam(b, raw_b, group, depth)));
+}
+
+// The rim of light: how much a pixel is on the edge of a shape on the side the light
+// comes from, with something farther off behind that edge. `u_rim` is the way to the
+// light on the screen, in target pixels, and how strong the rim is.
+float rim(ivec2 p, int group, float depth) {
+  if (u_rim.z <= 0.0 || group <= 2 || group == WATER) return 0.0;
+  ivec2 top = ivec2(u_size) - 1;
+  ivec2 near_side = clamp(p + ivec2(u_rim.xy * 4.0), ivec2(0), top);
+  ivec2 far_side = clamp(p + ivec2(u_rim.xy * 7.0), ivec2(0), top);
+  float beyond = min(eye_depth(texelFetch(u_depth, near_side, 0).r), eye_depth(texelFetch(u_depth, far_side, 0).r));
+  // Whatever is behind the edge must be well behind it: a step, not a fold.
+  return u_rim.z * smoothstep(0.25, 0.6, beyond - depth) * (1.0 - smoothstep(12.0, 40.0, depth));
 }
 
 // Pen strokes across the shade: sparse, then dense, then crossed.
@@ -213,6 +227,13 @@ void main() {
   float tooth = grain.r - 0.5;
   vec3 wash = group == SKY ? sky(v_uv, px) : here.rgb;
   if (group == WATER) wash = mix(wash, vec3(1.0), 0.6 * glint(ground));
+  // What stands against the light is edged with it: the wash pales, nothing is
+  // hatched, and the pen all but lifts off the paper, as it does on the lit side of
+  // a drawing.
+  float lit_edge = rim(p, group, depth);
+  wash = mix(wash, wash * 0.35 + vec3(0.68, 0.65, 0.55), 0.9 * lit_edge);
+  hatch *= 1.0 - lit_edge;
+  line *= 1.0 - 0.75 * lit_edge;
   // The season repaints what grows; the light of the hour then colours every wash but
   // the sky's, which has its own.
   if (group != SKY) wash = seasoned(wash, group) * u_tint;

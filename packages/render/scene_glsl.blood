@@ -48,8 +48,19 @@ void main() {
 """
 
 /// Writes the wash of each surface: a lit tone and a cooler shaded tone, with no
-/// gradient between them. Trees that would hide the character are cut away. Alpha carries what the ink pass needs: the outline group in
-/// its upper six bits and how densely to hatch in its lower two.
+/// gradient between them. Trees that would hide the character are cut away.
+///
+/// What a surface is made of changes how it takes the light. Each outline group has a
+/// roughness and says whether it is a metal; from them come a highlight where the
+/// surface mirrors the sun (the microfacet distribution of physically based shading,
+/// cut into two bands so that it stays a drawing: a sheen, and a glint left as bare
+/// paper), the tint of a metal's highlight, and how much of the sky a surface seen at
+/// a grazing angle gives back. Rain makes wood and stone smoother. (The rim of light
+/// on whatever stands against the light is drawn by the ink pass, which knows where
+/// silhouettes are.)
+///
+/// Alpha carries what the ink pass needs: the outline group in its upper six bits and
+/// how densely to hatch in its lower two.
 pub const SCENE_FRAG: str = """
 #version 300 es
 precision highp float;
@@ -62,6 +73,8 @@ flat in float v_ink;
 uniform sampler2D u_shadow;
 uniform vec3 u_sun;
 uniform float u_shade;
+uniform vec3 u_eye;
+uniform vec4 u_air;
 uniform vec3 u_fade;
 uniform vec3 u_paper;
 uniform vec4 u_cut;
@@ -78,6 +91,20 @@ float sunlight(vec3 at, float bias) {
   return lit;
 }
 
+// What a surface is made of, from its outline group: how rough it is (1 is matte),
+// whether it is a metal, and whether rain smooths it.
+vec3 material(int g) {
+  if (g == 47 || g == 48) return vec3(0.38, 1.0, 0.0);
+  if (g == 35 || g == 41) return vec3(0.42, 0.0, 0.0);
+  if (g == 37) return vec3(0.35, 0.0, 0.0);
+  if (g == 4) return vec3(0.62, 0.0, 0.0);
+  if (g == 42 || g == 46) return vec3(0.78, 0.0, 1.0);
+  bool trunk = (g >= 9 && g <= 31 && (g & 1) == 1) || (g >= 52 && g <= 62 && (g & 1) == 0);
+  if (trunk || g == 36 || g == 50 || g == 51) return vec3(0.72, 0.0, 1.0);
+  // Leaves, cloth, earth and everything else are matte: a wash and nothing more.
+  return vec3(1.0, 0.0, 0.0);
+}
+
 void main() {
   // Whatever stands between the camera and the character is cut away: entirely in the
   // near half of the way, and beyond it in a window around the character.
@@ -86,13 +113,34 @@ void main() {
     vec2 off = (gl_FragCoord.xy - u_cut.xy) * vec2(1.0, 0.75);
     if (eye < 0.5 * u_cut.w || length(off) < u_cut.z * mix(3.0, 1.0, eye / u_cut.w)) discard;
   }
-  float facing = dot(normalize(v_normal), u_sun);
+  vec3 normal = normalize(v_normal);
+  float facing = dot(normal, u_sun);
   float direct = min(smoothstep(0.0, 0.2, facing), sunlight(v_light, 0.0008 + 0.003 * (1.0 - facing)));
   // At the hour the sun hands over to the moon the light is flat: nothing casts.
   float lit = mix(0.8, direct, u_shade);
   float tone = 0.5 * smoothstep(0.2, 0.3, lit) + 0.5 * smoothstep(0.6, 0.7, lit);
   vec3 wash = mix(v_color * vec3(0.60, 0.64, 0.82), v_color * vec3(1.03, 1.01, 0.95), tone);
   float hatch = lit > 0.65 ? 0.0 : (lit > 0.25 ? 1.0 : (facing > -0.55 ? 2.0 : 3.0));
+  int kind = int(floor(v_ink + 0.5));
+  vec3 made = material(kind);
+  if (made.x < 0.99) {
+    vec3 eye_way = normalize(u_eye - v_world);
+    float rough = max(made.x - 0.3 * made.z * u_air.a, 0.2);
+    float a2 = rough * rough * rough * rough;
+    // How much of the surface mirrors the sun towards the eye.
+    float half_way = max(dot(normal, normalize(eye_way + u_sun)), 0.0);
+    float spread = half_way * half_way * (a2 - 1.0) + 1.0;
+    float shine = lit * a2 / (3.1416 * spread * spread);
+    float grazing = pow(1.0 - max(dot(normal, eye_way), 0.0), 4.0);
+    // A metal has no colour of its own but what it reflects: darker, and the sky in it.
+    wash = mix(wash, wash * 0.62 + u_air.rgb * (0.16 + 0.3 * grazing), made.y);
+    vec3 sheen = mix(wash * 1.16 + 0.05, v_color * 1.3 + 0.1, made.y);
+    wash = mix(wash, sheen, smoothstep(0.35, 0.5, shine));
+    float glint = smoothstep(1.4, 1.8, shine) * (1.0 - 0.6 * rough);
+    wash = mix(wash, mix(u_paper, v_color * 0.4 + 0.72, made.y), glint);
+    wash += u_air.rgb * grazing * (1.0 - rough) * (1.0 - made.y) * 0.22;
+    if (shine > 0.5) hatch = 0.0;
+  }
   // Towards the edge of the zone the drawing gives way to blank paper.
   float blank = smoothstep(u_fade.x, u_fade.y, length(v_world.xz));
   wash = mix(wash, u_paper, blank);
