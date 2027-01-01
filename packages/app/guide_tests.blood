@@ -1,0 +1,72 @@
+namespace inkvale.app
+
+test "the way to the goal is read off the screen: ahead is up, and a quarter turn is a side" {
+    // The camera looks along +z; seen from behind, +x is to the left of the screen.
+    assert way_to(0.0, 5.0, 0.0) == 0u32
+    assert way_to(0.0, -5.0, 0.0) == 4u32
+    assert way_to(-5.0, 0.0, 0.0) == 2u32
+    assert way_to(5.0, 0.0, 0.0) == 6u32
+    assert way_to(-5.0, 5.0, 0.0) == 1u32
+    // Turning the camera towards the goal brings it straight ahead.
+    assert way_to(5.0, 0.0, std.f32.HALF_PI) == 0u32
+}
+
+test "a new game points at Maren, and the pointer says so" {
+    let s = init(())
+    let .Some(first) = pointer(s) else { assert false; return }
+    assert first.doing == .TalkTo(.Maren)
+    assert first.metres == 5u32 && first.way != inkvale.ui.HERE
+    let body = s.world.villagers[0].body
+    s.world.put_player(inkvale.sim.Player { x: body.x, z: body.z + 1100i32 })
+    assert (pointer(s) ?? first).way == inkvale.ui.HERE
+}
+
+test "the journal lists the quests that have begun, with what has been brought so far" {
+    let s = init(())
+    assert journal(s).is_empty()
+    s.world.quests[inkvale.content.Quest.FirstLines.index()] = .Done
+    s.world.quests[inkvale.content.Quest.MeadowGives.index()] = .Begun
+    s.world.bag.add(.Twig, 5u32)
+    let entries = journal(s)
+    assert entries.len() == 2
+    assert entries[0].quest == .FirstLines && entries[0].done && entries[0].brought.is_empty()
+    assert entries[1].quest == .MeadowGives && !entries[1].done
+    // No more is counted than was asked for.
+    assert entries[1].brought == [inkvale.ui.Brought { item: .Twig, have: 3u32, need: 3u32 }, inkvale.ui.Brought { item: .Reed, have: 0u32, need: 2u32 }]
+}
+
+test "the goal is worded as the action it leads to" {
+    assert doing_text(.Gather(.Reeds)) == .Gather(.Reeds)
+    assert doing_text(.Make(.Twine)) == .GoalMake(.Twine)
+    assert doing_text(.Wait(.Peas)) == .GoalWait(.Peas)
+    assert doing_text(.Restore(.Ink)) == .GoalRestore(.Ink)
+}
+
+test "a new game is a pencil sketch everywhere" {
+    let sketch = drawing(meadow(), 0.0)
+    assert sketch.from == 0.0 && sketch.to == 0.0
+}
+
+test "a restoration spreads from the easel at seven metres a second" {
+    let world = meadow()
+    world.stage = .Ink
+    world.tick = 900
+    world.restored_at = 900
+    let start = drawing(world, 0.0)
+    assert start.from == 0.0 && start.to == 1.0 && start.radius == 0.0
+    assert close(start.centre.x, 0.3) && close(start.centre.z, 5.2)
+    world.tick += 30
+    assert close(drawing(world, 0.0).radius, 7.0)
+    assert close(drawing(world, 0.5).radius, 7.0 + 7.0 / 60.0)
+    world.stage = .Paint
+    assert drawing(world, 0.0).from == 1.0 && drawing(world, 0.0).to == 2.0
+}
+
+test "a meadow restored long ago is at its stage as far as the eye can see" {
+    let world = meadow()
+    world.stage = .Paint
+    world.tick = 20000
+    world.restored_at = 100
+    assert drawing(world, 0.0).radius > inkvale.render.FAR_M
+}
+

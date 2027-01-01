@@ -1,0 +1,92 @@
+/// The saved game in the browser: reading it at the start, writing it, and bringing in
+/// a game exported earlier, with a way back.
+namespace inkvale.app
+
+priv const IMPORT_KEY: str = "import"
+priv const EXPORT_NAME: str = "inkvale-save.json"
+/// Where the game an import replaced is kept, so a reload does not lose it.
+priv const BEFORE_IMPORT_KEY: str = "inkvale.save.before-import"
+
+/// The text of the first file that was read, if it is text.
+priv fn first_text(read: Result<Vec<web.FileData>, web.FileError>) -> Option<str> {
+    let .Ok(files) = read else { return .None }
+    if files.is_empty() { return .None }
+    files[0].text()
+}
+
+priv fn write_game(s: State, mut cmds: web.Cmds<Msg>) {
+    cmds.storage_set(inkvale.persistence.SAVE_KEY, inkvale.persistence.encode_world(s.world))
+}
+
+/// Makes `world` the game in play: the picture and the camera jump to where it is.
+priv fn adopt(mut s: State, move world: inkvale.sim.World) {
+    s.before = world.player
+    s.world = move world
+    s.pose = standing(s.world, s.before)
+    s.cast_before = bodies(s.world)
+    s.cast = standing_cast(s.world)
+    s.camera = inkvale.render.Camera { yaw: s.pose.yaw, ..opening_camera(s.pose.at) }
+    s.said = .None
+    s.panel = .None
+    // A traveller who has walked before needs no telling how.
+    s.walked = s.before.walked_mm > 0u32
+    s.target = .None
+    s.stale = true
+}
+
+/// The stored game arrived: play it. One from a later version is left alone for good;
+/// one that cannot be read is set aside before anything is written over it.
+priv fn on_stored_game(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>) {
+    let .Some(stored) = text else {
+        s.saving.open(false)
+        return
+    }
+    let world = inkvale.persistence.restore(stored, inkvale.content.MEADOW) catch {
+        inkvale.persistence.LoadError.Newer => {
+            s.notices.push(.SaveNewer)
+            s.saving.open(true)
+            return
+        }
+        inkvale.persistence.LoadError.Unreadable => {
+            cmds.storage_set(inkvale.persistence.UNREADABLE_KEY, stored)
+            s.notices.push(.SaveUnreadable)
+            s.saving.open(false)
+            return
+        }
+    }
+    adopt(mut s, move world)
+    s.saving.open(false)
+}
+
+/// A file was read for import: if it holds a game, play it and keep the one it replaces.
+priv fn on_import(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>) {
+    let .Some(chosen) = text else {
+        s.notices.push(.ImportFailed)
+        return
+    }
+    let world = inkvale.persistence.restore(chosen, inkvale.content.MEADOW) catch {
+        inkvale.persistence.LoadError.Newer => {
+            s.notices.push(.ImportNewer)
+            return
+        }
+        inkvale.persistence.LoadError.Unreadable => {
+            s.notices.push(.ImportFailed)
+            return
+        }
+    }
+    let replaced = inkvale.persistence.encode_world(s.world)
+    cmds.storage_set(BEFORE_IMPORT_KEY, replaced)
+    s.before_import = .Some(move replaced)
+    adopt(mut s, move world)
+    s.saving.touch()
+    s.notices.push(.Imported)
+}
+
+/// Brings back the game that the last import replaced.
+priv fn undo_import(mut s: State, mut cmds: web.Cmds<Msg>) {
+    let .Some(kept) = std.mem.take(mut s.before_import) else { return }
+    let .Ok(world) = try inkvale.persistence.restore(kept, inkvale.content.MEADOW) else { return }
+    adopt(mut s, move world)
+    s.saving.touch()
+    cmds.storage_remove(BEFORE_IMPORT_KEY)
+}

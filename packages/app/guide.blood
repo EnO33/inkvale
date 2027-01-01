@@ -1,0 +1,90 @@
+/// Where to go next and how the zone's drawing stands: the goal's pointer, the
+/// journal and the wave of a restoration.
+namespace inkvale.app
+
+/// A restoration spreads from the easel at this speed, in metres per second.
+priv const WAVE_SPEED_M: f32 = 7.0
+/// A goal this close is at hand: the HUD shows no way to go.
+priv const AT_HAND_M: f32 = 2.0
+
+/// How far the drawing has come across the zone: the stage the zone has reached spreads
+/// from the easel as a wave that started when the zone was restored. `blend` is how far
+/// the current tick has advanced, so the wave moves smoothly between ticks.
+pub fn drawing(world: inkvale.sim.World, blend: f32) -> inkvale.render.Drawing {
+    let stage = world.stage.index().to_f32()
+    let seconds = ((world.tick - world.restored_at).to_f32() + blend) / inkvale.sim.TICKS_PER_SECOND.to_f32()
+    inkvale.render.Drawing {
+        from: std.f32.max(stage - 1.0, 0.0),
+        to: stage,
+        centre: on_ground(world, world.zone.easel),
+        radius: seconds * WAVE_SPEED_M,
+    }
+}
+
+/// A spot of the ground as a point of the scene.
+priv fn on_ground(world: inkvale.sim.World, spot: inkvale.content.Spot) -> math.Vec3 {
+    math.Vec3 {
+        x: inkvale.render.metres(spot.x),
+        y: inkvale.render.metres(world.terrain.height_at(spot.x, spot.z)),
+        z: inkvale.render.metres(spot.z),
+    }
+}
+
+/// Where the mark of the current target lies on the ground.
+priv fn mark(s: State) -> Option<math.Vec3> {
+    let .Some(target) = s.target else { return .None }
+    .Some(on_ground(s.world, s.world.spot(target)))
+}
+
+/// What the goal says for a thing to do.
+priv fn doing_text(doing: inkvale.sim.Doing) -> inkvale.i18n.Text {
+    match doing {
+        .TalkTo(who) => .TalkTo(who),
+        .Gather(plant) => .Gather(plant),
+        .Make(recipe) => .GoalMake(recipe),
+        .Sow(seed) => .GoalSow(seed),
+        .Water => .GoalWater,
+        .Harvest(crop) => .Harvest(crop),
+        .Wait(crop) => .GoalWait(crop),
+        .Restore(stage) => .GoalRestore(stage),
+    }
+}
+
+/// The way to a point `(dx, dz)` away on the ground, in eighths of a turn clockwise
+/// from straight ahead of a camera looking along `yaw`.
+pub fn way_to(dx: f32, dz: f32, yaw: f32) -> u32 {
+    // Seen from behind, a positive turn of the camera is to the left on the screen.
+    let off = wrap_angle(yaw - std.f32.atan2(dx, dz))
+    let eighth = std.f32.floor(off / (std.f32.TAU / 8.0) + 0.5).to_i32()
+    ((eighth % 8i32 + 8i32) % 8i32).to_u32()
+}
+
+/// The goal as the HUD shows it: the way there on the screen, how far, what to do.
+priv fn pointer(s: State) -> Option<inkvale.ui.Pointer> {
+    let .Some(goal) = s.world.goal() else { return .None }
+    let dx = inkvale.render.metres(goal.at.x - s.world.player.x)
+    let dz = inkvale.render.metres(goal.at.z - s.world.player.z)
+    let far = std.f32.hypot(dx, dz)
+    .Some(inkvale.ui.Pointer {
+        way: if far <= AT_HAND_M { inkvale.ui.HERE } else { way_to(dx, dz, s.camera.yaw) },
+        metres: std.f32.floor(far + 0.5).to_u32(),
+        doing: doing_text(goal.doing),
+    })
+}
+
+/// Every quest that has begun, with how much of what it asks to be brought is in the bag.
+priv fn journal(s: State) -> Vec<inkvale.ui.Entry> {
+    let entries: Vec<inkvale.ui.Entry> = []
+    for quest in inkvale.content.QUESTS {
+        let progress = s.world.progress(quest)
+        if progress == .Waiting { continue }
+        let brought: Vec<inkvale.ui.Brought> = []
+        for ask in quest.asks() {
+            if ask is .Bring { item, count } {
+                brought.push(inkvale.ui.Brought { item, have: std.num.min(s.world.bag.count(item), count), need: count })
+            }
+        }
+        entries.push(inkvale.ui.Entry { quest, done: progress == .Done, brought })
+    }
+    entries
+}

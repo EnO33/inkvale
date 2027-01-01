@@ -1,0 +1,127 @@
+/// What the player does: the action button, the choices made in panels, and what the
+/// game says back.
+namespace inkvale.app
+
+/// Does what the action button offers and tells the player what came of it. When the
+/// offer needs a choice, the panel that asks for it is opened instead.
+priv fn act(mut s: State) {
+    let .Some(target) = s.target else { return }
+    match s.world.command(target) {
+        .Some(command) => carry_out(mut s, command),
+        .None => match s.world.offer(target) {
+            .Some(.Sow) => s.panel = .Some(.Seeds),
+            .Some(.Craft) => s.panel = .Some(.Craft),
+            _ => {}
+        },
+    }
+}
+
+/// Gives the simulation a command, tells the player what came of it and has the game saved.
+priv fn carry_out(mut s: State, command: inkvale.sim.Command) {
+    for event in s.world.apply(command) {
+        // What a villager says is shown in the conversation, not as a passing notice.
+        if event is .Said { who, line } {
+            s.said = .Some(line)
+            s.panel = .Some(.Talk(who))
+        }
+        if notice_of(event) is .Some(text) { s.notices.push(text) }
+    }
+    // What was acted on may no longer be there to act on: the button must not outlive it.
+    s.target = s.world.target()
+    s.saving.touch()
+}
+
+/// Sows `seed` in the plot in reach, after the player chose it.
+priv fn sow_chosen(mut s: State, seed: inkvale.content.Item) {
+    s.panel = .None
+    let .Some(.Plot(plot)) = s.target else { return }
+    carry_out(mut s, .Sow { plot, seed })
+}
+
+/// What to tell the player about something the simulation did.
+priv fn notice_of(event: inkvale.sim.Event) -> Option<inkvale.i18n.Text> {
+    match event {
+        .Gained { item, count } => .Some(.Gained { item, count }),
+        .Sown(crop) => .Some(.Sown(crop)),
+        .Watered(plots) => .Some(.Watered(plots)),
+        .CanFitted => .Some(.CanFitted),
+        .SkillUp { skill, level } => .Some(.SkillUp { skill, level }),
+        .Said { .. } => .None,
+        .Friendlier { who, level } => .Some(.Friendlier { who, level }),
+        .Learned(recipe) => .Some(.Learned(recipe)),
+        .CanGiven => .Some(.CanGiven),
+        .QuestBegun(quest) => .Some(.QuestBegun(quest)),
+        .QuestDone(quest) => .Some(.QuestDone(quest)),
+        .Restored(stage) => .Some(.Restored(stage)),
+        .Refused(why) => match why {
+            .TooFar => .Some(.TooFar),
+            .NotRipe => .Some(.NotRipe),
+            .NoCan => .Some(.NoCan),
+            .NothingToWater => .Some(.NothingToWater),
+            .Lacking => .Some(.Lacking),
+            // The HUD never offers these.
+            .NothingThere | .NotASeed | .NoSeed | .PlotTaken | .UnknownRecipe | .AlreadyFitted => .None,
+        },
+    }
+}
+
+/// What the action button says for an offer.
+priv fn offer_text(offer: inkvale.sim.Offer) -> inkvale.i18n.Text {
+    match offer {
+        .Gather(plant) => .Gather(plant),
+        .Sow => .Sow,
+        .Water => .Water,
+        .Harvest(crop) => .Harvest(crop),
+        .Craft => .UseBench,
+        .Talk(who) => .TalkTo(who),
+        .Restore(stage) => .Restore(stage),
+    }
+}
+
+priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>) {
+    match press {
+        .Act => act(mut s),
+        .OpenBag => s.panel = toggled(s.panel, .Bag),
+        .OpenSettings => s.panel = toggled(s.panel, .Settings),
+        .Close => s.panel = .None,
+        .Sort => s.order = inkvale.ui.next_order(s.order),
+        .OpenJournal => s.panel = toggled(s.panel, .Journal),
+        .Graphics => {
+            s.settings.graphics = match s.settings.graphics {
+                .Low => .High,
+                .High => .Low,
+            }
+            save_settings(s, mut cmds)
+        }
+        .Language => {
+            s.settings.lang = .Some(inkvale.ui.other_lang(s.lang()))
+            change_settings(s, mut cmds)
+        }
+        .TextSize => {
+            s.settings.text = inkvale.ui.next_text_size(s.settings.text)
+            change_settings(s, mut cmds)
+        }
+        .Motion => {
+            s.settings.calm = .Some(!s.calm())
+            change_settings(s, mut cmds)
+        }
+        .Contrast => {
+            s.settings.contrast = !s.settings.contrast
+            change_settings(s, mut cmds)
+        }
+        .SkipIntro => carry_out(mut s, .SkipIntroduction),
+        .Export => cmds.download_text(EXPORT_NAME, inkvale.persistence.encode_world(s.world), "application/json"),
+        .ImportChosen => cmds.read_files(IMPORT_KEY, .Select("#${inkvale.ui.IMPORT_INPUT}")),
+        .UndoImport => undo_import(mut s, mut cmds),
+        .SowSeed(seed) => sow_chosen(mut s, seed),
+        .Make(recipe) => carry_out(mut s, .Craft(recipe)),
+        .OpenGift => if s.panel is .Some(.Talk(who)) { s.panel = .Some(.Gift(who)) },
+        .Give(item) => if s.panel is .Some(.Gift(who)) { carry_out(mut s, .Give { who, item }) },
+    }
+}
+
+/// The panel to show after the button of `panel` was pressed: pressing the button of
+/// the open panel closes it.
+priv fn toggled(open: Option<inkvale.ui.Panel>, panel: inkvale.ui.Panel) -> Option<inkvale.ui.Panel> {
+    if open == .Some(panel) { .None } else { .Some(panel) }
+}

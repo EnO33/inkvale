@@ -1,0 +1,32 @@
+namespace inkvale.app
+
+test "high detail never draws more than two pixels per point, low stays close to one" {
+    let high = detail(.High, 3.0)
+    let low = detail(.Low, 3.0)
+    assert high.scale == 2.0 && low.scale == 1.25
+    assert high.shadow_px > low.shadow_px && high.directions > low.directions
+    assert detail(.High, 1.0).scale == 1.0
+}
+
+test "reduced motion follows the browser until the player chooses" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    assert !s.calm()
+    s.browser_calm = true
+    assert s.calm() && hud(s).calm
+    on_press(mut s, .Motion, mut cmds)
+    assert !s.calm() && s.settings.calm == .Some(false)
+    on_press(mut s, .Motion, mut cmds)
+    assert s.calm()
+}
+
+test "the text size and the contrast change at a press and are told to the page" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    on_press(mut s, .TextSize, mut cmds)
+    assert s.settings.text == .Large && hud(s).text == .Large
+    on_press(mut s, .Contrast, mut cmds)
+    assert s.settings.contrast
+    // Each press tells the page its language, its text size and its contrast.
+    assert cmds.host_count() == 6
+}
