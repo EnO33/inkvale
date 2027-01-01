@@ -16,6 +16,16 @@ priv const TRUNK_RADIUS_MM: i32 = 380i32
 priv const TREE_MARGIN_MM: i32 = 2500i32
 /// Placement tries per tree before giving up on a crowded zone.
 priv const TRIES_PER_TREE: u32 = 40u32
+/// Radius of the workbench and of the easel.
+priv const PROP_RADIUS_MM: i32 = 650i32
+
+/// Something the player cannot walk through: a circle on the ground.
+@derive(Copy, Eq)
+pub struct Solid {
+    pub x: i32
+    pub z: i32
+    pub radius: i32
+}
 
 /// A tree standing in the zone.
 @derive(Copy, Eq)
@@ -67,12 +77,32 @@ pub struct World {
     pub zone: inkvale.content.Zone
     pub terrain: Terrain
     pub trees: Vec<Tree>
+    /// Trunks and props, which the player walks around. No two are close enough for the
+    /// player to touch both at once.
+    pub solids: Vec<Solid>
+    pub nodes: Vec<Node>
     pub player: Player
+    pub bag: Bag
     pub tick: u64
 }
 
 pub fn World.new(zone: inkvale.content.Zone) -> World {
-    World { zone, terrain: Terrain.generate(zone), trees: plant(zone), player: Player {}, tick: 0 }
+    let trees = plant(zone)
+    let solids = solids_of(zone, trees)
+    let nodes = scatter(zone, solids)
+    World { zone, terrain: Terrain.generate(zone), trees, solids, nodes, player: Player {}, bag: Bag.new(), tick: 0 }
+}
+
+/// The trunks of `trees` and the zone's props, as circles.
+priv fn solids_of(zone: inkvale.content.Zone, trees: Vec<Tree>) -> Vec<Solid> {
+    let solids: Vec<Solid> = []
+    for i in 0..trees.len() {
+        solids.push(Solid { x: trees[i].x, z: trees[i].z, radius: trees[i].trunk_mm() })
+    }
+    for spot in [zone.bench, zone.easel] {
+        solids.push(Solid { x: spot.x, z: spot.z, radius: PROP_RADIUS_MM })
+    }
+    solids
 }
 
 /// Scatters the zone's trees between the clearing and the walkable edge, none closer
@@ -135,7 +165,7 @@ pub fn World.step(mut w: World, intent: Intent) {
 }
 
 /// The nearest allowed place to `(x, z)`: inside the walkable radius first, then out of
-/// any trunk. Trees stand well inside that radius, so leaving a trunk never crosses it.
+/// any solid. Solids stand well inside that radius, so leaving one never crosses it.
 priv fn World.settle(w: World, x: i32, z: i32) -> (i32, i32) {
     let from_centre = distance(x.to_i64(), z.to_i64())
     let walk = w.zone.walk_mm.to_i64()
@@ -144,27 +174,27 @@ priv fn World.settle(w: World, x: i32, z: i32) -> (i32, i32) {
     } else {
         (x, z)
     }
-    for i in 0..w.trees.len() {
-        let tree = w.trees[i]
-        let keep = (tree.trunk_mm() + PLAYER_RADIUS_MM).to_i64()
-        let dx = (inside_x - tree.x).to_i64()
-        let dz = (inside_z - tree.z).to_i64()
+    for i in 0..w.solids.len() {
+        let solid = w.solids[i]
+        let keep = (solid.radius + PLAYER_RADIUS_MM).to_i64()
+        let dx = (inside_x - solid.x).to_i64()
+        let dz = (inside_z - solid.z).to_i64()
         let apart = distance(dx, dz)
         if apart >= keep { continue }
-        if apart == 0i64 { return (tree.x + keep.to_i32(), tree.z) }
-        return (tree.x + divide_away(dx * keep, apart).to_i32(), tree.z + divide_away(dz * keep, apart).to_i32())
+        if apart == 0i64 { return (solid.x + keep.to_i32(), solid.z) }
+        return (solid.x + divide_away(dx * keep, apart).to_i32(), solid.z + divide_away(dz * keep, apart).to_i32())
     }
     (inside_x, inside_z)
 }
 
-/// Whether the player stands clear of every trunk and inside the walkable radius.
+/// Whether the player stands clear of every solid and inside the walkable radius.
 pub fn World.player_is_placed(w: World) -> bool {
     let p = w.player
     if distance(p.x.to_i64(), p.z.to_i64()) > w.zone.walk_mm.to_i64() { return false }
-    for i in 0..w.trees.len() {
-        let tree = w.trees[i]
-        let keep = (tree.trunk_mm() + PLAYER_RADIUS_MM).to_i64()
-        if distance((p.x - tree.x).to_i64(), (p.z - tree.z).to_i64()) < keep { return false }
+    for i in 0..w.solids.len() {
+        let solid = w.solids[i]
+        let keep = (solid.radius + PLAYER_RADIUS_MM).to_i64()
+        if distance((p.x - solid.x).to_i64(), (p.z - solid.z).to_i64()) < keep { return false }
     }
     true
 }

@@ -1,0 +1,143 @@
+namespace inkvale.sim
+
+priv fn valley() -> World {
+    World.new(inkvale.content.MEADOW)
+}
+
+/// Puts the player right beside plant `index`.
+priv fn stand_by(mut w: World, index: u64) {
+    w.player = Player { x: w.nodes[index].x + 400i32, z: w.nodes[index].z }
+}
+
+test "a new game starts on the morning of the first day" {
+    let world = valley()
+    assert world.day() == 1 && world.hour() == 8u32
+}
+
+test "a day of the valley is ten minutes of play" {
+    let world = valley()
+    world.tick = 10 * 60 * TICKS_PER_SECOND.to_u64()
+    assert world.day() == 2 && world.hour() == 8u32
+}
+
+test "the day changes at midnight" {
+    let world = valley()
+    world.tick = 16 * TICKS_PER_HOUR - 1
+    assert world.day() == 1 && world.hour() == 23u32
+    world.tick += 1
+    assert world.day() == 2 && world.hour() == 0u32
+}
+
+test "the bag counts what goes in and refuses to give what it lacks" {
+    let bag = Bag.new()
+    assert bag.is_empty()
+    bag.add(.Twig, 3u32)
+    assert bag.count(.Twig) == 3u32 && bag.count(.Reed) == 0u32
+    assert !bag.take(.Twig, 4u32)
+    assert bag.count(.Twig) == 3u32
+    assert bag.take(.Twig, 3u32)
+    assert bag.is_empty()
+}
+
+test "the meadow grows every plant it asks for, the same number of each kind" {
+    let world = valley()
+    assert world.nodes.len() == inkvale.content.MEADOW.plants.to_u64()
+    for plant in inkvale.content.PLANTS {
+        let count = 0u32
+        for i in 0..world.nodes.len() {
+            if world.nodes[i].plant == plant { count += 1u32 }
+        }
+        assert count == inkvale.content.MEADOW.plants / 6u32
+    }
+}
+
+test "plants keep their gap and stand clear of trunks, props and the edge" {
+    let world = valley()
+    let zone = world.zone
+    for i in 0..world.nodes.len() {
+        let node = world.nodes[i]
+        assert distance(node.x.to_i64(), node.z.to_i64()) < zone.walk_mm.to_i64()
+        for j in (i + 1)..world.nodes.len() {
+            assert distance((node.x - world.nodes[j].x).to_i64(), (node.z - world.nodes[j].z).to_i64()) >= zone.plant_gap_mm.to_i64()
+        }
+        for k in 0..world.solids.len() {
+            let solid = world.solids[k]
+            assert distance((node.x - solid.x).to_i64(), (node.z - solid.z).to_i64()) > solid.radius.to_i64()
+        }
+    }
+}
+
+test "the workbench and the easel are walked around" {
+    let world = valley()
+    let bench = world.zone.bench
+    world.player = Player { x: bench.x - 3000i32, z: bench.z + 100i32 }
+    for _ in 0..60u32 {
+        world.step(Intent { dx: FULL })
+        assert world.player_is_placed()
+    }
+    assert world.player.x > bench.x
+}
+
+test "nothing is in reach of a traveller standing in the open" {
+    let world = valley()
+    assert world.target() == .None
+}
+
+test "picking a plant puts its item in the bag" {
+    let world = valley()
+    stand_by(mut world, 0)
+    assert world.target() == .Some(.Node(0))
+    let item = world.nodes[0].plant.gives()
+    assert world.apply(Target.Node(0).command()) == [Event.Gained { item, count: 1u32 }]
+    assert world.bag.count(item) == 1u32
+}
+
+test "a picked plant is no longer a target and cannot be picked again until it regrows" {
+    let world = valley()
+    stand_by(mut world, 0)
+    let _ = world.apply(.Forage(0))
+    assert world.target() == .None
+    assert world.apply(.Forage(0)) == [Event.Refused(.NotRipe)]
+    world.tick += 24 * TICKS_PER_HOUR - 1
+    assert world.apply(.Forage(0)) == [Event.Refused(.NotRipe)]
+    world.tick += 1
+    assert world.target() == .Some(.Node(0))
+    assert world.apply(.Forage(0)).len() == 1
+    assert world.bag.count(world.nodes[0].plant.gives()) == 2u32
+}
+
+test "a plant out of reach, or that does not exist, is refused and nothing changes" {
+    let world = valley()
+    assert world.apply(.Forage(0)) == [Event.Refused(.TooFar)]
+    assert world.apply(.Forage(9999)) == [Event.Refused(.NothingThere)]
+    assert world.bag.is_empty()
+}
+
+test "the target is the nearest ripe plant" {
+    let world = valley()
+    stand_by(mut world, 3)
+    let spot = world.spot(.Node(3))
+    assert spot.x == world.nodes[3].x && spot.z == world.nodes[3].z
+    assert world.target() == .Some(.Node(3))
+}
+
+test "foraging at random never gives more than one item per ripe plant" (seed: u64, mut random: std.Tape) {
+    let world = valley()
+    let picked = 0u32
+    for _ in 0..60u32 {
+        let index = random.pick(world.nodes.len())
+        stand_by(mut world, index)
+        let was_ripe = world.nodes[index].ripe(world.tick)
+        let events = world.apply(.Forage(index))
+        if was_ripe {
+            picked += 1u32
+            assert events == [Event.Gained { item: world.nodes[index].plant.gives(), count: 1u32 }]
+        } else {
+            assert events == [Event.Refused(.NotRipe)]
+        }
+        world.tick += random.pick(TICKS_PER_HOUR * 6)
+    }
+    let carried = 0u32
+    for item in inkvale.content.ITEMS { carried += world.bag.count(item) }
+    assert carried == picked
+}

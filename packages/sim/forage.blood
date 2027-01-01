@@ -1,0 +1,58 @@
+/// Wild plants: where they grow and when they can be picked.
+namespace inkvale.sim
+
+/// Plants keep this far from the centre, where the traveller arrives, and from any solid.
+priv const PLANT_START_MM: i32 = 3500i32
+priv const PLANT_CLEARANCE_MM: i32 = 900i32
+/// Plants keep this far inside the walkable radius.
+priv const PLANT_MARGIN_MM: i32 = 1500i32
+/// Placement tries per plant before giving up on a crowded zone.
+priv const TRIES_PER_PLANT: u32 = 60u32
+/// A different stream of the zone's seed than the trees use.
+priv const PLANT_SEED_OFFSET: u64 = 100
+
+/// A wild plant standing in the zone.
+@derive(Copy, Eq)
+pub struct Node {
+    pub x: i32
+    pub z: i32
+    pub plant: inkvale.content.Plant
+    /// The tick from which it can be picked.
+    pub ripe_at: u64
+}
+
+/// Whether the plant can be picked at `tick`.
+pub fn Node.ripe(n: Node, tick: u64) -> bool {
+    tick >= n.ripe_at
+}
+
+/// Scatters the zone's plants, the same number of each kind, clear of every solid and of
+/// each other. A crowded zone gets fewer plants than it asked for.
+priv fn scatter(zone: inkvale.content.Zone, solids: Vec<Solid>) -> Vec<Node> {
+    let rng = std.rand.seeded(zone.seed + PLANT_SEED_OFFSET)
+    let nodes: Vec<Node> = []
+    let reach = zone.walk_mm - PLANT_MARGIN_MM
+    let kinds = inkvale.content.PLANTS
+    for _ in 0..zone.plants * TRIES_PER_PLANT {
+        if nodes.len() == zone.plants.to_u64() { break }
+        let x = rng.range_i32(-reach, reach)
+        let z = rng.range_i32(-reach, reach)
+        let from_centre = distance(x.to_i64(), z.to_i64()).to_i32()
+        if from_centre < PLANT_START_MM || from_centre > reach { continue }
+        if hemmed_in(nodes, solids, x, z, zone.plant_gap_mm) { continue }
+        nodes.push(Node { x, z, plant: kinds[nodes.len() % kinds.len()], ripe_at: 0 })
+    }
+    nodes
+}
+
+/// Whether `(x, z)` is too close to a plant already placed or to a solid.
+priv fn hemmed_in(nodes: Vec<Node>, solids: Vec<Solid>, x: i32, z: i32, gap: i32) -> bool {
+    for i in 0..nodes.len() {
+        if distance((nodes[i].x - x).to_i64(), (nodes[i].z - z).to_i64()) < gap.to_i64() { return true }
+    }
+    for i in 0..solids.len() {
+        let keep = (solids[i].radius + PLANT_CLEARANCE_MM).to_i64()
+        if distance((solids[i].x - x).to_i64(), (solids[i].z - z).to_i64()) < keep { return true }
+    }
+    false
+}

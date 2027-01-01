@@ -1,0 +1,93 @@
+/// What the traveller can do besides walking: what is in reach, the commands that act on
+/// it, and what came of them.
+namespace inkvale.sim
+
+/// How far the traveller reaches.
+pub const REACH_MM: i32 = 1800i32
+
+/// Something in the world the traveller can act on.
+@derive(Copy, Eq, Show)
+pub enum Target {
+    /// A wild plant, by its place in `World.nodes`.
+    Node { index: u64 }
+}
+
+/// Something the player asks the traveller to do.
+@derive(Copy, Eq, Show)
+pub enum Command {
+    Forage { node: u64 }
+}
+
+/// Why a command did nothing.
+@derive(Copy, Eq, Show)
+pub enum Refusal {
+    TooFar
+    NotRipe
+    NothingThere
+}
+
+/// What a command changed, for whoever shows it to the player.
+@derive(Copy, Eq, Show)
+pub enum Event {
+    Gained { item: inkvale.content.Item, count: u32 }
+    Refused { why: Refusal }
+}
+
+/// Whether the traveller reaches the point `(x, z)`.
+priv fn World.reaches(w: World, x: i32, z: i32) -> bool {
+    distance((w.player.x - x).to_i64(), (w.player.z - z).to_i64()) <= REACH_MM.to_i64()
+}
+
+/// The nearest thing in reach that can be acted on now.
+pub fn World.target(w: World) -> Option<Target> {
+    let best: Option<Target> = .None
+    let nearest = REACH_MM.to_i64() + 1i64
+    for i in 0..w.nodes.len() {
+        let node = w.nodes[i]
+        if !node.ripe(w.tick) { continue }
+        let apart = distance((w.player.x - node.x).to_i64(), (w.player.z - node.z).to_i64())
+        if apart < nearest {
+            nearest = apart
+            best = .Some(.Node(i))
+        }
+    }
+    best
+}
+
+/// Where a target is on the ground.
+pub fn World.spot(w: World, target: Target) -> inkvale.content.Spot {
+    match target {
+        .Node(index) => inkvale.content.Spot { x: w.nodes[index].x, z: w.nodes[index].z },
+    }
+}
+
+/// The command the action button gives for a target.
+pub fn Target.command(target: Target) -> Command {
+    match target {
+        .Node(index) => .Forage(index),
+    }
+}
+
+/// Carries out a command and says what came of it. A command that cannot be carried
+/// out changes nothing and says why.
+pub fn World.apply(mut w: World, command: Command) -> Vec<Event> {
+    match command {
+        .Forage(node) => w.forage(node),
+    }
+}
+
+priv fn refused(why: Refusal) -> Vec<Event> {
+    [Event.Refused(why)]
+}
+
+/// Picks a wild plant: its item goes into the bag and the plant starts growing back.
+priv fn World.forage(mut w: World, index: u64) -> Vec<Event> {
+    if index >= w.nodes.len() { return refused(.NothingThere) }
+    let node = w.nodes[index]
+    if !w.reaches(node.x, node.z) { return refused(.TooFar) }
+    if !node.ripe(w.tick) { return refused(.NotRipe) }
+    let item = node.plant.gives()
+    w.bag.add(item, 1u32)
+    w.nodes[index].ripe_at = w.tick + inkvale.content.REGROW_HOURS.to_u64() * TICKS_PER_HOUR
+    [Event.Gained { item, count: 1u32 }]
+}

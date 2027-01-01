@@ -28,6 +28,19 @@ pub struct Zone {
     pub trees: u32
     /// Smallest distance between two trunks.
     pub tree_gap_mm: i32
+    /// Wild plants to gather, and the smallest distance between two of them.
+    pub plants: u32
+    pub plant_gap_mm: i32
+    /// Where the workbench and the easel stand.
+    pub bench: Spot
+    pub easel: Spot
+}
+
+/// A point of the ground, in millimetres from the centre of the zone.
+@derive(Copy, Eq, Show)
+pub struct Spot {
+    pub x: i32
+    pub z: i32
 }
 
 /// The meadow the player arrives in.
@@ -40,6 +53,10 @@ pub const MEADOW: Zone = Zone {
     walk_mm: 40000i32,
     trees: 70u32,
     tree_gap_mm: 4200i32,
+    plants: 48u32,
+    plant_gap_mm: 2600i32,
+    bench: Spot { x: -4200i32, z: -2600i32 },
+    easel: Spot { x: 300i32, z: 5200i32 },
 }
 
 /// Distance from the centre of a zone to the middle of one of its sides.
@@ -55,5 +72,10 @@ pub fn Zone.problems(z: Zone) -> Vec<str> {
     if z.clearing_mm <= 0i32 || z.clearing_mm >= z.walk_mm { found.push("the clearing must lie inside the walkable radius") }
     if z.walk_mm >= z.half_mm() { found.push("the walkable radius must stay inside the ground") }
     if z.tree_gap_mm <= 0i32 { found.push("trees need a positive gap") }
+    if z.plant_gap_mm <= 0i32 { found.push("plants need a positive gap") }
+    for spot in [z.bench, z.easel] {
+        let from_centre_sq = spot.x.to_i64() * spot.x.to_i64() + spot.z.to_i64() * spot.z.to_i64()
+        if from_centre_sq >= z.clearing_mm.to_i64() * z.clearing_mm.to_i64() { found.push("the bench and the easel stand in the clearing") }
+    }
     found
 }

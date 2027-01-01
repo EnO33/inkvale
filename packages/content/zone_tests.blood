@@ -13,3 +13,28 @@ test "a zone without a clearing is refused" {
     let zone = Zone { clearing_mm: 0i32, ..MEADOW }
     assert !zone.problems().is_empty()
 }
+
+test "a bench outside the clearing is refused" {
+    let zone = Zone { bench: Spot { x: MEADOW.clearing_mm, z: 0i32 }, ..MEADOW }
+    assert !zone.problems().is_empty()
+}
+
+test "every item has its place in the list, and its own save key" {
+    for i in 0..ITEMS.len() {
+        assert ITEMS[i].index() == i
+        assert Item.from_key(ITEMS[i].key()) == .Some(ITEMS[i])
+        for j in (i + 1)..ITEMS.len() {
+            assert ITEMS[i].key() != ITEMS[j].key()
+        }
+    }
+    assert Item.from_key("gold") == .None
+}
+
+test "each wild plant gives a foraged item of its own" {
+    for i in 0..PLANTS.len() {
+        assert PLANTS[i].gives().kind() == .Foraged
+        for j in (i + 1)..PLANTS.len() {
+            assert PLANTS[i].gives() != PLANTS[j].gives()
+        }
+    }
+}

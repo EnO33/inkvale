@@ -1,0 +1,30 @@
+/// What grows wild and can be gathered by hand.
+namespace inkvale.content
+
+/// A kind of wild plant, or of thing lying on the ground.
+@derive(Copy, Eq, Show)
+pub enum Plant {
+    TwigPile
+    Stones
+    Reeds
+    Bramble
+    MintPatch
+    Sunbells
+}
+
+pub const PLANTS: [Plant; 6] = [.TwigPile, .Stones, .Reeds, .Bramble, .MintPatch, .Sunbells]
+
+/// What picking the plant gives.
+pub fn Plant.gives(plant: Plant) -> Item {
+    match plant {
+        .TwigPile => .Twig,
+        .Stones => .Pebble,
+        .Reeds => .Reed,
+        .Bramble => .Berry,
+        .MintPatch => .Mint,
+        .Sunbells => .Sunbell,
+    }
+}
+
+/// Hours of the valley before a picked plant can be picked again.
+pub const REGROW_HOURS: u32 = 24u32

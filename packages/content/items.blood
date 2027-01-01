@@ -1,0 +1,117 @@
+/// Everything the traveller can carry.
+namespace inkvale.content
+
+@derive(Copy, Eq, Show)
+pub enum Item {
+    Twig
+    Pebble
+    Reed
+    Berry
+    Mint
+    Sunbell
+    RadishSeed
+    PeaSeed
+    Radish
+    Peas
+    Twine
+    Ink
+    YellowPigment
+    GreenPigment
+    RedPigment
+    Posy
+    CanRose
+}
+
+/// Every item, in the order inventories and saves count them.
+pub const ITEMS: [Item; 17] = [
+    .Twig, .Pebble, .Reed, .Berry, .Mint, .Sunbell, .RadishSeed, .PeaSeed, .Radish, .Peas,
+    .Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .CanRose,
+]
+
+/// Where an item comes from, which is how an inventory groups it.
+@derive(Copy, Eq, Show)
+pub enum ItemKind {
+    Foraged
+    Seed
+    Crop
+    Made
+}
+
+/// How hard an item is to come by.
+@derive(Copy, Eq, Show)
+pub enum Rarity {
+    Common
+    Uncommon
+    Rare
+}
+
+/// The item's place in `ITEMS`.
+pub fn Item.index(item: Item) -> u64 {
+    match item {
+        .Twig => 0,
+        .Pebble => 1,
+        .Reed => 2,
+        .Berry => 3,
+        .Mint => 4,
+        .Sunbell => 5,
+        .RadishSeed => 6,
+        .PeaSeed => 7,
+        .Radish => 8,
+        .Peas => 9,
+        .Twine => 10,
+        .Ink => 11,
+        .YellowPigment => 12,
+        .GreenPigment => 13,
+        .RedPigment => 14,
+        .Posy => 15,
+        .CanRose => 16,
+    }
+}
+
+pub fn Item.kind(item: Item) -> ItemKind {
+    match item {
+        .Twig | .Pebble | .Reed | .Berry | .Mint | .Sunbell => .Foraged,
+        .RadishSeed | .PeaSeed => .Seed,
+        .Radish | .Peas => .Crop,
+        .Twine | .Ink | .YellowPigment | .GreenPigment | .RedPigment | .Posy | .CanRose => .Made,
+    }
+}
+
+pub fn Item.rarity(item: Item) -> Rarity {
+    match item {
+        .Twig | .Pebble | .Reed | .Berry | .RadishSeed | .Radish | .Twine => .Common,
+        .Mint | .Sunbell | .PeaSeed | .Peas | .Ink => .Uncommon,
+        .YellowPigment | .GreenPigment | .RedPigment | .Posy | .CanRose => .Rare,
+    }
+}
+
+/// The item's name in saves. It never changes once a save has been written with it.
+pub fn Item.key(item: Item) -> str {
+    match item {
+        .Twig => "twig",
+        .Pebble => "pebble",
+        .Reed => "reed",
+        .Berry => "berry",
+        .Mint => "mint",
+        .Sunbell => "sunbell",
+        .RadishSeed => "radish-seed",
+        .PeaSeed => "pea-seed",
+        .Radish => "radish",
+        .Peas => "peas",
+        .Twine => "twine",
+        .Ink => "ink",
+        .YellowPigment => "yellow-pigment",
+        .GreenPigment => "green-pigment",
+        .RedPigment => "red-pigment",
+        .Posy => "posy",
+        .CanRose => "can-rose",
+    }
+}
+
+/// The item a save calls `key`, if there is one.
+pub fn Item.from_key(key: str) -> Option<Item> {
+    for item in ITEMS {
+        if item.key() == key { return .Some(item) }
+    }
+    .None
+}
