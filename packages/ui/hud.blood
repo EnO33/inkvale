@@ -13,6 +13,10 @@ pub enum Press {
     Graphics
     Language
     Drawing
+    Export
+    /// A file was chosen to import a game from.
+    ImportChosen
+    UndoImport
 }
 
 /// A panel that can be open over the game.
@@ -40,7 +44,12 @@ pub struct Hud {
     /// What the bag holds, already in the player's order.
     pub bag: Vec<Held>
     pub order: inkvale.i18n.BagOrder
+    /// An import replaced a game that can still be brought back.
+    pub can_undo_import: bool
 }
+
+/// The id of the file input a game is imported through.
+pub const IMPORT_INPUT: str = "import-file"
 
 /// The language the language button switches to.
 pub fn other_lang(lang: inkvale.i18n.Lang) -> inkvale.i18n.Lang {
@@ -60,6 +69,20 @@ priv fn draw_settings(hud: Hud, mut v: web.View<Press>) {
         v.attr("type", "button")
         v.on_click(.Language)
         v.text(other.own_name())
+    }
+    v.button("export", lang.say(.ExportSave), .Export, class: "panel__button set-export")
+    // A file can only be chosen through an input: the label is the button, the input is
+    // hidden inside it.
+    v.el("label", key: "import", class: "panel__button set-import") { v =>
+        v.text(lang.say(.ImportSave))
+        v.el("input", id: IMPORT_INPUT, class: "set-import__file") { v =>
+            v.attr("type", "file")
+            v.attr("accept", "application/json,.json")
+            v.on(web.CHANGE) { _chosen => .Some(.ImportChosen) }
+        }
+    }
+    if hud.can_undo_import {
+        v.button("undo-import", lang.say(.UndoImport), .UndoImport, class: "panel__button set-undo-import")
     }
 }
 

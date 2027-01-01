@@ -65,7 +65,7 @@ pull request each:
 | --- | --- |
 | 1. Items, inventory, the game clock and foraging in the simulation; the contextual target | done |
 | 2. Forage plants and props drawn; the action button, notices, the inventory panel | done |
-| 3. Saves of the game: automatic, versioned with migrations, export and import | to do |
+| 3. Saves of the game: automatic, versioned with migrations, export and import | done |
 | 4. Farming: plots, seeds, watering, growth, harvest | to do |
 | 5. Crafting at the workbench; the watering can upgrade; skills | to do |
 | 6. Maren and Bram: models, schedules, dialogue, gifts, friendship | to do |

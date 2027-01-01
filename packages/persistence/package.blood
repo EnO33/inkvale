@@ -6,6 +6,8 @@ Package {
     caps: []
     test_caps: []
     deps: [
+        Dep { name: "inkvale.content" }
         Dep { name: "inkvale.i18n" }
+        Dep { name: "inkvale.sim" }
     ]
 }

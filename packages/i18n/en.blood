@@ -36,6 +36,14 @@ priv fn english(text: Text) -> str {
             .Count => "Sorted by number",
         },
         .BagEmpty => "Your bag is empty. The meadow has plenty to gather.",
+        .SaveNewer => "This game was saved by a newer version of Inkvale. It was not loaded, and nothing will be saved over it.",
+        .SaveUnreadable => "The saved game could not be read. It was set aside, and a new game has begun.",
+        .ExportSave => "Export the game",
+        .ImportSave => "Import a game",
+        .Imported => "Game imported. The one you were playing is kept, in case you want it back.",
+        .UndoImport => "Undo the import",
+        .ImportFailed => "That file is not a game of Inkvale.",
+        .ImportNewer => "That game comes from a newer version of Inkvale.",
     }
 }
 

@@ -52,4 +52,19 @@ pub enum Text {
     /// The button that changes the bag's order, showing the order in use.
     SortedBy { order: BagOrder }
     BagEmpty
+    /// The stored game was written by a later version of the game.
+    SaveNewer
+    /// The stored game could not be read.
+    SaveUnreadable
+    /// The buttons that write the game to a file and read one back.
+    ExportSave
+    ImportSave
+    /// A game was read from a file and replaced the one in play.
+    Imported
+    /// The button that brings back the game that an import replaced.
+    UndoImport
+    /// The chosen file does not hold a game.
+    ImportFailed
+    /// The chosen file holds a game from a later version of the game.
+    ImportNewer
 }

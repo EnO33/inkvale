@@ -1,0 +1,106 @@
+namespace inkvale.persistence
+
+priv fn meadow() -> inkvale.sim.World {
+    inkvale.sim.World.new(inkvale.content.MEADOW)
+}
+
+/// A game that has been played a little: walked, picked from, and aged.
+priv fn played() -> inkvale.sim.World {
+    let w = meadow()
+    for _ in 0..40u32 { w.step(inkvale.sim.Intent { dx: 600i32, dz: -800i32 }) }
+    w.player = inkvale.sim.Player { x: w.nodes[5].x + 300i32, z: w.nodes[5].z, ..w.player }
+    let _ = w.apply(.Forage(5))
+    w.bag.add(.Twine, 2u32)
+    w.tick += 12345
+    w
+}
+
+priv fn load_refusal(text: str) -> Option<LoadError> {
+    try { restore(text, inkvale.content.MEADOW)? } catch {
+        e => return .Some(e),
+    }
+    .None
+}
+
+test "a game survives being saved and loaded" {
+    let before = played()
+    let after = restore(encode_world(before), inkvale.content.MEADOW)?
+    assert after.tick == before.tick
+    assert after.player.x == before.player.x && after.player.z == before.player.z
+    assert after.player.face_x == before.player.face_x && after.player.face_z == before.player.face_z
+    assert after.player.walked_mm == before.player.walked_mm
+    assert after.bag == before.bag
+    assert after.nodes == before.nodes
+    assert encode_world(after) == encode_world(before)
+}
+
+test "a new game is written as this text, which every later version must still read" {
+    let text = encode_world(meadow())
+    assert text.starts_with("{\"version\":1,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"plants\":[0,0,")
+    assert text.ends_with(",0]}")
+}
+
+test "a save of the first version is read as it was written" {
+    let text = "{\"version\":1,\"seed\":20270101,\"tick\":900,\"player\":{\"x\":1500,\"z\":-2000,\"face_x\":600,\"face_z\":-800,\"walked\":2500},\"bag\":{\"twig\":3,\"berry\":1},\"plants\":[0,18900]}"
+    let w = restore(text, inkvale.content.MEADOW)?
+    assert w.tick == 900
+    assert w.player.x == 1500i32 && w.player.z == -2000i32
+    assert w.player.face_x == 600i32 && w.player.face_z == -800i32
+    assert w.bag.count(.Twig) == 3u32 && w.bag.count(.Berry) == 1u32 && w.bag.count(.Reed) == 0u32
+    assert w.nodes[1].ripe_at == 18900
+    // Plants the save does not list are as in a new game.
+    assert w.nodes[2].ripe_at == 0
+}
+
+test "a player saved inside a trunk or outside the zone is moved to where one can stand" {
+    let tree = meadow().trees[0]
+    let stuck = "{\"version\":1,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":${tree.x},\"z\":${tree.z},\"face_x\":0,\"face_z\":0,\"walked\":0},\"bag\":{},\"plants\":[]}"
+    let w = restore(stuck, inkvale.content.MEADOW)?
+    assert w.player_is_placed()
+    assert w.player.face_x == 0i32 && w.player.face_z == inkvale.sim.FULL
+    let far = "{\"version\":1,\"seed\":20270101,\"tick\":0,\"player\":{\"x\":900000,\"z\":0,\"face_x\":5000,\"face_z\":0,\"walked\":0},\"bag\":{},\"plants\":[]}"
+    let moved = restore(far, inkvale.content.MEADOW)?
+    assert moved.player_is_placed()
+    assert moved.player.face_x == inkvale.sim.FULL
+}
+
+test "plants saved in another zone are not mistaken for this one's" {
+    let text = "{\"version\":1,\"seed\":7,\"tick\":50,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{\"reed\":2},\"plants\":[999,999]}"
+    let w = restore(text, inkvale.content.MEADOW)?
+    assert w.nodes[0].ripe_at == 0
+    assert w.bag.count(.Reed) == 2u32
+}
+
+test "a save from a later version is refused as newer" {
+    assert load_refusal("{\"version\":2,\"whatever\":true}") == .Some(.Newer)
+}
+
+test "text that is not a save is refused" {
+    assert load_refusal("") == .Some(.Unreadable)
+    assert load_refusal("{}") == .Some(.Unreadable)
+    assert load_refusal("{\"version\":0}") == .Some(.Unreadable)
+    assert load_refusal("{\"version\":1,\"seed\":1,\"tick\":-4,\"player\":{},\"bag\":{},\"plants\":[]}") == .Some(.Unreadable)
+    assert load_refusal("{\"version\":1,\"seed\":1,\"tick\":0,\"player\":{\"x\":99999999999,\"z\":0,\"face_x\":0,\"face_z\":1,\"walked\":0},\"bag\":{},\"plants\":[]}") == .Some(.Unreadable)
+    assert load_refusal("{\"version\":1,\"seed\":1,\"tick\":0,\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1,\"walked\":0},\"bag\":{\"twig\":99999999999},\"plants\":[]}") == .Some(.Unreadable)
+}
+
+test "items a save does not know, and fields this version does not know, are ignored" {
+    let text = "{\"version\":1,\"seed\":20270101,\"tick\":0,\"later\":[1],\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{\"gold\":5,\"twig\":1},\"plants\":[]}"
+    let w = restore(text, inkvale.content.MEADOW)?
+    assert w.bag.count(.Twig) == 1u32
+}
+
+test "any played game saves and loads to the same game" (seed: u64, mut random: std.Tape) {
+    let w = meadow()
+    for _ in 0..80u32 {
+        w.step(inkvale.sim.Intent { dx: random.int_span(-1000i64, 1000i64).to_i32(), dz: random.int_span(-1000i64, 1000i64).to_i32() })
+        if w.target() is .Some(target) { let _ = w.apply(target.command()) }
+        w.tick += random.pick(2000)
+    }
+    let text = encode_world(w)
+    assert encode_world(restore(text, inkvale.content.MEADOW)?) == text
+}
+
+test "random text is never read as a game" (seed: u64, mut random: std.Tape) {
+    assert load_refusal(random.utf8(80)) != .None
+}

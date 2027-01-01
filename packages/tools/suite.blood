@@ -11,6 +11,9 @@ priv const MEASURE_MS: i64 = 3000
 /// JavaScript for every text the island shows, or empty.
 priv const HUD_TEXT: str = r#"document.querySelector(".island")?.textContent ?? """#
 
+/// JavaScript for the stored game, or empty.
+priv const STORED_GAME: str = r#"localStorage.getItem("inkvale.save") ?? """#
+
 /// JavaScript for the stored settings, or empty.
 priv const STORED_SETTINGS: str = r#"localStorage.getItem("inkvale.settings") ?? """#
 
@@ -184,6 +187,48 @@ pub fn test_game(mut b: Browser, mut r: Report, site: str)
     b.wait_for(hud_says("Graphismes"), 5000, "the settings open in French")?
     r.check(b.holds(hud_says("bas"))?, "the stored graphics choice is restored")
     r.phase("game page")
+}
+
+/// A saved game in which the traveller stands beside the first reeds of the meadow,
+/// and the name of what picking them gives.
+priv fn game_by_the_reeds() -> str {
+    let world = inkvale.sim.World.new(inkvale.content.MEADOW)
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].plant != .Reeds { continue }
+        world.put_player(inkvale.sim.Player { x: world.nodes[i].x + 500i32, z: world.nodes[i].z })
+        break
+    }
+    inkvale.persistence.encode_world(world)
+}
+
+/// Foraging by touch, from a stored game: the action button picks, the bag shows what
+/// was picked, the game saves itself and a reload finds it.
+pub fn test_foraging(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    // The save is stored from a page of the site that is not the game: a running game
+    // writes its own save when it is left, which would replace this one.
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_by_the_reeds())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Cut reeds"), 10000, "the stored game is loaded beside the reeds")?
+    r.check(true, "a stored game is played where it was left")
+    check_layout(mut b, mut r)?
+    press(mut b, "act")?
+    b.wait_for(hud_says("+1 reed"), 5000, "picking is announced")?
+    r.check(!b.holds(element("act"))?, "a picked plant is no longer offered")
+    press(mut b, "open-bag")?
+    b.wait_for(r#"document.querySelector(".bag__name")?.textContent === "reed""#, 5000, "the bag lists the reed")?
+    r.check(b.text(r#"document.querySelector(".bag__count").textContent"#)? == "1", "the bag holds what was picked")
+    b.wait_for("(${STORED_GAME}).includes('\"reed\":1')", 8000, "the game saves itself")?
+    r.check(true, "the game saves itself after an action")
+    b.screenshot("target/foraging.png")?
+
+    open_game(mut b, site)?
+    press(mut b, "open-bag")?
+    b.wait_for(r#"document.querySelector(".bag__name")?.textContent === "reed""#, 10000, "the reed is still in the bag after a reload")?
+    r.check(true, "a reload finds the saved game")
+    r.phase("foraging")
 }
 
 /// A browser that asks for French gets French before the player chooses anything.

@@ -6,6 +6,7 @@ priv fn every_text() -> Vec<Text> {
         .Title, .Tagline, .SceneLabel, .FrameRate(60u32), .Graphics(true), .Graphics(false),
         .Drawing(.Sketch), .Drawing(.Ink), .Drawing(.Paint), .WalkHint, .ContextLost,
         .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
+        .SaveNewer, .SaveUnreadable, .ExportSave, .ImportSave, .Imported, .UndoImport, .ImportFailed, .ImportNewer,
     ]
     for item in inkvale.content.ITEMS {
         texts.push(.ItemName { item, count: 1u32 })

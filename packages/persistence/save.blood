@@ -1,0 +1,100 @@
+/// The game itself, stored as one JSON object with a version number.
+///
+/// Only what play has changed is stored: the ground, the trees and where plants stand
+/// come back from the zone's seed.
+///
+/// To change the format: raise `SAVE_VERSION`, write the new fields in `encode_world`,
+/// and in `read_world` read them only from saves of that version or later, giving older
+/// saves the value a game had before the feature existed. A save is never refused for
+/// being old.
+namespace inkvale.persistence
+
+/// The version `encode_world` writes.
+pub const SAVE_VERSION: u64 = 1
+
+/// Where the game lives in the browser's local storage, and where a save that could
+/// not be read is set aside before a new game overwrites it.
+pub const SAVE_KEY: str = "inkvale.save"
+pub const UNREADABLE_KEY: str = "inkvale.save.unreadable"
+
+/// The game as text.
+pub fn encode_world(w: inkvale.sim.World) -> str {
+    let p = w.player
+    let out = "{\"version\":${SAVE_VERSION},\"seed\":${w.zone.seed},\"tick\":${w.tick}"
+    out.push(",\"player\":{\"x\":${p.x},\"z\":${p.z},\"face_x\":${p.face_x},\"face_z\":${p.face_z},\"walked\":${p.walked_mm}}")
+    out.push(",\"bag\":{")
+    let first = true
+    for item in inkvale.content.ITEMS {
+        let count = w.bag.count(item)
+        if count == 0u32 { continue }
+        if !first { out.push(",") }
+        out.push("\"${item.key()}\":${count}")
+        first = false
+    }
+    out.push("},\"plants\":[")
+    for i in 0..w.nodes.len() {
+        if i > 0 { out.push(",") }
+        out.push("${w.nodes[i].ripe_at}")
+    }
+    out.push("]}")
+    out
+}
+
+/// The game that `text` holds, in `zone`. Anything the save does not say is as in a new
+/// game, and a player saved somewhere impossible is moved to the nearest allowed place.
+pub fn restore(text: str, zone: inkvale.content.Zone) -> inkvale.sim.World fails { LoadError } {
+    let bytes = std.bytes.of_str(text)
+    try { read_world(std.json.Cursor.new(bytes), zone)? } catch {
+        std.json.Bad { .. } => fail .Unreadable,
+        LoadError.Unreadable => fail .Unreadable,
+        LoadError.Newer => fail .Newer,
+    }
+}
+
+priv fn read_world(root: std.json.Cursor, zone: inkvale.content.Zone) -> inkvale.sim.World fails { LoadError, std.json.Bad } {
+    let version = root.field("version")?.as_u64()?
+    if version > SAVE_VERSION { fail .Newer }
+    if version == 0 { fail .Unreadable }
+    let w = inkvale.sim.World.new(zone)
+    w.tick = root.field("tick")?.as_u64()?
+    w.put_player(read_player(root.field("player")?)?)
+    let bag = root.field("bag")?
+    for item in inkvale.content.ITEMS {
+        w.bag.add(item, whole(bag.opt_u64(item.key())? ?? 0)?)
+    }
+    // Plants are known by their order, which only means something in the same zone.
+    if root.field("seed")?.as_u64()? == zone.seed { read_plants(mut w, root.field("plants")?)? }
+    w
+}
+
+/// A stored number that must fit the 32 bits the game counts in.
+priv fn whole(n: u64) -> u32 fails { LoadError } {
+    if n > std.u32.MAX.to_u64() { fail .Unreadable }
+    n.to_u32()
+}
+
+/// A stored coordinate or direction, which may be negative.
+priv fn signed(c: std.json.Cursor, key: str) -> i32 fails { LoadError, std.json.Bad } {
+    let n = c.field(key)?.as_i64()?
+    if n > std.i32.MAX.to_i64() || n < std.i32.MIN.to_i64() { fail .Unreadable }
+    n.to_i32()
+}
+
+priv fn read_player(c: std.json.Cursor) -> inkvale.sim.Player fails { LoadError, std.json.Bad } {
+    inkvale.sim.Player {
+        x: signed(c, "x")?,
+        z: signed(c, "z")?,
+        face_x: signed(c, "face_x")?,
+        face_z: signed(c, "face_z")?,
+        walked_mm: whole(c.field("walked")?.as_u64()?)?,
+    }
+}
+
+/// Reads when each plant can be picked again. Plants the save does not list stay ripe.
+priv fn read_plants(mut w: inkvale.sim.World, list: std.json.Cursor) fails { std.json.Bad } {
+    let rest = list
+    for i in 0..w.nodes.len() {
+        let .Some(entry) = rest.next_elem()? else { return }
+        w.nodes[i].ripe_at = entry.as_u64()?
+    }
+}

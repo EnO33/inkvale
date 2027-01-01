@@ -1,0 +1,50 @@
+/// Decides when the game is written to storage.
+namespace inkvale.app
+
+/// While nothing in particular happens, the game is still written this often, so that
+/// where the traveller stands and the time of day are never far behind.
+priv const KEEP_UP_MS: f32 = 5000.0
+
+@derive(Copy, Eq)
+pub struct Saving {
+    /// The stored game has been read, or there was none. Nothing is written before:
+    /// a new game must never overwrite the player's game while it loads.
+    priv opened: bool = false
+    /// The stored game was written by a later version: it is never written over.
+    priv locked: bool = false
+    /// Something happened that must be written with the next frame.
+    priv unsaved: bool = false
+    priv since_ms: f32 = 0.0
+}
+
+/// The stored game has been dealt with. `lock` keeps it from ever being overwritten.
+pub fn Saving.open(mut s: Saving, lock: bool) {
+    s.opened = true
+    s.locked = lock
+}
+
+/// The player did something: write the game with the next frame.
+pub fn Saving.touch(mut s: Saving) {
+    s.unsaved = true
+}
+
+priv fn Saving.may_write(s: Saving) -> bool {
+    s.opened && !s.locked
+}
+
+/// Counts a frame. Returns whether the game must be written now.
+pub fn Saving.due(mut s: Saving, dt_ms: f32) -> bool {
+    s.since_ms += dt_ms
+    if !s.may_write() || (!s.unsaved && s.since_ms < KEEP_UP_MS) { return false }
+    s.unsaved = false
+    s.since_ms = 0.0
+    true
+}
+
+/// The page is being hidden and may never come back. Returns whether to write now.
+pub fn Saving.leaving(mut s: Saving) -> bool {
+    if !s.may_write() { return false }
+    s.unsaved = false
+    s.since_ms = 0.0
+    true
+}
