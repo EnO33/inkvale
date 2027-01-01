@@ -28,11 +28,12 @@ pub enum Sound {
     Place
     Refuse
     Chirp
+    Bell
 }
 
-pub const SOUNDS: [Sound; 23] = [
+pub const SOUNDS: [Sound; 24] = [
     .Tap, .Pick, .Sow, .Water, .Harvest, .Make, .Cook, .Talk, .Friend, .Learn, .QuestBegun, .QuestDone,
-    .SkillUp, .Restore, .Travel, .Cast, .Bite, .Catch, .Strike, .Break, .Place, .Refuse, .Chirp,
+    .SkillUp, .Restore, .Travel, .Cast, .Bite, .Catch, .Strike, .Break, .Place, .Refuse, .Chirp, .Bell,
 ]
 
 /// The effect's place in `SOUNDS`, which is also the sample it is kept under.
@@ -133,6 +134,17 @@ pub fn Sound.samples(sound: Sound) -> Vec<f32> {
             t.glide(0.0, 2400.0, 3200.0, 0.07, 0.1)
             t.glide(0.1, 3000.0, 2500.0, 0.06, 0.08)
             t.glide(0.19, 2600.0, 3300.0, 0.07, 0.09)
+        }
+        // A struck bell: a low hum under its strike note, with the partials of
+        // bronze dying away one after the other.
+        .Bell => {
+            t.hiss(0.0, 0.03, 0.2, 0.2)
+            t.ping(0.0, 196.0, 2.6, 0.2)
+            t.ping(0.0, 392.0, 2.2, 0.3)
+            t.ping(0.0, 466.0, 1.5, 0.12)
+            t.ping(0.0, 587.0, 1.2, 0.14)
+            t.ping(0.0, 784.0, 0.8, 0.1)
+            t.ping(0.0, 1046.0, 0.5, 0.06)
         }
     }
     t.samples

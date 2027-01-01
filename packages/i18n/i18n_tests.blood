@@ -71,6 +71,10 @@ priv fn every_text() -> Vec<Text> {
     for tool in [inkvale.content.Tool.Can, inkvale.content.Tool.Rod, inkvale.content.Tool.Pick, inkvale.content.Tool.LongRod, inkvale.content.Tool.TemperedPick] {
         texts.push(.ToolGiven(tool))
     }
+    texts.push(.EndingTitle)
+    texts.push(.EndingBody)
+    texts.push(.EndingDay(12u32))
+    texts.push(.KeepPlaying)
     for season in inkvale.content.SEASONS {
         texts.push(.Season(season))
         texts.push(.SeasonBegins(season))

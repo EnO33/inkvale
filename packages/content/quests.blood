@@ -80,10 +80,18 @@ pub enum Quest {
     SomethingToDrink
     LightInWindow
     OpenHouse
+    BellWelcome
+    NewRope
+    BronzeTongue
+    HangTrue
+    LastStroke
 }
 
+/// The quest that ends the story: after it, the valley is whole and play is free.
+pub const LAST_QUEST: Quest = .LastStroke
+
 /// Every quest. A villager offers theirs in this order.
-pub const QUESTS: [Quest; 43] = [
+pub const QUESTS: [Quest; 48] = [
     .FirstLines, .MeadowGives, .SteadyHand, .InkSurvey, .ColourReturns, .PosyDesk,
     .SeedsRemember, .WaterMorning, .BetterCan, .PeasPot,
     .HollowWelcome, .TrueBlue, .HollowInk, .HollowPaint,
@@ -93,6 +101,7 @@ pub const QUESTS: [Quest; 43] = [
     .RoofAgain, .SomewhereToSit, .HomeNotHouse,
     .OrchardWelcome, .Windfalls, .CratesForPell, .SweetTooth, .OrchardInk, .OrchardPaint,
     .InnWelcome, .FullPot, .SomethingToDrink, .LightInWindow, .OpenHouse,
+    .BellWelcome, .NewRope, .BronzeTongue, .HangTrue, .LastStroke,
 ]
 
 pub fn Quest.index(quest: Quest) -> u64 {
@@ -140,6 +149,11 @@ pub fn Quest.index(quest: Quest) -> u64 {
         .SomethingToDrink => 40,
         .LightInWindow => 41,
         .OpenHouse => 42,
+        .BellWelcome => 43,
+        .NewRope => 44,
+        .BronzeTongue => 45,
+        .HangTrue => 46,
+        .LastStroke => 47,
     }
 }
 
@@ -189,6 +203,11 @@ pub fn Quest.key(quest: Quest) -> str {
         .SomethingToDrink => "something-to-drink",
         .LightInWindow => "light-in-window",
         .OpenHouse => "open-house",
+        .BellWelcome => "bell-welcome",
+        .NewRope => "new-rope",
+        .BronzeTongue => "bronze-tongue",
+        .HangTrue => "hang-true",
+        .LastStroke => "last-stroke",
     }
 }
 
@@ -202,6 +221,7 @@ pub fn Quest.giver(quest: Quest) -> Who {
         .RidgeWelcome | .GoodStone | .LongerReach | .FollowVein | .RidgeInk | .RidgePaint | .RoofAgain | .SomewhereToSit => .Ilse,
         .OrchardWelcome | .Windfalls | .CratesForPell | .SweetTooth | .OrchardInk | .OrchardPaint => .Pell,
         .InnWelcome | .FullPot | .SomethingToDrink | .LightInWindow | .OpenHouse => .Corvina,
+        .BellWelcome | .NewRope | .BronzeTongue | .HangTrue | .LastStroke => .Wren,
     }
 }
 
@@ -266,6 +286,15 @@ pub fn Quest.after(quest: Quest) -> Vec<Quest> {
         // The lantern is the last thing the dyer teaches.
         .LightInWindow => [.FullPot, .HomeNotHouse],
         .OpenHouse => [.LightInWindow, .SomethingToDrink, .ProperSupper, .SweetTooth],
+        // The bell-ringer waits until the orchard holds its lines.
+        .BellWelcome => [.OrchardInk],
+        .NewRope => [.BellWelcome],
+        // Copper and quartz come easier with the tempered pick.
+        .BronzeTongue => [.NewRope, .FollowVein],
+        .HangTrue => [.BronzeTongue],
+        // The bell rings when everything else is done: the inn open, the house a
+        // home, and every place at least inked, which teaches the last pigment.
+        .LastStroke => [.HangTrue, .OpenHouse, .HomeNotHouse, .RidgeInk],
     }
 }
 
@@ -356,6 +385,17 @@ pub fn Quest.asks(quest: Quest) -> Vec<Ask> {
         .SomethingToDrink => [.Bring { item: .MulledJuice, count: 2u32 }],
         .LightInWindow => [.Bring { item: .Lantern, count: 1u32 }],
         .OpenHouse => [.Bring { item: .GrilledTrout, count: 1u32 }, .Bring { item: .RadishSalad, count: 1u32 }, .Bring { item: .BakedApple, count: 1u32 }],
+        .BellWelcome => [],
+        .NewRope => [.Bring { item: .Twine, count: 4u32 }],
+        .BronzeTongue => [.Bring { item: .Copper, count: 4u32 }, .Bring { item: .Quartz, count: 1u32 }],
+        .HangTrue => [.Bring { item: .Plank, count: 4u32 }, .Bring { item: .Stone, count: 2u32 }],
+        .LastStroke => [
+            .Drawn { place: .Meadow, stage: .Paint },
+            .Drawn { place: .Hollow, stage: .Paint },
+            .Drawn { place: .MillBrook, stage: .Paint },
+            .Drawn { place: .QuarryRidge, stage: .Paint },
+            .Drawn { place: .OldOrchard, stage: .Paint },
+        ],
     }
 }
 
@@ -426,6 +466,11 @@ pub fn Quest.rewards(quest: Quest) -> Vec<Grant> {
         .SomethingToDrink => [.Friendship(10u32)],
         .LightInWindow => [.Items { item: .MulledJuice, count: 2u32 }, .Friendship(10u32)],
         .OpenHouse => [.Friendship(20u32)],
+        .BellWelcome => [.Friendship(5u32)],
+        .NewRope => [.Friendship(10u32)],
+        .BronzeTongue => [.Friendship(10u32)],
+        .HangTrue => [.Friendship(15u32)],
+        .LastStroke => [.Friendship(30u32)],
     }
 }
 

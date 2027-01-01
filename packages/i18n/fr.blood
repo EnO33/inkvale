@@ -131,6 +131,10 @@ priv fn french(text: Text) -> str {
         .InPlace(place) => french_to_place(place),
         .Clock { hour, minute } => "${hour}\u{00a0}h\u{00a0}${two_digits(minute)}",
         .Day(day) => "Jour ${day}",
+        .EndingTitle => "La vallée est signée",
+        .EndingBody => "La cloche sonne sur cinq lieux, et chacun lui répond en couleurs. Ce qui s'était effacé n'était pas perdu\u{00a0}: cela attendait d'être dessiné à nouveau. La vallée est entière, et vous y êtes chez vous.",
+        .EndingDay(day) => "Vous avez achevé le dessin le jour ${day}.",
+        .KeepPlaying => "Continuer à jouer",
         .Season(season) => match season {
             .Spring => "Printemps",
             .Summer => "Été",

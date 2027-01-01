@@ -534,3 +534,45 @@ pub fn test_inn(mut b: Browser, mut r: Report, site: str)
     r.check(!b.holds("(${STORED_GAME}).includes('\"${dish.key()}\":2')")?, "a second talk on the same day brings no second dish")
     r.phase("inn")
 }
+
+/// A saved game in which the traveller stands in front of Wren in the Old Orchard
+/// with every place painted and only the last quest still under way.
+priv fn game_before_the_end() -> str {
+    let world = inkvale.sim.World.new()
+    world.tick = RESTORED_LONG_AGO
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    world.quests[inkvale.content.LAST_QUEST.index()] = .Begun
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    world.settle_in(.OldOrchard, inkvale.sim.Player {})
+    let wren = inkvale.content.Who.Wren.index()
+    world.villagers[wren].met = true
+    let body = world.villagers[wren].body
+    world.put_player(inkvale.sim.Player { x: body.x + 900i32, z: body.z - 900i32, face_x: -700i32, face_z: 700i32 })
+    inkvale.persistence.encode_world(world)
+}
+
+/// The end of the story by touch: the last talk with the bell-ringer, then the
+/// ending, then the game goes on.
+pub fn test_ending(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_before_the_end())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Talk to Wren"), 10000, "the bell-ringer is offered for a talk")?
+    press(mut b, "act")?
+    b.wait_for(hud_says("the sound of a finished page"), 5000, "the bell-ringer says her last word")?
+    press(mut b, "panel__close")?
+    b.wait_for(hud_says("The valley is signed"), 5000, "the ending follows the conversation")?
+    r.check(b.holds(hud_says("You finished the drawing on day 1."))?, "the ending says the day it came on")
+    check_layout(mut b, mut r)?
+    b.screenshot("target/ending.png")?
+    press(mut b, "keep-playing")?
+    b.wait_for("!(${hud_says("The valley is signed")})", 5000, "the ending closes")?
+    // Nothing points at the bell-ringer any more: whatever is nearest is offered.
+    b.wait_for("!!(${element("act")})", 5000, "the game goes on after the ending")?
+    r.check(true, "the game goes on after the ending, with something to do in reach")
+    b.wait_for("(${STORED_GAME}).includes('\"last-stroke\":\"done\"')", 8000, "the end of the story is saved")?
+    r.check(true, "the end of the story is saved")
+    r.phase("ending")
+}

@@ -183,6 +183,33 @@ priv fn add_corvina(mut m: Mesh) {
     m.blob(Blob { centre: rgb(0.0, 1.82, -0.02), radii: rgb(0.085, 0.13, 0.085), bands: 5u32, sides: 7u32 }, hair)
 }
 
+/// Old Wren: the smallest of them, stooped inside a plum cloak that reaches the
+/// ground, its hood up and pointed, a white plait over one shoulder and a stick.
+priv fn add_wren(mut m: Mesh) {
+    let cloak = Paint { color: rgb(0.50, 0.36, 0.50), ink: INK_COAT }
+    let flatten = math.Mat4.from_scale(rgb(1.0, 1.0, 0.86))
+    m.lathe(
+        [
+            Ring { y: 0.14, radius: 0.36 }, Ring { y: 0.8, radius: 0.27 }, Ring { y: 1.25, radius: 0.23 },
+            Ring { y: 1.42, radius: 0.19 }, Ring { y: 1.47, radius: 0.08 },
+        ],
+        10u32, flatten, cloak,
+    )
+    let skin = Paint { color: rgb(0.84, 0.66, 0.56), ink: INK_SKIN }
+    m.blob(Blob { centre: rgb(0.0, 1.58, 0.04), radii: rgb(0.105, 0.115, 0.1), bands: 5u32, sides: 8u32 }, skin)
+    // The hood sits back on the head and ends in a point that leans behind.
+    let hood = math.Mat4.from_translation(rgb(0.0, 1.5, -0.05)).mul(math.Mat4.from_rotation_x(-0.32))
+    m.lathe(
+        [Ring { y: 0.0, radius: 0.17 }, Ring { y: 0.14, radius: 0.155 }, Ring { y: 0.3, radius: 0.08 }, Ring { y: 0.44, radius: 0.0 }],
+        8u32, hood, cloak,
+    )
+    let plait = Paint { color: rgb(0.95, 0.94, 0.90), ink: INK_HAT }
+    m.lathe([Ring { y: 1.02, radius: 0.025 }, Ring { y: 1.5, radius: 0.04 }], 6u32, math.Mat4.from_translation(rgb(0.1, 0.0, 0.17)), plait)
+    let stick = Paint { color: rgb(0.52, 0.40, 0.30), ink: INK_BAG }
+    m.slab(rgb(0.018, 0.55, 0.018), math.Mat4.from_translation(rgb(0.36, 0.55, 0.12)), stick)
+    m.slab(rgb(0.018, 0.018, 0.07), math.Mat4.from_translation(rgb(0.36, 1.1, 0.07)), stick)
+}
+
 /// The colours of a villager's legs and arms.
 @derive(Copy)
 priv struct Limbs {
@@ -204,6 +231,7 @@ priv fn limbs_of(who: inkvale.content.Who) -> Limbs {
         // Gloves to the wrist, the colour of old leather.
         .Pell => Limbs { trousers: rgb(0.62, 0.56, 0.44), boots: rgb(0.34, 0.27, 0.22), sleeves: rgb(0.93, 0.88, 0.72), hands: rgb(0.60, 0.46, 0.32) },
         .Corvina => Limbs { trousers: rgb(0.30, 0.46, 0.40), boots: rgb(0.26, 0.22, 0.22), sleeves: rgb(0.30, 0.46, 0.40), hands: rgb(0.86, 0.68, 0.56) },
+        .Wren => Limbs { trousers: rgb(0.50, 0.36, 0.50), boots: rgb(0.30, 0.24, 0.26), sleeves: rgb(0.50, 0.36, 0.50), hands: rgb(0.84, 0.66, 0.56) },
     }
 }
 
@@ -218,6 +246,7 @@ pub fn villager_mesh(who: inkvale.content.Who) -> (Mesh, FigureParts) {
         .Ilse => add_ilse(mut m),
         .Pell => add_pell(mut m),
         .Corvina => add_corvina(mut m),
+        .Wren => add_wren(mut m),
     }
     let body = span_after(m, 0u32)
     let limbs = limbs_of(who)
@@ -238,5 +267,6 @@ pub fn villager_build(who: inkvale.content.Who) -> Build {
         .Ilse => Build { wide: 1.14, tall: 0.98 },
         .Pell => Build { wide: 1.0, tall: 0.9 },
         .Corvina => Build { wide: 0.96, tall: 1.12 },
+        .Wren => Build { wide: 0.94, tall: 0.84 },
     }
 }

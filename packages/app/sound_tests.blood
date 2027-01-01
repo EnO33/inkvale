@@ -10,7 +10,9 @@ priv fn peak(samples: Vec<f32>) -> f32 {
 test "every effect is short, never clips, starts and ends in silence, and is the same every time" {
     for sound in SOUNDS {
         let samples = sound.samples()
-        assert samples.len() > 400 && samples.len() <= 2 * SOUND_RATE.to_u64()
+        // A bell takes its time to die away; nothing else lasts two seconds.
+        let longest: u64 = if sound == .Bell { 3 } else { 2 }
+        assert samples.len() > 400 && samples.len() <= longest * SOUND_RATE.to_u64()
         assert peak(samples) > 0.02 && peak(samples) <= 1.0
         assert std.f32.abs(samples[0]) < 0.01 && std.f32.abs(samples[samples.len() - 1]) < 0.01
         assert sound.samples() == samples

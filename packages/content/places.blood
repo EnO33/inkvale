@@ -185,7 +185,10 @@ pub fn Place.zone(place: Place) -> Zone {
             stove: .None,
             garden: .None,
             exits: [Exit { to: .MillBrook, at: Spot { x: 8200i32, z: -5200i32 }, needs: .MillBrook }],
-            fixtures: [Fixed { what: .Hives, at: Spot { x: -7600i32, z: 4800i32 } }],
+            fixtures: [
+                Fixed { what: .Hives, at: Spot { x: -7600i32, z: 4800i32 } },
+                Fixed { what: .Bell, at: Spot { x: -1800i32, z: -5200i32 } },
+            ],
             pond: .None,
             yard: .None,
             rocks: 0u32,

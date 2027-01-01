@@ -324,6 +324,29 @@ and nothing is lost by not doing so.
 | A light in the window | a lantern | 2 mugs of mulled apple juice |
 | Open house | a grilled trout, a radish salad, a baked apple | the inn opens |
 
+**The bell and the end.** The valley's bell fell the day the colours went; its frame
+stands empty at the edge of the orchard, with Old Wren, who rang it for sixty years.
+Wren's quests hang it again, and the last one is the end of the story: it is offered
+once the inn is open, the house is a home and every place is at least inked, and it
+asks for every place to be painted. Its thanks is the bell ringing, followed by a
+short ending that says what happened and on which day, and then the game goes on:
+nothing is closed. From the day the bell hangs it strikes the hours of the day for
+whoever is in the orchard.
+
+| Quest | Asks | Gives |
+| --- | --- | --- |
+| The count of the hours | meet Wren (after the orchard is inked) | friendship |
+| A rope for the bell | 4 lengths of twine | friendship |
+| A tongue of bronze | 4 copper nuggets, a quartz crystal | friendship |
+| Hung true | 4 planks, 2 stones | the bell hangs in its frame |
+| The last stroke | every place painted | the ending |
+
+Side quests that the last one does not wait for can still be finished afterwards.
+
+**How long it is.** The test player, who only ever follows the goal, finishes all 48
+quests and paints the five places in 124,737 ticks: about 69 minutes of play, a
+little under seven days of the valley. A person will take longer.
+
 ## What the game never does
 
 - No purchases of any kind.

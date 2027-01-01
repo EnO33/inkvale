@@ -109,5 +109,20 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
             },
             .Enough | .Quest { .. } => "One a day, dear. I've only so many shelves.",
         },
+        .Wren => match line {
+            .Hello => "You walk like someone with somewhere to be. Good. I'm Wren. I rang the hours here for sixty years, until there were no hours left to ring.",
+            .Chat(turn) => match turn {
+                0u32 => "The bell never told anyone the time. It told them they were all hearing the same thing.",
+                1u32 => "Pell counts trees. I count evenings. Between us, nothing in this orchard goes missing.",
+                _ => "I remember every colour this valley had. Don't ask me where I left my stick.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Oh, you shouldn't have. But since you have, I won't pretend I'm not delighted.",
+                .Likes => "How thoughtful. That will see me through the afternoon.",
+                .Neutral => "Thank you. At my age everything is a keepsake.",
+                .Dislikes => "Hm. I shall put it where I put my stick.",
+            },
+            .Enough | .Quest { .. } => "One a day. I've learned to make good things last.",
+        },
     }
 }

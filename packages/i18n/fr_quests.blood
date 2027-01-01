@@ -46,6 +46,11 @@ priv fn french_title(quest: inkvale.content.Quest) -> str {
         .SomethingToDrink => "De quoi trinquer",
         .LightInWindow => "Une lumière à la fenêtre",
         .OpenHouse => "Table ouverte",
+        .BellWelcome => "Le compte des heures",
+        .NewRope => "Une corde pour la cloche",
+        .BronzeTongue => "Un battant de bronze",
+        .HangTrue => "D'aplomb",
+        .LastStroke => "Le dernier coup",
     }
 }
 
@@ -58,6 +63,7 @@ priv fn french_ask(quest: inkvale.content.Quest) -> str {
     for ask in asks {
         if ask is .Bring { item, count } { brought.push(inkvale.content.Need { item, count }) }
     }
+    if asks.len() > 1 && asks[0] is .Drawn { .. } { return "Rendre ses couleurs à chaque lieu de la vallée" }
     match asks[0] {
         .Bring { .. } => "Apporter à ${who} ${french_needs(brought)}",
         .Planted(plots) => "Semer ${plots} parcelles du jardin",
@@ -282,6 +288,30 @@ priv fn french_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.Be
             .Ask => "Reste une chose, et c'est la seule qui compte\u{00a0}: le premier souper. Une truite grillée pour Tomas, une salade de radis pour Bram, une pomme au four pour Pell. Apportez-moi les trois et j'ouvre la porte.",
             .Remind => "Une truite grillée, une salade de radis et une pomme au four. Ensuite, on ouvre.",
             .Thanks => "Alors c'est fait. La Page Tachée est ouverte, et elle le reste. Passez tous les jours\u{00a0}: il y aura toujours un plat mis de côté pour vous. C'est la maison qui offre. La maison, c'est vous qui l'avez faite.",
+        },
+        .BellWelcome => match beat {
+            .Ask | .Remind => "Venez un instant près du beffroi. Je ne mords pas, et la cloche n'en est plus capable.",
+            .Thanks => "Alors c'est de vous que tout le monde parle. Regardez\u{00a0}: cette cloche est tombée le jour où les couleurs sont parties. J'aimerais l'entendre encore une fois, et je crois bien que c'est vous qui la remettrez en place.",
+        },
+        .NewRope => match beat {
+            .Ask => "Une cloche, c'est d'abord une corde. L'ancienne a pourri là où elle était tombée. Apportez-moi 4 longueurs de ficelle et j'en tresserai une neuve\u{00a0}: mes mains s'en souviennent, même si mes genoux ont oublié.",
+            .Remind => "Quatre longueurs de ficelle. Deux roseaux par longueur, comme Maren a dû vous le montrer.",
+            .Thanks => "Bien régulière. Laissez-moi une soirée et ce sera une corde.",
+        },
+        .BronzeTongue => match beat {
+            .Ask => "Ensuite, le battant. Il s'est fendu quand la cloche est tombée. Ilse saura en fondre un neuf avec 4 pépites de cuivre et un cristal de quartz, mais apportez-les-moi\u{00a0}: elle et moi, nous nous disputons encore au sujet du précédent.",
+            .Remind => "Quatre pépites de cuivre et un cristal de quartz, dans les rochers de la Crête.",
+            .Thanks => "Lourd. Tant mieux. Une cloche au battant léger ne fait jamais que s'excuser.",
+        },
+        .HangTrue => match beat {
+            .Ask => "Enfin, le beffroi. Une poutre a molli et l'assise a bougé. Quatre planches et deux pierres, et nous pourrons la pendre d'aplomb.",
+            .Remind => "Quatre planches et deux pierres, pour le beffroi.",
+            .Thanks => "La voilà en place. Ne sonnez pas encore. Une cloche sonne pour quelque chose, et celle-ci n'attend qu'une seule chose.",
+        },
+        .LastStroke => match beat {
+            .Ask => "Voici ce qu'elle attend. Quand tous les lieux de la vallée auront retrouvé leurs couleurs, la Prairie, le Creux, le Ru, la Crête et ce verger, venez me le dire. Alors nous sonnerons.",
+            .Remind => "Tous les lieux peints, les cinq. Alors nous sonnerons. Je peux attendre\u{00a0}: c'est ce que je fais de mieux.",
+            .Thanks => "Écoutez. Voilà. C'est le son d'une page achevée. Soixante ans que je sonne les heures, et jamais je n'en ai sonné une aussi bien. Merci. Restez, maintenant\u{00a0}: une vallée, c'est fait pour y vivre.",
         },
     }
 }

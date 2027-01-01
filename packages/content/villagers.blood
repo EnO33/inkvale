@@ -11,9 +11,10 @@ pub enum Who {
     Ilse
     Pell
     Corvina
+    Wren
 }
 
-pub const VILLAGERS: [Who; 7] = [.Maren, .Bram, .Sidonie, .Tomas, .Ilse, .Pell, .Corvina]
+pub const VILLAGERS: [Who; 8] = [.Maren, .Bram, .Sidonie, .Tomas, .Ilse, .Pell, .Corvina, .Wren]
 
 pub fn Who.index(who: Who) -> u64 {
     match who {
@@ -24,6 +25,7 @@ pub fn Who.index(who: Who) -> u64 {
         .Ilse => 4,
         .Pell => 5,
         .Corvina => 6,
+        .Wren => 7,
     }
 }
 
@@ -37,6 +39,7 @@ pub fn Who.key(who: Who) -> str {
         .Ilse => "ilse",
         .Pell => "pell",
         .Corvina => "corvina",
+        .Wren => "wren",
     }
 }
 
@@ -99,6 +102,13 @@ pub fn Who.taste(who: Who, item: Item) -> Taste {
             .CarpStew | .PeaSoup | .GrilledTrout | .PearCompote => .Loves,
             .MintTea | .BerryJam | .RadishSalad | .BakedApple | .MulledJuice | .Radish | .Peas | .Apple | .Pear | .Mint | .WildGarlic | .Chestnut | .Trout | .Carp => .Likes,
             .Pebble | .Stone | .Ink => .Dislikes,
+            _ => .Neutral,
+        },
+        // Old Wren rang the bell: warm drinks, soft fruit, and anything that takes time.
+        .Wren => match item {
+            .MintTea | .PearCompote | .MulledJuice | .Chamomile => .Loves,
+            .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew | .BakedApple | .Posy | .Sunbell | .Apple | .Pear | .Twine | .Lantern => .Likes,
+            .Pebble | .Stone | .Clay => .Dislikes,
             _ => .Neutral,
         },
     }
@@ -188,6 +198,13 @@ pub fn Who.keepsake(who: Who, level: u32) -> Keepsake {
             4u32 => .Items { item: .BerryJam, count: 2u32 },
             _ => .Items { item: .CarpStew, count: 1u32 },
         },
+        .Wren => match level {
+            1u32 => .Items { item: .Twine, count: 2u32 },
+            2u32 => .Items { item: .MintTea, count: 1u32 },
+            3u32 => .Items { item: .Copper, count: 2u32 },
+            4u32 => .Items { item: .Quartz, count: 1u32 },
+            _ => .Items { item: .Lantern, count: 1u32 },
+        },
     }
 }
 
@@ -198,7 +215,7 @@ pub fn Who.home(who: Who) -> Place {
         .Sidonie | .Corvina => .Hollow,
         .Tomas => .MillBrook,
         .Ilse => .QuarryRidge,
-        .Pell => .OldOrchard,
+        .Pell | .Wren => .OldOrchard,
     }
 }
 
@@ -262,6 +279,13 @@ pub fn Who.day(who: Who) -> Vec<Stay> {
             Stay { from_hour: 6u32, at: Spot { x: 3300i32, z: -3800i32 } },
             Stay { from_hour: 13u32, at: Spot { x: -2600i32, z: -4700i32 } },
             Stay { from_hour: 19u32, at: Spot { x: 4300i32, z: -2900i32 } },
+        ],
+        // Beside the bell in the morning, between it and the easel in the afternoon,
+        // at the edge of the grove in the evening.
+        .Wren => [
+            Stay { from_hour: 6u32, at: Spot { x: 200i32, z: -4300i32 } },
+            Stay { from_hour: 13u32, at: Spot { x: -3700i32, z: -3300i32 } },
+            Stay { from_hour: 19u32, at: Spot { x: -600i32, z: -3100i32 } },
         ],
     }
 }
