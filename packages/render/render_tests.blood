@@ -646,3 +646,36 @@ test "the inn is drawn again when it opens, with its sign and its lantern out" {
     assert renderer.draw(world, test_view(detail)).len() > settled * 2
     assert renderer.draw(world, test_view(detail)).len() < settled * 2
 }
+
+test "a pond is mirrored only where there is one and only when the detail asks for it" {
+    let plain = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let fine = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32, reflections: true }
+    let brook = inkvale.sim.World.new()
+    for place in inkvale.content.PLACES { brook.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    brook.settle_in(.MillBrook, inkvale.sim.Player {})
+    let without = Renderer.new()
+    let _ = without.draw(brook, test_view(plain))
+    let with = Renderer.new()
+    let _ = with.draw(brook, test_view(fine))
+    // The mirrored pass draws the world once more: a frame is longer by about half.
+    let one = without.draw(brook, test_view(plain)).len()
+    let two = with.draw(brook, test_view(fine)).len()
+    assert two > one + one / 4
+    // Its target is made once, not every frame.
+    assert with.draw(brook, test_view(fine)).len() == two
+    // A place without water draws the same frame either way.
+    let dry = meadow()
+    let a = Renderer.new()
+    let _ = a.draw(dry, test_view(plain))
+    let b = Renderer.new()
+    let _ = b.draw(dry, test_view(fine))
+    assert a.draw(dry, test_view(plain)).len() == b.draw(dry, test_view(fine)).len()
+}
+
+test "mirroring about the water keeps the water where it is and turns the world over" {
+    let mirror = mirror_about(2.0)
+    assert mirror.transform_point3(rgb(3.0, 2.0, -1.0)).distance(rgb(3.0, 2.0, -1.0)) < 0.0001
+    assert mirror.transform_point3(rgb(3.0, 5.0, -1.0)).distance(rgb(3.0, -1.0, -1.0)) < 0.0001
+    // Twice over is the world as it was.
+    assert mirror.mul(mirror).transform_point3(rgb(1.0, 7.0, 4.0)).distance(rgb(1.0, 7.0, 4.0)) < 0.0001
+}

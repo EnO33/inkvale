@@ -15,6 +15,9 @@ in vec2 v_uv;
 uniform sampler2D u_scene;
 uniform sampler2D u_depth;
 uniform sampler2D u_paper;
+uniform sampler2D u_mirror;
+uniform float u_reflect;
+uniform vec3 u_eye;
 uniform vec2 u_size;
 uniform vec4 u_lens;
 uniform float u_sky;
@@ -160,6 +163,19 @@ vec3 seasoned(vec3 wash, int group) {
   return wash;
 }
 
+// What a pixel of water mirrors, and how much of a mirror it is there: the world
+// drawn upside down at half the size, read where small waves push it to, and
+// repainted by the season like the thing itself. Where it mirrors the sky the water
+// mostly keeps its own blue, which is the sky's already.
+vec4 mirrored(ivec2 p, vec2 ground) {
+  vec2 push = vec2(sin(ground.y * 3.1 + u_time * 0.9), 0.6 * sin(ground.x * 2.3 - u_time * 0.6)) * 3.0 * u_lens.z;
+  ivec2 q = clamp((p + ivec2(push)) / 2, ivec2(0), textureSize(u_mirror, 0) - 1);
+  vec4 there = texelFetch(u_mirror, q, 0);
+  int what = int(there.a * 255.0 + 0.5) >> 2;
+  if (what <= SKY) return vec4(u_sky_low / max(u_tint, vec3(0.3)), 0.22);
+  return vec4(seasoned(there.rgb, what), 1.0);
+}
+
 // Snow: soft specks of bare paper drifting down. `at` is in CSS pixels.
 float snow(vec2 at) {
   vec2 drifting = vec2(at.x + 10.0 * sin(at.y * 0.02 + u_time * 0.7), at.y + u_time * 60.0);
@@ -226,7 +242,18 @@ void main() {
   float painted = smoothstep(1.0, 2.0, stage);
   float tooth = grain.r - 0.5;
   vec3 wash = group == SKY ? sky(v_uv, px) : here.rgb;
-  if (group == WATER) wash = mix(wash, vec3(1.0), 0.6 * glint(ground));
+  if (group == WATER) {
+    if (u_reflect > 0.5) {
+      // Water seen at a low angle is mostly a mirror; seen from above, mostly itself.
+      // The mirror comes in strokes that run with the ripples, as it is painted.
+      vec3 to_eye = normalize(u_eye - world.xyz / world.w);
+      float low = 1.0 - to_eye.y;
+      float strokes = 0.55 + 0.45 * smoothstep(-0.2, 0.5, sin(ground.y * 6.0 + 2.0 * sin(ground.x * 0.9) + u_time * 0.4));
+      vec4 mirror = mirrored(p, ground);
+      wash = mix(wash, mirror.rgb, clamp(0.3 + 0.9 * low * low, 0.0, 0.8) * strokes * mirror.a);
+    }
+    wash = mix(wash, vec3(1.0), 0.6 * glint(ground));
+  }
   // What stands against the light is edged with it: the wash pales, nothing is
   // hatched, and the pen all but lifts off the paper, as it does on the lit side of
   // a drawing.

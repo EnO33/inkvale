@@ -12,7 +12,7 @@ namespace inkvale.tools
 @derive(cli.Command)
 @cli.Command(name: "tools")
 pub struct Args {
-    @cli.Command(positional: true, help: "build, verify, shots, commits; or serve, browse, shoot, budget on a built site")
+    @cli.Command(positional: true, help: "build, verify, shots, commits, save; or serve, browse, shoot, budget on a built site")
     task: str,
     @cli.Command(help: "Directory of the built site", default: "dist")
     out: str,
@@ -133,6 +133,17 @@ priv fn run(args: Args) -> bool needs { std.sys.Process, std.sys.Fs, std.sys.Std
             run_steps(steps)
         }
         "commits" => check_commits(args.range),
+        // `SHOTS_ONLY=brook-paint ... save` prints the saved game that picture shows.
+        "save" => match picture_save(std.sys.Env.var("SHOTS_ONLY") ?? "") {
+            .Some(save) => {
+                std.sys.Stdio.write_out("${save}\n") ?? ()
+                true
+            }
+            .None => {
+                std.sys.Stdio.eprintln("save: no reference picture of that name")
+                false
+            }
+        },
         "budget" => check_budget(args.out),
         "serve" => serve(args.out, args.base),
         // Chromium is on this machine: its address is a literal, and the link is not encrypted.

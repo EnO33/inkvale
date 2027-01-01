@@ -48,9 +48,16 @@ priv const TEXTURE_SHADOW: u32 = 1u32
 priv const TEXTURE_WASH: u32 = 2u32
 priv const TEXTURE_DEPTH: u32 = 3u32
 priv const TEXTURE_PAPER: u32 = 4u32
+priv const TEXTURE_MIRROR: u32 = 5u32
+priv const TEXTURE_MIRROR_DEPTH: u32 = 6u32
 
 priv const TARGET_WASH: u32 = 1u32
 priv const TARGET_SHADOW: u32 = 2u32
+priv const TARGET_MIRROR: u32 = 3u32
+
+/// How far above the water a surface must be to have a reflection, in metres: the
+/// water itself and what lies in it have none.
+priv const MIRROR_CLEAR_M: f32 = 0.03
 
 priv const INSTANCE_BYTES: u32 = 32u32
 
@@ -88,6 +95,9 @@ pub struct Detail {
     pub shadow_px: u32
     /// Directions the ink pass looks in for an outline: 4 or 8.
     pub directions: u32
+    /// Whether water mirrors what stands round it: the world is drawn once more,
+    /// upside down, at half the size.
+    pub reflections: bool = false
 }
 
 /// The on-screen stick, in CSS pixels from the top left of the canvas.
@@ -142,6 +152,9 @@ pub struct Renderer {
     priv place: Option<inkvale.content.Place> = .None
     priv target_w: u32 = 0u32
     priv target_h: u32 = 0u32
+    /// The size of the mirror's target; zero while there is none.
+    priv mirror_w: u32 = 0u32
+    priv mirror_h: u32 = 0u32
     priv shadow_px: u32 = 0u32
     priv ground_vertices: u32 = 0u32
     priv figure: FigureParts = FigureParts { body: Span { first: 0u32, count: 0u32 }, leg: Span { first: 0u32, count: 0u32 }, arm: Span { first: 0u32, count: 0u32 } }
@@ -219,25 +232,34 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.uniform_3f("u_wind", wind)
     draw_world(r, mut f, world, view)
 
+    let view_proj = view.camera.view_proj(w.to_f32() / h.to_f32())
+    let scene = Scene { light, wind, day, wet: weather == .Rain, fade_start: metres(world.zone.walk_mm) + FADE_START_M }
+
+    // Water mirrors what stands round it: the world once more, upside down.
+    let mirrored = view.detail.reflections && world.zone.pond.is_some()
+    if mirrored {
+        let level = water_level(world)
+        r.fit_mirror(mut f, std.num.max(w / 2u32, 1u32), std.num.max(h / 2u32, 1u32))
+        f.bind_target(TARGET_MIRROR)
+        f.viewport(r.mirror_w, r.mirror_h)
+        f.clear_color(PAPER.x, PAPER.y, PAPER.z, SKY_TAG)
+        f.clear_depth()
+        let eye = view.camera.eye()
+        let below = math.Vec3 { x: eye.x, y: 2.0 * level - eye.y, z: eye.z }
+        scene_pass(r, mut f, scene, view_proj.mul(mirror_about(level)), below)
+        f.uniform_1f("u_clip", level + MIRROR_CLEAR_M)
+        // Nothing is cut away in a reflection: the window is closed.
+        f.uniform_4f("u_cut", math.Vec4 { x: 0.0, y: 0.0, z: 0.0, w: 0.0 })
+        draw_world(r, mut f, world, view)
+    }
+
     f.bind_target(TARGET_WASH)
     f.viewport(w, h)
     f.clear_color(PAPER.x, PAPER.y, PAPER.z, SKY_TAG)
     f.clear_depth()
-    f.use_program(PROGRAM_SCENE)
-    let view_proj = view.camera.view_proj(w.to_f32() / h.to_f32())
-    f.uniform_mat4("u_view_proj", view_proj)
+    scene_pass(r, mut f, scene, view_proj, view.camera.eye())
+    f.uniform_1f("u_clip", -1000000.0)
     f.uniform_4f("u_cut", cutaway(view_proj, view.pose, w, h))
-    f.uniform_mat4("u_light", light)
-    f.uniform_3f("u_wind", wind)
-    f.uniform_3f("u_sun", day.light)
-    f.uniform_1f("u_shade", day.shade)
-    f.uniform_3f("u_eye", view.camera.eye())
-    // What a smooth surface gives back of the sky, and how wet the rain has made things.
-    f.uniform_4f("u_air", math.Vec4 { x: day.sky_low.x, y: day.sky_low.y, z: day.sky_low.z, w: if weather == .Rain { 1.0 } else { 0.0 } })
-    let fade_start = metres(world.zone.walk_mm) + FADE_START_M
-    f.uniform_3f("u_fade", math.Vec3 { x: fade_start, y: fade_start + FADE_LENGTH_M, z: 1.0 / r.shadow_px.to_f32() })
-    f.uniform_3f("u_paper", PAPER)
-    f.bind_texture(0u32, TEXTURE_SHADOW, "u_shadow")
     draw_world(r, mut f, world, view)
 
     f.bind_target(0u32)
@@ -247,10 +269,14 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.bind_texture(1u32, TEXTURE_WASH, "u_scene")
     f.bind_texture(2u32, TEXTURE_DEPTH, "u_depth")
     f.bind_texture(3u32, TEXTURE_PAPER, "u_paper")
+    // The mirror's sampler always points at something: the paper when there is no mirror.
+    f.bind_texture(4u32, if mirrored { TEXTURE_MIRROR } else { TEXTURE_PAPER }, "u_mirror")
+    f.uniform_1f("u_reflect", if mirrored { 1.0 } else { 0.0 })
     f.uniform_2f("u_size", w.to_f32(), h.to_f32())
     f.uniform_4f("u_lens", math.Vec4 { x: NEAR_M, y: FAR_M, z: view.detail.scale, w: view.detail.directions.to_f32() })
     f.uniform_1f("u_sky", view.camera.yaw * 0.35)
     f.uniform_mat4("u_unproject", view_proj.try_inverse() ?? math.Mat4.IDENTITY)
+    f.uniform_3f("u_eye", view.camera.eye())
     let drawing = view.drawing
     f.uniform_4f("u_wave", math.Vec4 { x: drawing.centre.x, y: drawing.centre.z, z: drawing.radius, w: WAVE_FRONT_M })
     f.uniform_2f("u_stages", drawing.from, drawing.to)
@@ -278,6 +304,40 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     ink_stick(mut f, view)
     f.draw_fullscreen()
     f.to_vec()
+}
+
+/// What the wash pass and the mirrored pass have in common for a frame.
+priv struct Scene {
+    light: math.Mat4
+    wind: math.Vec3
+    day: Daylight
+    wet: bool
+    fade_start: f32
+}
+
+/// Sets the scene program up to draw the world as seen through `view_proj` by an
+/// eye at `eye`.
+priv fn scene_pass(r: Renderer, mut f: Frame, scene: Scene, view_proj: math.Mat4, eye: math.Vec3) {
+    let day = scene.day
+    f.use_program(PROGRAM_SCENE)
+    f.uniform_mat4("u_view_proj", view_proj)
+    f.uniform_mat4("u_light", scene.light)
+    f.uniform_3f("u_wind", scene.wind)
+    f.uniform_3f("u_sun", day.light)
+    f.uniform_1f("u_shade", day.shade)
+    f.uniform_3f("u_eye", eye)
+    // What a smooth surface gives back of the sky, and how wet the rain has made things.
+    f.uniform_4f("u_air", math.Vec4 { x: day.sky_low.x, y: day.sky_low.y, z: day.sky_low.z, w: if scene.wet { 1.0 } else { 0.0 } })
+    f.uniform_3f("u_fade", math.Vec3 { x: scene.fade_start, y: scene.fade_start + FADE_LENGTH_M, z: 1.0 / r.shadow_px.to_f32() })
+    f.uniform_3f("u_paper", PAPER)
+    f.bind_texture(0u32, TEXTURE_SHADOW, "u_shadow")
+}
+
+/// The world mirrored about the horizontal plane at `level`.
+priv fn mirror_about(level: f32) -> math.Mat4 {
+    math.Mat4.from_translation(rgb(0.0, level, 0.0))
+        .mul(math.Mat4.from_scale(rgb(1.0, -1.0, 1.0)))
+        .mul(math.Mat4.from_translation(rgb(0.0, -level, 0.0)))
 }
 
 /// The way to the light on the screen, as a step of one CSS pixel in target pixels,
@@ -348,6 +408,16 @@ priv fn Renderer.fit_targets(mut r: Renderer, mut f: Frame, w: u32, h: u32, shad
         f.create_target(TARGET_SHADOW, 0u32, TEXTURE_SHADOW)
         r.shadow_px = shadow_px
     }
+}
+
+/// Creates the mirror's target again when its size changed.
+priv fn Renderer.fit_mirror(mut r: Renderer, mut f: Frame, w: u32, h: u32) {
+    if r.mirror_w == w && r.mirror_h == h { return }
+    f.create_texture_rgba(TEXTURE_MIRROR, w, h, [], Sampling { linear: false })
+    f.create_texture_depth(TEXTURE_MIRROR_DEPTH, w, h)
+    f.create_target(TARGET_MIRROR, TEXTURE_MIRROR, TEXTURE_MIRROR_DEPTH)
+    r.mirror_w = w
+    r.mirror_h = h
 }
 
 /// World space to the shadow map: an orthographic view along the sun's rays, centred a

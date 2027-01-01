@@ -165,7 +165,24 @@ rain.
 
 ![The forge against the evening light](shots/m4-forge-light.jpg)
 
-What this costs: one more depth read per pixel in the ink pass and a few dozen
+**Water that mirrors.** Where there is a pond and the graphics are on "high", the
+world is drawn once more, upside down about the water, into a target half the size
+of the picture; what lies under the water is left out of it. The ink pass reads
+that mirror for every pixel of water, pushed about by small waves, repaints it by
+the season like the thing itself, and lays it into the water's wash in strokes
+that run with the ripples, more of it the lower the eye looks across the water.
+Where the water mirrors the sky it mostly keeps its own blue, which is the sky's
+already. Glints are still left as bare paper on top.
+
+![Mill Brook, with the pines in the water](shots/m4-brook-mirror.jpg)
+
+What the mirror costs is one more pass over the place's geometry at a quarter of
+the pixels, at Mill Brook only. On the software renderer it could not be measured:
+120 to 122 frames in ten seconds without it, 120 to 140 with it, three runs each,
+which says that something else bounds the frame rate there. "Low" graphics do
+without it.
+
+What materials and the rim cost: one more depth read per pixel in the ink pass and a few dozen
 operations per fragment in the wash pass. On the software renderer the frame rate
 went from 18 to 17 frames in three seconds; on a phone it has not been measured.
 

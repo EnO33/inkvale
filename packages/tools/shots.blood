@@ -217,3 +217,12 @@ pub fn take_shots(mut b: Browser, site: str, dir: str, prefix: str, only: Option
         b.screenshot("${dir}/${prefix}-${picture.name}.jpg")?
     }
 }
+
+/// The saved game of the first reference picture whose name contains `part`, for
+/// opening that scene in a browser by hand or from a script.
+pub fn picture_save(part: str) -> Option<str> {
+    for picture in pictures() {
+        if picture.name.contains(part) { return .Some(picture.save.clone()) }
+    }
+    .None
+}
