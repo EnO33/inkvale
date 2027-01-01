@@ -271,7 +271,11 @@ priv fn act(mut s: State) {
     let .Some(target) = s.target else { return }
     match s.world.command(target) {
         .Some(command) => carry_out(mut s, command),
-        .None => if s.world.offer(target) == .Some(.Sow) { s.panel = .Some(.Seeds) },
+        .None => match s.world.offer(target) {
+            .Some(.Sow) => s.panel = .Some(.Seeds),
+            .Some(.Craft) => s.panel = .Some(.Craft),
+            _ => {}
+        },
     }
 }
 
@@ -298,13 +302,16 @@ priv fn notice_of(event: inkvale.sim.Event) -> Option<inkvale.i18n.Text> {
         .Gained { item, count } => .Some(.Gained { item, count }),
         .Sown(crop) => .Some(.Sown(crop)),
         .Watered(plots) => .Some(.Watered(plots)),
+        .CanFitted => .Some(.CanFitted),
+        .SkillUp { skill, level } => .Some(.SkillUp { skill, level }),
         .Refused(why) => match why {
             .TooFar => .Some(.TooFar),
             .NotRipe => .Some(.NotRipe),
             .NoCan => .Some(.NoCan),
             .NothingToWater => .Some(.NothingToWater),
+            .Lacking => .Some(.Lacking),
             // The HUD never offers these.
-            .NothingThere | .NotASeed | .NoSeed | .PlotTaken => .None,
+            .NothingThere | .NotASeed | .NoSeed | .PlotTaken | .UnknownRecipe | .AlreadyFitted => .None,
         },
     }
 }
@@ -316,6 +323,7 @@ priv fn offer_text(offer: inkvale.sim.Offer) -> inkvale.i18n.Text {
         .Sow => .Sow,
         .Water => .Water,
         .Harvest(crop) => .Harvest(crop),
+        .Craft => .UseBench,
     }
 }
 
@@ -347,6 +355,7 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
         .ImportChosen => cmds.read_files(IMPORT_KEY, .Select("#${inkvale.ui.IMPORT_INPUT}")),
         .UndoImport => undo_import(mut s, mut cmds),
         .SowSeed(seed) => sow_chosen(mut s, seed),
+        .Make(recipe) => carry_out(mut s, .Craft(recipe)),
     }
 }
 
@@ -458,6 +467,21 @@ priv fn seeds(s: State) -> Vec<inkvale.ui.Held> {
     seeds
 }
 
+/// The recipes the traveller knows, and whether each can be made right now.
+priv fn recipes(s: State) -> Vec<inkvale.ui.Makeable> {
+    let known: Vec<inkvale.ui.Makeable> = []
+    for recipe in inkvale.content.RECIPES {
+        if s.world.knows(recipe) { known.push(inkvale.ui.Makeable { recipe, ready: s.world.can_make(recipe) }) }
+    }
+    known
+}
+
+priv fn levels(s: State) -> Vec<u32> {
+    let levels: Vec<u32> = []
+    for skill in inkvale.content.SKILLS { levels.push(s.world.skills.level(skill)) }
+    levels
+}
+
 /// What the bag holds, in the player's order.
 priv fn held(s: State) -> Vec<inkvale.ui.Held> {
     let held: Vec<inkvale.ui.Held> = []
@@ -489,6 +513,8 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         order: s.order,
         can_undo_import: s.before_import.is_some(),
         seeds: seeds(s),
+        recipes: recipes(s),
+        levels: levels(s),
     }
 }
 

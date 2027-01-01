@@ -56,3 +56,30 @@ test "every crop grows from its own seed into its own harvest" {
     }
     assert Crop.from_seed(.Twig) == .None
 }
+
+test "every recipe uses something up, has its place in the list and its own save key" {
+    for i in 0..RECIPES.len() {
+        assert RECIPES[i].index() == i
+        assert !RECIPES[i].needs().is_empty()
+        assert Recipe.from_key(RECIPES[i].key()) == .Some(RECIPES[i])
+        for need in RECIPES[i].needs() { assert need.count > 0u32 }
+    }
+}
+
+test "no recipe needs what it makes" {
+    let made_items = 0u32
+    for recipe in RECIPES {
+        let .Made(made) = recipe.makes() else { continue }
+        made_items += 1u32
+        for need in recipe.needs() { assert need.item != made }
+    }
+    // Every recipe but the can's rose makes an item.
+    assert made_items == 6u32
+}
+
+test "a skill starts at level one and tops out at the top level" {
+    assert level_for(0u32) == 1u32 && level_for(5u32) == 1u32
+    assert level_for(6u32) == 2u32 && level_for(17u32) == 2u32
+    assert level_for(18u32) == TOP_LEVEL && level_for(100000u32) == TOP_LEVEL
+    for i in 0..SKILLS.len() { assert SKILLS[i].index() == i }
+}

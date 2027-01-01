@@ -40,6 +40,23 @@ priv fn english(text: Text) -> str {
         .NothingToWater => "Nothing here needs water",
         .SeedChoice => "Sow which seed?",
         .Stock { item, count } => "${count} ${english_item(item, count != 1u32)}",
+        .UseBench => "Use the workbench",
+        .Workbench => "Workbench",
+        .Recipe(recipe) => match recipe {
+            .Twine => "Twine, from 2 reeds",
+            .Ink => "Bramble ink, from 2 berries and a twig",
+            .YellowPigment => "Sunbell yellow, from 3 sunbells",
+            .GreenPigment => "Mint green, from 3 sprigs of mint",
+            .RedPigment => "Berry red, from 3 berries",
+            .Posy => "A posy, from 3 sunbells and a length of twine",
+            .CanRose => "A rose for the can, from 3 pebbles and a length of twine",
+        },
+        .NoRecipes => "You do not know how to make anything yet.",
+        .CanFitted => "Your watering can has its rose: it now waters the plots beside it too",
+        .Lacking => "Something is missing for that",
+        .SkillUp { skill, level } => "${english_skill(skill)} level ${level}${english_bonus(skill, level)}",
+        .Skills => "Skills",
+        .SkillLevel { skill, level } => "${english_skill(skill)}, level ${level}",
         .NotRipe => "Nothing to pick yet",
         .TooFar => "Too far away",
         .Bag => "Bag",
@@ -62,6 +79,28 @@ priv fn english(text: Text) -> str {
     }
 }
 
+priv fn english_skill(skill: inkvale.content.Skill) -> str {
+    match skill {
+        .Foraging => "Foraging",
+        .Farming => "Farming",
+        .Crafting => "Crafting",
+    }
+}
+
+/// What a level of a skill brings, as the end of a sentence; empty for a level that
+/// brings nothing new.
+priv fn english_bonus(skill: inkvale.content.Skill, level: u32) -> str {
+    match (skill, level) {
+        (.Foraging, 2u32) => ": brambles now give two berries",
+        (.Foraging, 3u32) => ": plants grow back sooner",
+        (.Farming, 2u32) => ": your crops grow faster",
+        (.Farming, 3u32) => ": every harvest gives one more",
+        (.Crafting, 2u32) => ": twine comes by the pair",
+        (.Crafting, 3u32) => ": ink comes by the pair",
+        _ => "",
+    }
+}
+
 /// An item's name. English counts exactly one as singular.
 priv fn english_item(item: inkvale.content.Item, plural: bool) -> str {
     match item {
@@ -81,6 +120,5 @@ priv fn english_item(item: inkvale.content.Item, plural: bool) -> str {
         .GreenPigment => if plural { "pans of mint green" } else { "pan of mint green" },
         .RedPigment => if plural { "pans of berry red" } else { "pan of berry red" },
         .Posy => if plural { "posies" } else { "posy" },
-        .CanRose => if plural { "can roses" } else { "can rose" },
     }
 }

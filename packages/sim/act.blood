@@ -4,6 +4,8 @@ namespace inkvale.sim
 
 /// How far the traveller reaches.
 pub const REACH_MM: i32 = 1800i32
+/// Experience each picked plant is worth.
+priv const FORAGE_XP: u32 = 1u32
 
 /// Something in the world the traveller can act on.
 @derive(Copy, Eq, Show)
@@ -12,6 +14,7 @@ pub enum Target {
     Node { index: u64 }
     /// A plot of the garden, by its place in `World.plots`.
     Plot { index: u64 }
+    Bench
 }
 
 /// Something the player asks the traveller to do.
@@ -21,6 +24,7 @@ pub enum Command {
     Sow { plot: u64, seed: inkvale.content.Item }
     Water { plot: u64 }
     Harvest { plot: u64 }
+    Craft { recipe: inkvale.content.Recipe }
 }
 
 /// Why a command did nothing.
@@ -34,6 +38,11 @@ pub enum Refusal {
     PlotTaken
     NoCan
     NothingToWater
+    UnknownRecipe
+    /// The bag lacks something the recipe uses up.
+    Lacking
+    /// The can already has its rose.
+    AlreadyFitted
 }
 
 /// What a command changed, for whoever shows it to the player.
@@ -43,6 +52,9 @@ pub enum Event {
     Sown { crop: inkvale.content.Crop }
     /// How many crops a pass of the can watered.
     Watered { plots: u32 }
+    /// The watering can got its rose.
+    CanFitted
+    SkillUp { skill: inkvale.content.Skill, level: u32 }
     Refused { why: Refusal }
 }
 
@@ -68,6 +80,7 @@ pub fn World.target(w: World) -> Option<Target> {
     for i in 0..w.plots.len() {
         if w.plot_offer(i).is_some() { near.push(Near { target: .Plot(i), x: w.plots[i].x, z: w.plots[i].z }) }
     }
+    near.push(Near { target: .Bench, x: w.zone.bench.x, z: w.zone.bench.z })
     let best: Option<Target> = .None
     let nearest = REACH_MM.to_i64() + 1i64
     for i in 0..near.len() {
@@ -85,6 +98,7 @@ pub fn World.spot(w: World, target: Target) -> inkvale.content.Spot {
     match target {
         .Node(index) => inkvale.content.Spot { x: w.nodes[index].x, z: w.nodes[index].z },
         .Plot(index) => inkvale.content.Spot { x: w.plots[index].x, z: w.plots[index].z },
+        .Bench => w.zone.bench,
     }
 }
 
@@ -95,6 +109,8 @@ pub enum Offer {
     Sow
     Water
     Harvest { crop: inkvale.content.Crop }
+    /// Use the workbench: the player chooses what to make.
+    Craft
 }
 
 /// What can be done with a target right now, if anything still can.
@@ -107,6 +123,7 @@ pub fn World.offer(w: World, target: Target) -> Option<Offer> {
             .Some(.Harvest(crop)) => .Some(.Harvest(crop)),
             .None => .None,
         },
+        .Bench => .Some(.Craft),
     }
 }
 
@@ -124,6 +141,7 @@ pub fn World.command(w: World, target: Target) -> Option<Command> {
             .Some(.Harvest(_)) => .Some(.Harvest(index)),
             .None => .None,
         },
+        .Bench => .None,
     }
 }
 
@@ -135,6 +153,7 @@ pub fn World.apply(mut w: World, command: Command) -> Vec<Event> {
         .Sow { plot, seed } => sow(mut w, plot, seed),
         .Water(plot) => water(mut w, plot),
         .Harvest(plot) => harvest(mut w, plot),
+        .Craft(recipe) => craft(mut w, recipe),
     }
 }
 
@@ -149,7 +168,14 @@ priv fn forage(mut w: World, index: u64) -> Vec<Event> {
     if !reaches(w, node.x, node.z) { return refused(.TooFar) }
     if !node.ripe(w.tick) { return refused(.NotRipe) }
     let item = node.plant.gives()
-    w.bag.add(item, 1u32)
-    w.nodes[index].ripe_at = w.tick + inkvale.content.REGROW_HOURS.to_u64() * TICKS_PER_HOUR
-    [Event.Gained { item, count: 1u32 }]
+    let level = w.skills.level(.Foraging)
+    // A practised forager finds a second berry on a bramble, and later leaves plants
+    // able to grow back a quarter sooner.
+    let count = if node.plant == .Bramble && level >= 2u32 { 2u32 } else { 1u32 }
+    let regrow_hours = inkvale.content.REGROW_HOURS.to_u64() * (if level >= 3u32 { 3 } else { 4 }) / 4
+    w.bag.add(item, count)
+    w.nodes[index].ripe_at = w.tick + regrow_hours * TICKS_PER_HOUR
+    let events: Vec<Event> = [Event.Gained { item, count }]
+    earn(mut w, .Foraging, FORAGE_XP, mut events)
+    events
 }

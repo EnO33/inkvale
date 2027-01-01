@@ -60,6 +60,8 @@ priv fn run_suites(mut b: Browser, mut r: Report, site: str)
     b.new_tab()?
     test_farming(mut b, mut r, site)?
     b.new_tab()?
+    test_crafting(mut b, mut r, site)?
+    b.new_tab()?
     test_french(mut b, mut r, site)?
 }
 

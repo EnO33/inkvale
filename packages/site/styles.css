@@ -214,3 +214,22 @@ body {
   width: 100%;
   opacity: 0;
 }
+
+.panel__heading {
+  margin: 6px 0 0;
+  font-size: 1em;
+}
+
+.skills {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.panel__button:disabled {
+  opacity: 0.45;
+  border-style: dotted;
+}

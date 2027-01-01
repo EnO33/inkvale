@@ -1,0 +1,32 @@
+/// The traveller's skills: experience earned by doing, and the level it adds up to.
+namespace inkvale.sim
+
+@derive(Eq)
+pub struct Skills {
+    priv xp: Vec<u32>
+}
+
+pub fn Skills.new() -> Skills {
+    Skills { xp: Vec.filled(inkvale.content.SKILLS.len(), 0u32) }
+}
+
+pub fn Skills.xp(s: Skills, skill: inkvale.content.Skill) -> u32 {
+    s.xp[skill.index()]
+}
+
+pub fn Skills.level(s: Skills, skill: inkvale.content.Skill) -> u32 {
+    inkvale.content.level_for(s.xp(skill))
+}
+
+/// Sets a skill's experience outright, as when a save is read.
+pub fn Skills.set(mut s: Skills, skill: inkvale.content.Skill, xp: u32) {
+    s.xp[skill.index()] = xp
+}
+
+/// Adds experience to a skill and tells the player if that raised its level.
+priv fn earn(mut w: World, skill: inkvale.content.Skill, xp: u32, mut events: Vec<Event>) {
+    let before = w.skills.level(skill)
+    w.skills.set(skill, w.skills.xp(skill) + xp)
+    let level = w.skills.level(skill)
+    if level > before { events.push(Event.SkillUp { skill, level }) }
+}

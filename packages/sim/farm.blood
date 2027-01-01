@@ -1,6 +1,10 @@
 /// The garden: plots, what grows in them, and the watering can.
 namespace inkvale.sim
 
+/// Experience a sown seed and a harvest are worth.
+priv const SOW_XP: u32 = 1u32
+priv const HARVEST_XP: u32 = 2u32
+
 /// The watering can the traveller carries.
 @derive(Copy, Eq, Show)
 pub enum Can {
@@ -90,7 +94,9 @@ priv fn sow(mut w: World, index: u64, seed: inkvale.content.Item) -> Vec<Event> 
     if plot.planting.is_some() { return refused(.PlotTaken) }
     if !w.bag.take(seed, 1u32) { return refused(.NoSeed) }
     w.plots[index].planting = .Some(Planting { crop, stage: 0u32, watered: false, grows_at: 0 })
-    [Event.Sown(crop)]
+    let events: Vec<Event> = [Event.Sown(crop)]
+    earn(mut w, .Farming, SOW_XP, mut events)
+    events
 }
 
 /// The plots a can waters from plot `index`: the plot itself, and with a rose the plots
@@ -115,7 +121,9 @@ priv fn water(mut w: World, index: u64) -> Vec<Event> {
     for i in sprinkled(w, index) {
         let .Some(planting) = w.plots[i].planting else { continue }
         if planting.watered || planting.ripe() { continue }
-        let grows_at = w.tick + planting.crop.hours_per_stage().to_u64() * TICKS_PER_HOUR
+        // A practised gardener's crops grow a quarter faster.
+        let quarters: u64 = if w.skills.level(.Farming) >= 2u32 { 3 } else { 4 }
+        let grows_at = w.tick + planting.crop.hours_per_stage().to_u64() * TICKS_PER_HOUR * quarters / 4
         w.plots[i].planting = .Some(Planting { watered: true, grows_at, ..planting })
         watered += 1u32
     }
@@ -130,8 +138,11 @@ priv fn harvest(mut w: World, index: u64) -> Vec<Event> {
     let .Some(planting) = plot.planting else { return refused(.NothingThere) }
     if !planting.ripe() { return refused(.NotRipe) }
     let item = planting.crop.gives()
-    let count = planting.crop.harvest()
+    // A seasoned gardener gets one more out of every harvest.
+    let count = planting.crop.harvest() + (if w.skills.level(.Farming) >= 3u32 { 1u32 } else { 0u32 })
     w.bag.add(item, count)
     w.plots[index].planting = .None
-    [Event.Gained { item, count }]
+    let events: Vec<Event> = [Event.Gained { item, count }]
+    earn(mut w, .Farming, HARVEST_XP, mut events)
+    events
 }

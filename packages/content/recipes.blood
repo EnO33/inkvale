@@ -1,0 +1,87 @@
+/// What can be made at the workbench, and from what.
+namespace inkvale.content
+
+@derive(Copy, Eq, Show)
+pub enum Recipe {
+    Twine
+    Ink
+    YellowPigment
+    GreenPigment
+    RedPigment
+    Posy
+    CanRose
+}
+
+pub const RECIPES: [Recipe; 7] = [.Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .CanRose]
+
+/// A number of one item that a recipe uses up.
+@derive(Copy, Eq, Show)
+pub struct Need {
+    pub item: Item
+    pub count: u32
+}
+
+/// What a recipe makes.
+@derive(Copy, Eq, Show)
+pub enum Product {
+    /// An item for the bag.
+    Made { item: Item }
+    /// A rose fitted to the watering can, which then waters neighbouring plots too.
+    CanRose
+}
+
+pub fn Recipe.index(recipe: Recipe) -> u64 {
+    match recipe {
+        .Twine => 0,
+        .Ink => 1,
+        .YellowPigment => 2,
+        .GreenPigment => 3,
+        .RedPigment => 4,
+        .Posy => 5,
+        .CanRose => 6,
+    }
+}
+
+pub fn Recipe.makes(recipe: Recipe) -> Product {
+    match recipe {
+        .Twine => .Made(.Twine),
+        .Ink => .Made(.Ink),
+        .YellowPigment => .Made(.YellowPigment),
+        .GreenPigment => .Made(.GreenPigment),
+        .RedPigment => .Made(.RedPigment),
+        .Posy => .Made(.Posy),
+        .CanRose => .CanRose,
+    }
+}
+
+pub fn Recipe.needs(recipe: Recipe) -> Vec<Need> {
+    match recipe {
+        .Twine => [Need { item: .Reed, count: 2u32 }],
+        .Ink => [Need { item: .Berry, count: 2u32 }, Need { item: .Twig, count: 1u32 }],
+        .YellowPigment => [Need { item: .Sunbell, count: 3u32 }],
+        .GreenPigment => [Need { item: .Mint, count: 3u32 }],
+        .RedPigment => [Need { item: .Berry, count: 3u32 }],
+        .Posy => [Need { item: .Sunbell, count: 3u32 }, Need { item: .Twine, count: 1u32 }],
+        .CanRose => [Need { item: .Pebble, count: 3u32 }, Need { item: .Twine, count: 1u32 }],
+    }
+}
+
+/// The recipe's name in saves. It never changes once a save has been written with it.
+pub fn Recipe.key(recipe: Recipe) -> str {
+    match recipe {
+        .Twine => "twine",
+        .Ink => "ink",
+        .YellowPigment => "yellow-pigment",
+        .GreenPigment => "green-pigment",
+        .RedPigment => "red-pigment",
+        .Posy => "posy",
+        .CanRose => "can-rose",
+    }
+}
+
+pub fn Recipe.from_key(key: str) -> Option<Recipe> {
+    for recipe in RECIPES {
+        if recipe.key() == key { return .Some(recipe) }
+    }
+    .None
+}

@@ -1,0 +1,124 @@
+namespace inkvale.sim
+
+/// A world whose traveller stands at the workbench.
+priv fn at_the_bench() -> World {
+    let world = World.new(inkvale.content.MEADOW)
+    world.put_player(Player { x: world.zone.bench.x + 1200i32, z: world.zone.bench.z })
+    world
+}
+
+test "the workbench is offered to a traveller beside it, and asks what to make" {
+    let world = at_the_bench()
+    assert world.target() == .Some(.Bench)
+    assert world.offer(.Bench) == .Some(.Craft)
+    assert world.command(.Bench) == .None
+    let spot = world.spot(.Bench)
+    assert spot == world.zone.bench
+}
+
+test "a new traveller knows no recipe" {
+    let world = at_the_bench()
+    for recipe in inkvale.content.RECIPES { assert !world.knows(recipe) }
+    world.bag.add(.Reed, 2u32)
+    assert world.apply(.Craft(.Twine)) == [Event.Refused(.UnknownRecipe)]
+    assert world.bag.count(.Reed) == 2u32
+}
+
+test "learning a recipe is new once" {
+    let world = at_the_bench()
+    assert world.learn(.Twine)
+    assert !world.learn(.Twine)
+    assert world.knows(.Twine) && !world.knows(.Ink)
+}
+
+test "making uses up what the recipe needs and gives what it makes" {
+    let world = at_the_bench()
+    let _ = world.learn(.Ink)
+    world.bag.add(.Berry, 3u32)
+    world.bag.add(.Twig, 1u32)
+    assert world.can_make(.Ink)
+    assert world.apply(.Craft(.Ink)) == [Event.Gained { item: .Ink, count: 1u32 }]
+    assert world.bag.count(.Berry) == 1u32 && world.bag.count(.Twig) == 0u32 && world.bag.count(.Ink) == 1u32
+    assert !world.can_make(.Ink)
+    assert world.apply(.Craft(.Ink)) == [Event.Refused(.Lacking)]
+    assert world.bag.count(.Berry) == 1u32
+}
+
+test "nothing is made away from the workbench" {
+    let world = World.new(inkvale.content.MEADOW)
+    let _ = world.learn(.Twine)
+    world.bag.add(.Reed, 2u32)
+    assert world.apply(.Craft(.Twine)) == [Event.Refused(.TooFar)]
+}
+
+test "a rose fits a plain can, once" {
+    let world = at_the_bench()
+    let _ = world.learn(.CanRose)
+    world.bag.add(.Pebble, 6u32)
+    world.bag.add(.Twine, 2u32)
+    assert !world.can_make(.CanRose)
+    assert world.apply(.Craft(.CanRose)) == [Event.Refused(.NoCan)]
+    world.can = .Plain
+    assert world.can_make(.CanRose)
+    assert world.apply(.Craft(.CanRose)) == [Event.CanFitted]
+    assert world.can == .Rose && world.bag.count(.Pebble) == 3u32 && world.bag.count(.Twine) == 1u32
+    assert !world.can_make(.CanRose)
+    assert world.apply(.Craft(.CanRose)) == [Event.Refused(.AlreadyFitted)]
+    assert world.bag.count(.Pebble) == 3u32
+}
+
+test "the third thing made raises crafting to level two, and twine then comes by the pair" {
+    let world = at_the_bench()
+    let _ = world.learn(.Twine)
+    world.bag.add(.Reed, 8u32)
+    assert world.apply(.Craft(.Twine)) == [Event.Gained { item: .Twine, count: 1u32 }]
+    assert world.apply(.Craft(.Twine)) == [Event.Gained { item: .Twine, count: 1u32 }]
+    assert world.apply(.Craft(.Twine)) == [Event.Gained { item: .Twine, count: 1u32 }, Event.SkillUp { skill: .Crafting, level: 2u32 }]
+    assert world.apply(.Craft(.Twine)) == [Event.Gained { item: .Twine, count: 2u32 }]
+    assert world.bag.count(.Twine) == 5u32
+}
+
+test "a practised forager finds two berries on a bramble and plants grow back sooner" {
+    let world = World.new(inkvale.content.MEADOW)
+    let bramble: u64 = 0
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].plant == .Bramble { bramble = i }
+    }
+    world.player = Player { x: world.nodes[bramble].x + 300i32, z: world.nodes[bramble].z }
+    world.skills.set(.Foraging, 6u32)
+    assert world.apply(.Forage(bramble)) == [Event.Gained { item: .Berry, count: 2u32 }]
+    assert world.nodes[bramble].ripe_at == 24 * TICKS_PER_HOUR
+    world.skills.set(.Foraging, 18u32)
+    world.tick = world.nodes[bramble].ripe_at
+    let _ = world.apply(.Forage(bramble))
+    assert world.nodes[bramble].ripe_at == world.tick + 18 * TICKS_PER_HOUR
+}
+
+test "a practised gardener's crops grow a quarter faster and a seasoned one harvests one more" {
+    let world = World.new(inkvale.content.MEADOW)
+    world.player = Player { x: world.plots[0].x, z: world.plots[0].z + 600i32 }
+    world.can = .Plain
+    world.skills.set(.Farming, 6u32)
+    world.plots[0].planting = .Some(Planting { crop: .Radish, stage: 0u32, watered: false, grows_at: 0 })
+    let _ = world.apply(.Water(0))
+    assert (world.plots[0].planting ?? Planting { crop: .Peas, stage: 0u32, watered: false, grows_at: 0 }).grows_at == 2 * TICKS_PER_HOUR * 3 / 4
+    world.skills.set(.Farming, 18u32)
+    world.plots[0].planting = .Some(Planting { crop: .Radish, stage: 3u32, watered: false, grows_at: 0 })
+    assert world.apply(.Harvest(0)) == [Event.Gained { item: .Radish, count: 2u32 }]
+}
+
+test "experience only ever adds up, and a level is announced once" {
+    let skills = Skills.new()
+    assert skills.level(.Foraging) == 1u32 && skills.xp(.Foraging) == 0u32
+    let world = World.new(inkvale.content.MEADOW)
+    let ups = 0u32
+    for i in 0..world.nodes.len() {
+        world.player = Player { x: world.nodes[i].x + 300i32, z: world.nodes[i].z }
+        for event in world.apply(.Forage(i)) {
+            if event is .SkillUp { .. } { ups += 1u32 }
+        }
+    }
+    assert world.skills.xp(.Foraging) == world.nodes.len().to_u32()
+    assert world.skills.level(.Foraging) == inkvale.content.TOP_LEVEL
+    assert ups == 2u32
+}

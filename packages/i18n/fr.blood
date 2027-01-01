@@ -41,6 +41,23 @@ priv fn french(text: Text) -> str {
         .NothingToWater => "Rien à arroser ici",
         .SeedChoice => "Que semer\u{00a0}?",
         .Stock { item, count } => "${count} ${french_item(item, count > 1u32)}",
+        .UseBench => "Utiliser l'établi",
+        .Workbench => "Établi",
+        .Recipe(recipe) => match recipe {
+            .Twine => "Ficelle, avec 2 roseaux",
+            .Ink => "Encre de mûre, avec 2 mûres et une brindille",
+            .YellowPigment => "Jaune clochette, avec 3 clochettes dorées",
+            .GreenPigment => "Vert menthe, avec 3 brins de menthe",
+            .RedPigment => "Rouge mûre, avec 3 mûres",
+            .Posy => "Un petit bouquet, avec 3 clochettes dorées et une longueur de ficelle",
+            .CanRose => "Une pomme d'arrosoir, avec 3 galets et une longueur de ficelle",
+        },
+        .NoRecipes => "Vous ne savez encore rien fabriquer.",
+        .CanFitted => "Votre arrosoir a sa pomme\u{00a0}: il arrose désormais aussi les parcelles voisines",
+        .Lacking => "Il vous manque quelque chose pour cela",
+        .SkillUp { skill, level } => "${french_skill(skill)} niveau ${level}${french_bonus(skill, level)}",
+        .Skills => "Compétences",
+        .SkillLevel { skill, level } => "${french_skill(skill)}, niveau ${level}",
         .NotRipe => "Rien à cueillir pour l'instant",
         .TooFar => "Trop loin",
         .Bag => "Sac",
@@ -63,6 +80,28 @@ priv fn french(text: Text) -> str {
     }
 }
 
+priv fn french_skill(skill: inkvale.content.Skill) -> str {
+    match skill {
+        .Foraging => "Cueillette",
+        .Farming => "Jardinage",
+        .Crafting => "Artisanat",
+    }
+}
+
+/// What a level of a skill brings, as the end of a sentence; empty for a level that
+/// brings nothing new.
+priv fn french_bonus(skill: inkvale.content.Skill, level: u32) -> str {
+    match (skill, level) {
+        (.Foraging, 2u32) => "\u{00a0}: les ronces donnent maintenant deux mûres",
+        (.Foraging, 3u32) => "\u{00a0}: les plantes repoussent plus vite",
+        (.Farming, 2u32) => "\u{00a0}: vos cultures poussent plus vite",
+        (.Farming, 3u32) => "\u{00a0}: chaque récolte donne un de plus",
+        (.Crafting, 2u32) => "\u{00a0}: la ficelle se fait par deux",
+        (.Crafting, 3u32) => "\u{00a0}: l'encre se fait par deux",
+        _ => "",
+    }
+}
+
 /// An item's name. French counts zero and one as singular, and adjectives agree.
 priv fn french_item(item: inkvale.content.Item, plural: bool) -> str {
     match item {
@@ -82,6 +121,5 @@ priv fn french_item(item: inkvale.content.Item, plural: bool) -> str {
         .GreenPigment => if plural { "godets de vert menthe" } else { "godet de vert menthe" },
         .RedPigment => if plural { "godets de rouge mûre" } else { "godet de rouge mûre" },
         .Posy => if plural { "petits bouquets" } else { "petit bouquet" },
-        .CanRose => if plural { "pommes d'arrosoir" } else { "pomme d'arrosoir" },
     }
 }

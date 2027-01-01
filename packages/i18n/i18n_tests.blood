@@ -7,6 +7,7 @@ priv fn every_text() -> Vec<Text> {
         .Drawing(.Sketch), .Drawing(.Ink), .Drawing(.Paint), .WalkHint, .ContextLost,
         .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
         .Sow, .Water, .Watered(1u32), .Watered(3u32), .NoCan, .NothingToWater, .SeedChoice,
+        .UseBench, .Workbench, .NoRecipes, .CanFitted, .Lacking, .Skills,
         .SaveNewer, .SaveUnreadable, .ExportSave, .ImportSave, .Imported, .UndoImport, .ImportFailed, .ImportNewer,
     ]
     for item in inkvale.content.ITEMS {
@@ -15,6 +16,13 @@ priv fn every_text() -> Vec<Text> {
         texts.push(.Gained { item, count: 3u32 })
     }
     for plant in inkvale.content.PLANTS { texts.push(.Gather(plant)) }
+    for recipe in inkvale.content.RECIPES { texts.push(.Recipe(recipe)) }
+    for skill in inkvale.content.SKILLS {
+        for level in 1..=inkvale.content.TOP_LEVEL {
+            texts.push(.SkillUp { skill, level })
+            texts.push(.SkillLevel { skill, level })
+        }
+    }
     for crop in inkvale.content.CROPS {
         texts.push(.Harvest(crop))
         texts.push(.Sown(crop))
@@ -89,4 +97,30 @@ test "a stock is a number and a name that agrees with it" {
     assert Lang.Fr.say(.Stock { item: .PeaSeed, count: 1u32 }) == "1 graine de pois"
     assert Lang.Fr.say(.Stock { item: .PeaSeed, count: 2u32 }) == "2 graines de pois"
     assert Lang.Fr.say(.Watered(3u32)) == "3 plants arrosés"
+}
+
+test "a recipe's sentence names every quantity above one that it uses up" {
+    let quantities = 0u32
+    for lang in LANGS {
+        for recipe in inkvale.content.RECIPES {
+            let sentence = lang.say(.Recipe(recipe))
+            for need in recipe.needs() {
+                if need.count == 1u32 { continue }
+                quantities += 1u32
+                assert sentence.contains("${need.count} ")
+            }
+        }
+    }
+    assert quantities > 0u32
+}
+
+test "every level above the first says what it brings" {
+    for lang in LANGS {
+        for skill in inkvale.content.SKILLS {
+            for level in 2..=inkvale.content.TOP_LEVEL {
+                assert lang.say(.SkillUp { skill, level }).contains(":")
+            }
+            assert !lang.say(.SkillUp { skill, level: 1u32 }).contains(":")
+        }
+    }
 }

@@ -123,17 +123,18 @@ test "the target is the nearest ripe plant" {
     assert world.target() == .Some(.Node(3))
 }
 
-test "foraging at random never gives more than one item per ripe plant" (seed: u64, mut random: std.Tape) {
+test "foraging at random gives what each pick announced, and only from ripe plants" (seed: u64, mut random: std.Tape) {
     let world = valley()
-    let picked = 0u32
+    let announced = 0u32
     for _ in 0..60u32 {
         let index = random.pick(world.nodes.len())
         stand_by(mut world, index)
         let was_ripe = world.nodes[index].ripe(world.tick)
         let events = world.apply(.Forage(index))
         if was_ripe {
-            picked += 1u32
-            assert events == [Event.Gained { item: world.nodes[index].plant.gives(), count: 1u32 }]
+            let .Gained { item, count } = events[0] else { assert false; return }
+            assert item == world.nodes[index].plant.gives() && count >= 1u32 && count <= 2u32
+            announced += count
         } else {
             assert events == [Event.Refused(.NotRipe)]
         }
@@ -141,5 +142,5 @@ test "foraging at random never gives more than one item per ripe plant" (seed: u
     }
     let carried = 0u32
     for item in inkvale.content.ITEMS { carried += world.bag.count(item) }
-    assert carried == picked
+    assert carried == announced
 }

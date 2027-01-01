@@ -54,6 +54,20 @@ pub enum Text {
     SeedChoice
     /// A number of an item, such as "3 radish seeds".
     Stock { item: inkvale.content.Item, count: u32 }
+    /// The action button beside the workbench, and the title of its panel.
+    UseBench
+    Workbench
+    /// A recipe as the workbench lists it: what it makes and from what.
+    Recipe { recipe: inkvale.content.Recipe }
+    NoRecipes
+    /// Notices: the can got its rose; the bag lacks something for a recipe.
+    CanFitted
+    Lacking
+    /// A notice that a skill reached a level, saying what the level brings.
+    SkillUp { skill: inkvale.content.Skill, level: u32 }
+    /// The heading of the skills in the bag, and one skill with its level.
+    Skills
+    SkillLevel { skill: inkvale.content.Skill, level: u32 }
     /// A notice that a plant has nothing to pick yet.
     NotRipe
     /// A notice that something is out of reach.
