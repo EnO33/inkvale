@@ -140,24 +140,66 @@ a phone.** In particular:
 
 ## Milestone 2
 
-**Status: in progress.**
+**Status: built.** The owner asked for milestones 2 and 3 to be done without a stop
+between them, so nothing here has been played by a person yet.
 
-Fishing, mining, cooking, the house and decorating, 4 zones, 5 villagers.
+Fishing, mining, cooking, the house and decorating, 4 zones, 5 villagers. The slice is
+described in `GAME_DESIGN.md`, "The milestone 2 slice".
 
-The slice is described in `GAME_DESIGN.md`, "The milestone 2 slice". Order of work, one
-pull request each:
+| Goal | State | How it was checked |
+| --- | --- | --- |
+| Four places | done | the Meadow, Hollow, Mill Brook, Quarry Ridge, joined by signposts that open when a place is inked: content tests on the ways, simulation and property tests on travel, a browser suite that goes there and back |
+| A map | done | lists the places, their stage, where the traveller and the goal are: unit tests, the browser suite reads it |
+| Five villagers | done | Sidonie, Tomas and Ilse join Maren and Bram, each with a home place, a day, tastes, keepsakes, lines and quests in both languages: content and simulation tests |
+| Fishing | done | a pond, nine shoals, cast, bite, pull: unit and property tests; a browser suite lands a minnow by touch |
+| Mining | done | thirty rocks of four kinds: unit and property tests; a browser suite opens a rock in two taps |
+| Tool ranks | done | the long rod reaches the deep water, the tempered pick carries a strike into the next rock, besides the can's rose: simulation tests |
+| Cooking | done | a stove, six dishes: simulation and content tests; a browser suite makes tea |
+| The house and decorating | done | repaired by a quest; six kinds of furniture placed in a yard, taken back, undone: unit and property tests; a browser suite places and undoes |
+| Every place restored | done | each has its easel and its costs; the ink and paint of each use what grows in places open by then (content test) |
+| The story can be finished | done | the test player follows the goal alone through all 32 quests and paints the four places, in about 39 minutes of play |
+| Sound | done | 23 effects and a wind, made by code, two volumes: unit tests on the samples and the mixer; the browser suite sees a press send something to the audio adapter |
+| Help with colours | done | a setting for red-green blindness: the browser suite sees the coat's red change |
+| Saves | done | game saves at version 9 and settings at version 4, every earlier version still read, each with a stored example |
 
-| Step | State |
-| --- | --- |
-| 1. Several places: travel between them, each with its own stage, plants and easel; the map; saves | done |
-| 2. Hollow, the village: its ground and props, the traveller's house as a ruin, Sidonie | done |
-| 3. Water, Mill Brook, fishing, Tomas | done |
-| 4. Quarry Ridge, mining, Ilse, tool ranks | done |
-| 5. Cooking at the stove | done |
-| 6. The house repaired; furniture made and placed, with undo | done |
-| 7. The story of milestone 2: quests across the four places, each place restored; the test player finishes it | done, with each step above |
-| 8. Sound: effects made by code, separate volumes | done |
-| 9. Colour-blind help; pictures, documents, measurements | done |
+### Not yet verified
+
+Everything above was seen in headless Chromium with software WebGL at an iPhone's
+viewport. **None of milestone 2 has been seen in Safari, on a phone, or by a person.**
+
+- **Frame rate on an iPhone.** Each place draws about as much as the Meadow, plus water
+  at Mill Brook; software WebGL still reports about 15 frames per second at 1x, as at
+  the end of milestone 1. What a phone does is unknown.
+- **The hitch on arriving in a place.** Its ground, props, trees and plants are sent to
+  the GPU in one frame (the ground alone is 0.6 to 1.1 MB of vertices). On software WebGL it passes unnoticed behind
+  the page turn; on a phone it has not been seen.
+- **How anything sounds.** Nobody has listened. Whether iOS lets the first sound play
+  on the first touch, as the adapter intends, is untested.
+- **The bite by thumb.** A bite lasts a little over a second. Whether that is
+  comfortable, and whether the float's dip is readable on a small screen, is untested.
+- **The help with colours** is a general red-green aid built from a published
+  approximation. No colour-blind person has looked at it.
+- **Length and pace for a person.** The test player needs about 39 minutes for
+  everything, walking straight to each goal. How long a person takes, and whether the
+  trips between places feel like a walk or a chore, is not known.
+- **The French** of three new villagers and 22 new quests was written with care and is
+  covered by tests for what is mechanical (agreement, elision, plurals). Nobody else
+  has read it.
+- The open points of milestones 0 and 1 still stand.
+
+### Known limits
+
+- **Villagers stay in their own place.** Nobody visits anybody.
+- **The pond is round**, nothing can be seen through water, and only Mill Brook has any.
+- **Furniture** stands on fifteen fixed stones in front of the house, facing one way.
+  The house cannot be entered.
+- **No music**, and effects have no variation: the same pick always sounds the same.
+- **The bag still has no limit**; there is still no money and nothing to sell.
+- **After the last quest** there is still only free play without generated requests:
+  those are milestone 3.
+- **The game module is 191 KB** gzipped of a 220 KB budget. Milestone 3 will not fit
+  without either raising the budget on purpose or finding what to trim; where the
+  weight sits has not been measured.
 
 ## Milestone 3
 

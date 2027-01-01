@@ -33,13 +33,13 @@ graph TD
 
 | Package | Capabilities | Role |
 | --- | --- | --- |
-| `content` | none | The game as typed data: the zone, items, plants, crops, recipes, skills, villagers, quests. Enums with exhaustive `match`es; no behaviour. |
+| `content` | none | The game as typed data: places and their zones, items, plants, crops, rocks, recipes and their stations, skills, villagers, quests. Enums with exhaustive `match`es; no behaviour. |
 | `sim` | none | The world and its tick. Integers only, no clock, no randomness but the seed (ADR 4). |
 | `i18n` | none | Languages and texts; a missing text does not compile (ADR 5). |
 | `persistence` | none | Settings and the saved game as versioned JSON text, and how every older version is read. |
 | `render` | none | Meshes, shaders, paper and frames as `BWGL` command bytes (ADR 2, ADR 3). |
 | `ui` | none | Pure input state machines, the HUD and its panels as blood-web views. |
-| `app` | none | The island: frame loop, pacing, camera, acting, saving, settings, the goal's pointer. |
+| `app` | none | The island: frame loop, pacing, camera, acting, saving, settings, the goal's pointer, and sound (synthesis and the mixer). |
 | `site` | `Fs`, `Stdio`, `Env` | Native program that assembles the static site. |
 | `tools` | `Process`, `Fs`, `Stdio`, `Env`, `Clock`, `Net`, `Random`, `Scheduler` | Native program: build, verification, browser suites, reference pictures (ADR 6). |
 
@@ -63,16 +63,45 @@ graph LR
     target --> offer --> command --> apply --> events
 ```
 
-- A **target** is a plant, a plot, the workbench, a villager or the easel. What the
-  goal points at wins if it is within reach; otherwise the nearest does.
+- A **target** is a plant, a plot, a workbench, a stove, a villager, an easel, a
+  signpost, a shoal, a rock or a cell of the yard. What the goal points at wins if it
+  is within reach; otherwise the nearest does.
 - An **offer** is what the action button would do, or nothing. The app turns it into
   the button's label.
 - A **command** is applied to the world and answers with **events** (gained, sown,
   learned, quest finished, restored...) or one **refusal** with its reason. The app
   turns events into notices; nothing in the simulation knows a language.
 - **The goal** (`sim/goal.blood`) is computed from the world: the quest to serve, what
-  to do for it and where. The HUD's pointer, the beacon and the test that plays the
-  game all read it.
+  to do for it, in which place, and where to walk to now. When what is to be done is in
+  another place, that is the signpost on the shortest way there. The HUD's pointer, the
+  beacon and the test that plays the game all read it.
+
+## Places
+
+The world holds one place in full, the one the traveller is in: its zone, terrain,
+trees, solids, plants, shoals, rocks, stage. For every other place it keeps a page
+(`sim.Away`): the stage, when it was restored, and when each plant, shoal and rock is
+ready again. Where things stand is not kept: it grows again from the place's seed on
+arrival (`sim/travel.blood`). What goes with the traveller (the bag, tools, recipes,
+skills, quests, villagers' friendship, the garden, the house and its yard) is not part
+of any place.
+
+A way between two places waits for one place to be inked, the same in both directions,
+so nobody can be shut in. Content tests check that every signpost has one leading back,
+that every place can be reached from the Meadow, and that no way waits for a place that
+lies beyond it.
+
+The renderer uploads what is the same everywhere once (programs, paper, people, trees,
+plants, rocks, furniture) and, on arrival, only the place: its ground, props, water,
+and where its trees, plants and rocks stand.
+
+## Sound
+
+`app/synth.blood` builds each effect's samples from gliding sines and filtered noise;
+`app/sound.blood` says which effect answers which event and owns the mixer, which sends
+an effect's samples to the browser the first time it is played and nothing before the
+first touch (ADR 8). The island hands the mixer's batch to `Cmds.audio` at the end of
+every message.
 
 ## One frame
 
@@ -102,8 +131,9 @@ read, and never over a save or settings written by a later version of the game.
 
 ## Saves
 
-The saved game is one JSON object with a `version`. `persistence/save.blood` writes the
-current version and reads every version since the first: each version's fields are read
+The saved game is one JSON object with a `version` (9 at the end of milestone 2).
+`persistence/save.blood` writes the current version and reads every version since the
+first: each version's fields are read
 only from that version on, and an older save gets a stated default for what it lacks (a
 save from before quests loads as a painted meadow, which is what it was). Each version
 has a stored example in the tests that must keep loading. To change the format: raise
@@ -130,12 +160,15 @@ keeps walking. The stick itself is drawn by the ink pass, so it is inked like th
 
 | Thing | Size |
 | --- | --- |
-| Meadow | 96 m square, 64 by 64 cells of 1.5 m; walkable radius 40 m |
-| Ground mesh | 8 192 triangles |
-| Trees | 70, of three species, one instanced draw per species |
-| Forage plants | 72, of six kinds, two instanced draws per kind (standing and picked) |
-| Garden | six plots; each crop stage is a mesh |
-| People | the traveller and two villagers, five rigid parts each |
+| The Meadow | 96 m square, 64 by 64 cells of 1.5 m; walkable radius 40 m; 70 trees, 72 plants |
+| Hollow | 72 m square, 48 by 48 cells; 30 trees, 40 plants |
+| Mill Brook | 84 m square, 56 by 56 cells; 34 trees, 40 plants; a pond 17 m across with 9 shoals |
+| Quarry Ridge | 72 m square, 48 by 48 cells; 16 trees, 24 plants, 30 rocks |
+| Ground mesh | two triangles per cell: 4 608 to 8 192 |
+| Trees, plants, rocks | one mesh per kind, drawn instanced; plants and rocks as two draws each (what stays, what is taken) |
+| Garden and yard | six plots, each crop stage a mesh; fifteen cells, each piece of furniture a mesh |
+| People | the traveller and five villagers, five rigid parts each; only those of the place are drawn |
+| Content | 39 items, 22 recipes, 32 quests, 6 skills |
 | Time | 30 ticks a second; a day of the valley is 18 000 ticks, ten minutes |
 
 Triangles per frame were about 46 000 per geometry pass in milestone 0 and have not
@@ -148,8 +181,8 @@ been counted since.
 | Unit tests | each package does what its documentation says | `packages/*/*_tests.blood` |
 | Property tests | for random input: neither the traveller nor a villager ever ends in a trunk or outside the zone; the same intents replay to the same world; a crop never loses or skips a stage; friendship never goes down; the goal always leads somewhere inside the zone; any played game saves and loads to the same game; random text is never read as settings or as a save. 8 seeds in `blood test`, 200 in `verify` | tests that take `(seed, mut random: std.Tape)` |
 | Content tests | nothing is asked to be made before an earlier quest has taught it; no quest waits on itself or in a circle; a quest that needs a can or a recipe hands it over; no recipe needs what it makes; every villager is somewhere in the clearing at every hour | `packages/content/zone_tests.blood` |
-| The test player | walks to where the goal points and does what it says, and nothing else: it finishes all ten quests and paints the meadow, also after throwing its bag away twice, and after skipping the introduction | `packages/sim/quests_tests.blood` |
+| The test player | walks to where the goal points and does what it says, and nothing else, travelling, fishing, mining, cooking and furnishing as it goes: it finishes all 32 quests and paints the four places, also after throwing its bag away twice, and after skipping the introduction | `packages/sim/quests_tests.blood` |
 | Saved examples | a stored save of every version still loads | `packages/persistence/save_tests.blood` |
 | Wire parity | our command encoder produces the bytes blood-web's does | `packages/render/gl_tests.blood` |
-| Browser suites | the built site in headless Chromium at 390 by 844 with touch: mounts, draws, tests depth, walks, forages, farms, crafts, talks and gives, hands in a quest, inks the meadow, saves and reloads, changes every setting, follows the browser's language, fits the viewport, stays within its script budget, logs no error | `packages/tools/suite.blood`, `suite_play.blood` |
+| Browser suites | the built site in headless Chromium at 390 by 844 with touch: mounts, draws, tests depth, walks, forages, farms, crafts, talks and gives, hands in a quest, inks the meadow, follows a signpost and reads the map, fishes, mines, cooks, furnishes and undoes, hears a press reach the audio adapter, saves and reloads, changes every setting, follows the browser's language, fits the viewport, stays within its script budget, logs no error | `packages/tools/suite.blood`, `suite_play.blood` |
 | Size budget | what a first visit downloads, after gzip | `packages/tools/budget.blood` |

@@ -16,17 +16,18 @@ Play the current build: https://eno33.github.io/inkvale/
 
 ## Status
 
-Milestone 1, the first playable slice, is built and waits for the owner's feedback: one
-meadow that starts as a pencil sketch, two villagers with schedules, talk, gifts and
-friendship, foraging, farming and crafting, a watering can to upgrade, ten quests with
-a journal and a goal that always says where to go, the meadow inked and then painted
-at the easel, saves with export and import, French and English. See
-[the roadmap](docs/ROADMAP.md).
+Milestones 1 and 2 are built. The valley has four places joined by signposts (the
+Meadow, Hollow, Mill Brook, Quarry Ridge), each restored from pencil to ink to paint at
+its own easel; five villagers with their days, tastes and quests; foraging, farming,
+fishing, mining, crafting and cooking; tools that gain abilities; a house to repair and
+a yard to furnish; 32 quests with a journal, a map and a goal that always says where to
+go; sound made by code; saves with export and import; French and English. Milestone 3
+is next. See [the roadmap](docs/ROADMAP.md).
 
 It needs Safari 16.4 or later on iPhone, or a current Chrome or Firefox. It is tested
-in headless Chromium on every change. The owner played the milestone 0 build in Safari
-on an iPhone at 60 frames per second; nothing added since has been seen on a device.
-See [what has not been verified](docs/ROADMAP.md#not-yet-verified-1).
+in headless Chromium on every change. The owner played milestones 0 and 1 on an iPhone;
+nothing of milestone 2 has been seen on a device yet. See
+[what has not been verified](docs/ROADMAP.md#not-yet-verified-2).
 
 ## Working on it
 
