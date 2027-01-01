@@ -25,6 +25,8 @@ priv fn french(text: Text) -> str {
             .Chamomile => "Cueillir de la camomille",
             .Chestnuts => "Ramasser des châtaignes",
             .Rosehips => "Cueillir des baies d'églantier",
+            .AppleTree => "Cueillir des pommes",
+            .PearTree => "Cueillir des poires",
         },
         .Sow => "Semer",
         .Water => "Arroser",

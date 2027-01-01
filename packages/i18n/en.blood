@@ -24,6 +24,8 @@ priv fn english(text: Text) -> str {
             .Chamomile => "Pick chamomile",
             .Chestnuts => "Gather chestnuts",
             .Rosehips => "Pick rosehips",
+            .AppleTree => "Pick apples",
+            .PearTree => "Pick pears",
         },
         .Sow => "Sow seeds",
         .Water => "Water",

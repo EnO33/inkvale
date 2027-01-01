@@ -69,10 +69,16 @@ pub enum Quest {
     RoofAgain
     SomewhereToSit
     HomeNotHouse
+    OrchardWelcome
+    Windfalls
+    CratesForPell
+    SweetTooth
+    OrchardInk
+    OrchardPaint
 }
 
 /// Every quest. A villager offers theirs in this order.
-pub const QUESTS: [Quest; 32] = [
+pub const QUESTS: [Quest; 38] = [
     .FirstLines, .MeadowGives, .SteadyHand, .InkSurvey, .ColourReturns, .PosyDesk,
     .SeedsRemember, .WaterMorning, .BetterCan, .PeasPot,
     .HollowWelcome, .TrueBlue, .HollowInk, .HollowPaint,
@@ -80,6 +86,7 @@ pub const QUESTS: [Quest; 32] = [
     .RidgeWelcome, .GoodStone, .LongerReach, .GotAway, .FollowVein, .RidgeInk, .RidgePaint,
     .SomethingWarm, .GardenTable, .ProperSupper,
     .RoofAgain, .SomewhereToSit, .HomeNotHouse,
+    .OrchardWelcome, .Windfalls, .CratesForPell, .SweetTooth, .OrchardInk, .OrchardPaint,
 ]
 
 pub fn Quest.index(quest: Quest) -> u64 {
@@ -116,6 +123,12 @@ pub fn Quest.index(quest: Quest) -> u64 {
         .RoofAgain => 29,
         .SomewhereToSit => 30,
         .HomeNotHouse => 31,
+        .OrchardWelcome => 32,
+        .Windfalls => 33,
+        .CratesForPell => 34,
+        .SweetTooth => 35,
+        .OrchardInk => 36,
+        .OrchardPaint => 37,
     }
 }
 
@@ -154,6 +167,12 @@ pub fn Quest.key(quest: Quest) -> str {
         .RoofAgain => "roof-again",
         .SomewhereToSit => "somewhere-to-sit",
         .HomeNotHouse => "home-not-house",
+        .OrchardWelcome => "orchard-welcome",
+        .Windfalls => "windfalls",
+        .CratesForPell => "crates-for-pell",
+        .SweetTooth => "sweet-tooth",
+        .OrchardInk => "orchard-ink",
+        .OrchardPaint => "orchard-paint",
     }
 }
 
@@ -165,6 +184,7 @@ pub fn Quest.giver(quest: Quest) -> Who {
         .HollowWelcome | .TrueBlue | .HollowInk | .HollowPaint | .SomethingWarm | .HomeNotHouse => .Sidonie,
         .StillWater | .FirstCatch | .TroutSupper | .BrookInk | .BrookPaint | .GotAway | .ProperSupper => .Tomas,
         .RidgeWelcome | .GoodStone | .LongerReach | .FollowVein | .RidgeInk | .RidgePaint | .RoofAgain | .SomewhereToSit => .Ilse,
+        .OrchardWelcome | .Windfalls | .CratesForPell | .SweetTooth | .OrchardInk | .OrchardPaint => .Pell,
     }
 }
 
@@ -211,6 +231,15 @@ pub fn Quest.after(quest: Quest) -> Vec<Quest> {
         .SomewhereToSit => [.RoofAgain],
         // The rug takes the blue, and the pot clay.
         .HomeNotHouse => [.SomewhereToSit, .TrueBlue],
+        // The way to the Old Orchard opens when Mill Brook is inked.
+        .OrchardWelcome => [.BrookInk],
+        .Windfalls => [.OrchardWelcome],
+        // A crate is planks and twine: the toolmaker teaches planks.
+        .CratesForPell => [.Windfalls, .LongerReach],
+        // The stove is in Hollow, and someone has to have shown how it works.
+        .SweetTooth => [.Windfalls, .SomethingWarm],
+        .OrchardInk => [.Windfalls],
+        .OrchardPaint => [.OrchardInk],
     }
 }
 
@@ -290,6 +319,12 @@ pub fn Quest.asks(quest: Quest) -> Vec<Ask> {
         .RoofAgain => [.Bring { item: .Plank, count: 6u32 }, .Bring { item: .Stone, count: 4u32 }],
         .SomewhereToSit => [.Furnished(1u32)],
         .HomeNotHouse => [.Furnished(4u32)],
+        .OrchardWelcome => [],
+        .Windfalls => [.Bring { item: .Apple, count: 4u32 }, .Bring { item: .Pear, count: 2u32 }],
+        .CratesForPell => [.Bring { item: .Crate, count: 2u32 }],
+        .SweetTooth => [.Bring { item: .BakedApple, count: 1u32 }],
+        .OrchardInk => [.Drawn { place: .OldOrchard, stage: .Ink }],
+        .OrchardPaint => [.Drawn { place: .OldOrchard, stage: .Paint }],
     }
 }
 
@@ -307,6 +342,8 @@ pub fn Quest.hands_over(quest: Quest) -> Vec<Grant> {
         .HomeNotHouse => [.Teach(.Rug), .Teach(.FlowerPot)],
         .PosyDesk => [.Teach(.Posy)],
         .BetterCan => [.Teach(.CanRose)],
+        .CratesForPell => [.Teach(.Crate)],
+        .SweetTooth => [.Teach(.BakedApple)],
         _ => [],
     }
 }
@@ -346,6 +383,12 @@ pub fn Quest.rewards(quest: Quest) -> Vec<Grant> {
         .RoofAgain => [.House, .Friendship(15u32)],
         .SomewhereToSit => [.Teach(.Table), .Teach(.Shelf), .Friendship(5u32)],
         .HomeNotHouse => [.Teach(.Lantern), .Friendship(20u32)],
+        .OrchardWelcome => [.Friendship(5u32)],
+        .Windfalls => [.Friendship(5u32)],
+        .CratesForPell => [.Items { item: .Apple, count: 4u32 }, .Friendship(10u32)],
+        .SweetTooth => [.Teach(.PearCompote), .Friendship(10u32)],
+        .OrchardInk => [.Friendship(10u32)],
+        .OrchardPaint => [.Friendship(20u32)],
     }
 }
 

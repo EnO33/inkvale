@@ -462,3 +462,40 @@ pub fn test_furnishing(mut b: Browser, mut r: Report, site: str)
     r.check(true, "furniture is placed, undone and offered again by touch")
     r.phase("furnishing")
 }
+
+/// A saved game in which the traveller stands under an apple tree of the Old Orchard,
+/// every quest finished and every place painted.
+priv fn game_in_the_orchard() -> str {
+    let world = inkvale.sim.World.new()
+    world.tick = RESTORED_LONG_AGO
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    world.settle_in(.OldOrchard, inkvale.sim.Player {})
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].plant != .AppleTree { continue }
+        // Closer to the trunk than any wild plant grows, so the tree is what is offered.
+        world.put_player(inkvale.sim.Player { x: world.nodes[i].x, z: world.nodes[i].z - 560i32 })
+        break
+    }
+    inkvale.persistence.encode_world(world)
+}
+
+/// The orchard by touch: an apple is picked from under its tree, and the tree is
+/// then bare.
+pub fn test_orchard(mut b: Browser, mut r: Report, site: str)
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.goto("${site}/no-such-page")?
+    let _ = b.eval("localStorage.clear(); localStorage.setItem(\"inkvale.save\", ${quoted(game_in_the_orchard())})")?
+    open_game(mut b, site)?
+    b.wait_for(hud_says("Pick apples"), 10000, "the apple tree beside the traveller is offered")?
+    press(mut b, "act")?
+    b.wait_for("(${STORED_GAME}).includes('\"apple\":1')", 8000, "the apple is in the bag and saved")?
+    r.check(b.holds(hud_says("+1 apple"))?, "the apple is announced")
+    r.check(!b.holds(hud_says("Pick apples"))?, "a tree that was picked is no longer offered")
+    press(mut b, "open-map")?
+    r.check(b.holds(hud_says("The Old Orchard"))?, "the map lists the Old Orchard")
+    press(mut b, "panel__close")?
+    b.screenshot("target/orchard.png")?
+    r.phase("orchard")
+}

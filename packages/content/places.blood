@@ -8,9 +8,10 @@ pub enum Place {
     Hollow
     MillBrook
     QuarryRidge
+    OldOrchard
 }
 
-pub const PLACES: [Place; 4] = [.Meadow, .Hollow, .MillBrook, .QuarryRidge]
+pub const PLACES: [Place; 5] = [.Meadow, .Hollow, .MillBrook, .QuarryRidge, .OldOrchard]
 
 /// The place's position in `PLACES`.
 pub fn Place.index(place: Place) -> u64 {
@@ -19,6 +20,7 @@ pub fn Place.index(place: Place) -> u64 {
         .Hollow => 1,
         .MillBrook => 2,
         .QuarryRidge => 3,
+        .OldOrchard => 4,
     }
 }
 
@@ -29,6 +31,7 @@ pub fn Place.key(place: Place) -> str {
         .Hollow => "hollow",
         .MillBrook => "mill-brook",
         .QuarryRidge => "quarry-ridge",
+        .OldOrchard => "old-orchard",
     }
 }
 
@@ -125,7 +128,10 @@ pub fn Place.zone(place: Place) -> Zone {
             bench: .None,
             stove: .None,
             garden: .None,
-            exits: [Exit { to: .Hollow, at: Spot { x: -2600i32, z: -7200i32 }, needs: .Hollow }],
+            exits: [
+                Exit { to: .Hollow, at: Spot { x: -2600i32, z: -7200i32 }, needs: .Hollow },
+                Exit { to: .OldOrchard, at: Spot { x: -11800i32, z: 1600i32 }, needs: .MillBrook },
+            ],
             fixtures: [Fixed { what: .Mill, at: Spot { x: 11200i32, z: 1200i32 } }],
             pond: .Some(Pond { at: Spot { x: 0i32, z: 7200i32 }, radius_mm: 8600i32, depth_mm: 2200i32, wade_mm: 6400i32 }),
             yard: .None,
@@ -157,6 +163,33 @@ pub fn Place.zone(place: Place) -> Zone {
             yard: .None,
             rocks: 30u32,
             rock_gap_mm: 3400i32,
+        },
+        // Rows of old fruit trees on a gentle slope, long grass between them.
+        .OldOrchard => Zone {
+            seed: 20270505u64,
+            cells: 48u32,
+            cell_mm: 1500i32,
+            relief_mm: 3000i32,
+            clearing_mm: 12000i32,
+            walk_mm: 30000i32,
+            ground: .Grass,
+            trees: 30u32,
+            tree_gap_mm: 4400i32,
+            tree_kinds: [.Oak, .Birch],
+            plants: 40u32,
+            plant_gap_mm: 2400i32,
+            plant_kinds: [.Sunbells, .MintPatch, .Bramble, .TwigPile],
+            easel: Spot { x: -6200i32, z: -3400i32 },
+            bench: .None,
+            stove: .None,
+            garden: .None,
+            exits: [Exit { to: .MillBrook, at: Spot { x: 8200i32, z: -5200i32 }, needs: .MillBrook }],
+            fixtures: [Fixed { what: .Hives, at: Spot { x: -7600i32, z: 4800i32 } }],
+            pond: .None,
+            yard: .None,
+            rocks: 0u32,
+            rock_gap_mm: 3000i32,
+            grove: .Some(Spot { x: 800i32, z: 2600i32 }),
         },
     }
 }
@@ -205,7 +238,7 @@ pub fn Place.cost(place: Place, stage: Stage) -> Vec<Need> {
         .Pencil => [],
         .Ink => match place {
             .Meadow => [Need { item: .Ink, count: 2u32 }],
-            .Hollow | .MillBrook | .QuarryRidge => [Need { item: .Ink, count: 3u32 }],
+            .Hollow | .MillBrook | .QuarryRidge | .OldOrchard => [Need { item: .Ink, count: 3u32 }],
         },
         .Paint => match place {
             .Meadow => [
@@ -227,6 +260,11 @@ pub fn Place.cost(place: Place, stage: Stage) -> Vec<Need> {
                 Need { item: .RedPigment, count: 1u32 },
                 Need { item: .GreenPigment, count: 1u32 },
             ],
+            .OldOrchard => [
+                Need { item: .RedPigment, count: 2u32 },
+                Need { item: .GreenPigment, count: 1u32 },
+                Need { item: .YellowPigment, count: 1u32 },
+            ],
         },
     }
 }
@@ -244,9 +282,9 @@ pub fn Item.swims_in(fish: Item) -> Option<Place> {
 
 /// A place where a kind of wild plant grows, if any does: `near` when it grows there.
 pub fn Plant.grows_in(plant: Plant, near: Place) -> Option<Place> {
-    if near.zone().plant_kinds.contains(plant) { return .Some(near) }
+    if near.zone().grows(plant) { return .Some(near) }
     for place in PLACES {
-        if place.zone().plant_kinds.contains(plant) { return .Some(place) }
+        if place.zone().grows(plant) { return .Some(place) }
     }
     .None
 }

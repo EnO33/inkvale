@@ -99,6 +99,28 @@ priv fn lantern() -> Mesh {
     m
 }
 
+/// A slatted crate: four corner posts, two slats a side, and a slatted floor.
+priv fn crate() -> Mesh {
+    let m = Mesh.new()
+    let slat = Paint { color: PINE, ink: INK_FURNITURE }
+    let post = Paint { color: OAK, ink: INK_TRIM }
+    for x in [-0.27f32, 0.27f32] {
+        for z in [-0.19f32, 0.19f32] {
+            m.slab(rgb(0.02, 0.17, 0.02), set(x, 0.17, z), post)
+        }
+    }
+    for high in [0.1f32, 0.26f32] {
+        for z in [-0.205f32, 0.205f32] {
+            m.slab(rgb(0.29, 0.045, 0.01), set(0.0, high, z), slat)
+        }
+        for x in [-0.285f32, 0.285f32] {
+            m.slab(rgb(0.01, 0.045, 0.2), set(x, high, 0.0), slat)
+        }
+    }
+    m.slab(rgb(0.28, 0.01, 0.2), set(0.0, 0.03, 0.0), slat)
+    m
+}
+
 /// The kinds of furniture, in the order their meshes are kept in.
 pub fn furniture_kinds() -> Vec<inkvale.content.Item> {
     let kinds: Vec<inkvale.content.Item> = []
@@ -117,6 +139,7 @@ pub fn furniture_mesh(item: inkvale.content.Item) -> Mesh {
         .FlowerPot => flower_pot(),
         .Rug => rug(),
         .Lantern => lantern(),
+        .Crate => crate(),
         _ => Mesh.new(),
     }
 }

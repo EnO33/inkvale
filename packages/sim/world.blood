@@ -186,6 +186,7 @@ priv fn solids_of(zone: inkvale.content.Zone, trees: Vec<Tree>) -> Vec<Solid> {
     if zone.stove is .Some(stove) { solids.push(Solid { x: stove.x, z: stove.z, radius: PROP_RADIUS_MM }) }
     for exit in zone.exits { solids.push(Solid { x: exit.at.x, z: exit.at.z, radius: POST_RADIUS_MM }) }
     for fixed in zone.fixtures { solids.push(Solid { x: fixed.at.x, z: fixed.at.z, radius: fixed.what.radius_mm() }) }
+    for tree in zone.fruiters() { solids.push(Solid { x: tree.at.x, z: tree.at.z, radius: inkvale.content.GROVE_TRUNK_MM }) }
     // The deep water of a pond: the traveller wades in as far as its edge.
     if zone.pond is .Some(pond) { solids.push(Solid { x: pond.at.x, z: pond.at.z, radius: pond.wade_mm - PLAYER_RADIUS_MM }) }
     solids

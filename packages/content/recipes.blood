@@ -25,12 +25,16 @@ pub enum Recipe {
     FlowerPot
     Rug
     Lantern
+    BakedApple
+    PearCompote
+    Crate
 }
 
-pub const RECIPES: [Recipe; 22] = [
+pub const RECIPES: [Recipe; 25] = [
     .Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .CanRose, .BluePigment, .Plank, .OchrePigment,
     .MintTea, .BerryJam, .RadishSalad, .PeaSoup, .GrilledTrout, .CarpStew,
     .Stool, .Table, .Shelf, .FlowerPot, .Rug, .Lantern,
+    .BakedApple, .PearCompote, .Crate,
 ]
 
 /// Where something is made.
@@ -44,7 +48,7 @@ pub enum Station {
 
 pub fn Recipe.station(recipe: Recipe) -> Station {
     match recipe {
-        .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew => .Stove,
+        .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew | .BakedApple | .PearCompote => .Stove,
         _ => .Bench,
     }
 }
@@ -89,6 +93,9 @@ pub fn Recipe.index(recipe: Recipe) -> u64 {
         .FlowerPot => 19,
         .Rug => 20,
         .Lantern => 21,
+        .BakedApple => 22,
+        .PearCompote => 23,
+        .Crate => 24,
     }
 }
 
@@ -116,6 +123,9 @@ pub fn Recipe.makes(recipe: Recipe) -> Product {
         .FlowerPot => .Made(.FlowerPot),
         .Rug => .Made(.Rug),
         .Lantern => .Made(.Lantern),
+        .BakedApple => .Made(.BakedApple),
+        .PearCompote => .Made(.PearCompote),
+        .Crate => .Made(.Crate),
     }
 }
 
@@ -143,6 +153,9 @@ pub fn Recipe.needs(recipe: Recipe) -> Vec<Need> {
         .FlowerPot => [Need { item: .Clay, count: 2u32 }, Need { item: .Sunbell, count: 1u32 }],
         .Rug => [Need { item: .Reed, count: 4u32 }, Need { item: .BluePigment, count: 1u32 }],
         .Lantern => [Need { item: .Copper, count: 1u32 }, Need { item: .Quartz, count: 1u32 }],
+        .BakedApple => [Need { item: .Apple, count: 2u32 }, Need { item: .Berry, count: 1u32 }],
+        .PearCompote => [Need { item: .Pear, count: 2u32 }, Need { item: .Mint, count: 1u32 }],
+        .Crate => [Need { item: .Plank, count: 2u32 }, Need { item: .Twine, count: 1u32 }],
     }
 }
 
@@ -171,6 +184,9 @@ pub fn Recipe.key(recipe: Recipe) -> str {
         .FlowerPot => "flower-pot",
         .Rug => "rug",
         .Lantern => "lantern",
+        .BakedApple => "baked-apple",
+        .PearCompote => "pear-compote",
+        .Crate => "crate",
     }
 }
 

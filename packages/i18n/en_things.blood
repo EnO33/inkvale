@@ -8,6 +8,7 @@ priv fn english_place(place: inkvale.content.Place) -> str {
         .Hollow => "Hollow",
         .MillBrook => "Mill Brook",
         .QuarryRidge => "Quarry Ridge",
+        .OldOrchard => "The Old Orchard",
     }
 }
 
@@ -17,6 +18,7 @@ priv fn english_place_in_sentence(place: inkvale.content.Place) -> str {
         .Hollow => "Hollow",
         .MillBrook => "Mill Brook",
         .QuarryRidge => "Quarry Ridge",
+        .OldOrchard => "the Old Orchard",
     }
 }
 
@@ -101,6 +103,11 @@ priv fn english_item(item: inkvale.content.Item, plural: bool) -> str {
         .Perch => "sun perch",
         .Tench => "amber tench",
         .Pike => "ice pike",
+        .Apple => if plural { "apples" } else { "apple" },
+        .Pear => if plural { "pears" } else { "pear" },
+        .BakedApple => if plural { "baked apples" } else { "baked apple" },
+        .PearCompote => if plural { "pots of pear compote" } else { "pot of pear compote" },
+        .Crate => if plural { "crates" } else { "crate" },
     }
 }
 
@@ -148,6 +155,9 @@ priv fn english_made(recipe: inkvale.content.Recipe) -> str {
         .FlowerPot => "a flower pot",
         .Rug => "a rug",
         .Lantern => "a lantern",
+        .BakedApple => "a baked apple",
+        .PearCompote => "pear compote",
+        .Crate => "a crate",
     }
 }
 

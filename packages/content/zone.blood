@@ -33,6 +33,8 @@ pub enum Fixture {
     Mill
     /// The toolmaker's forge.
     Forge
+    /// The orchard keeper's beehives.
+    Hives
 }
 
 /// The radius of the circle a fixture keeps clear of feet.
@@ -42,6 +44,7 @@ pub fn Fixture.radius_mm(fixture: Fixture) -> i32 {
         .Racks => 1000i32,
         .Mill => 2900i32,
         .Forge => 1900i32,
+        .Hives => 1000i32,
     }
 }
 
@@ -177,6 +180,8 @@ pub struct Zone {
     /// Rocks to mine, and the smallest distance between two of them.
     pub rocks: u32
     pub rock_gap_mm: i32
+    /// The middle of the place's grove of fruit trees, if it has one.
+    pub grove: Option<Spot> = .None
 }
 
 /// The height of the flat clearing in the middle of a zone.
@@ -240,6 +245,41 @@ pub fn Zone.station(z: Zone, station: Station) -> Option<Spot> {
     }
 }
 
+/// A grove is rows of fruit trees this far apart; apples and pears take turns by row.
+pub const GROVE_ROWS: u32 = 3u32
+pub const GROVE_COLUMNS: u32 = 4u32
+pub const GROVE_PITCH_MM: i32 = 3600i32
+/// How wide a fruit tree's trunk is to feet.
+pub const GROVE_TRUNK_MM: i32 = 280i32
+
+/// A tree of a grove: where it stands and what it bears.
+@derive(Copy, Eq, Show)
+pub struct Fruiter {
+    pub at: Spot
+    pub plant: Plant
+}
+
+/// The fruit trees of the zone's grove, row by row; none where there is no grove.
+pub fn Zone.fruiters(z: Zone) -> Vec<Fruiter> {
+    let trees: Vec<Fruiter> = []
+    let .Some(grove) = z.grove else { return trees }
+    for row in 0..GROVE_ROWS {
+        for column in 0..GROVE_COLUMNS {
+            let at = Spot {
+                x: grove.x + (column.to_i32() * 2i32 - (GROVE_COLUMNS.to_i32() - 1i32)) * GROVE_PITCH_MM / 2i32,
+                z: grove.z + (row.to_i32() * 2i32 - (GROVE_ROWS.to_i32() - 1i32)) * GROVE_PITCH_MM / 2i32,
+            }
+            trees.push(Fruiter { at, plant: if row % 2u32 == 0u32 { .AppleTree } else { .PearTree } })
+        }
+    }
+    trees
+}
+
+/// Whether a plant grows in the zone: scattered wild, or on the trees of its grove.
+pub fn Zone.grows(z: Zone, plant: Plant) -> bool {
+    z.plant_kinds.contains(plant) || (z.grove.is_some() && plant.on_tree())
+}
+
 /// The middle of each plot of the garden, row by row; none in a place without a garden.
 pub fn Zone.plot_spots(z: Zone) -> Vec<Spot> {
     let spots: Vec<Spot> = []
@@ -274,6 +314,7 @@ pub fn Zone.problems(z: Zone) -> Vec<str> {
     }
     let placed = z.props()
     for spot in z.plot_spots() { placed.push(spot) }
+    for tree in z.fruiters() { placed.push(tree.at) }
     for spot in placed {
         let from_centre_sq = spot.x.to_i64() * spot.x.to_i64() + spot.z.to_i64() * spot.z.to_i64()
         if from_centre_sq >= z.clearing_mm.to_i64() * z.clearing_mm.to_i64() { found.push("props, signposts and the garden lie in the clearing") }

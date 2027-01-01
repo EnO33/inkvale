@@ -272,6 +272,42 @@ A test player who only follows the goal finishes all 32 quests and paints the fo
 places in about 42 minutes of play, a little over four days of the valley (measured
 once, on 2027-01-01).
 
+## The milestone 3 slice
+
+Milestone 3 is the rest of the year and the rest of the valley. This section grows
+with it; the roadmap lists what is built.
+
+**The hours.** The sun crosses the sky from six to eight in the evening, the moon
+through the night; shadows turn with them. Nothing waits for an hour and nothing is
+closed at night: the clock is there to be looked at.
+
+**The weather.** Each day is clear, rainy or misty, the same days in every game. Rain
+waters the garden and halves the wait for a bite; mist only changes the view. In
+winter the rain is snow, which waters nothing. No weather takes anything away.
+
+**The seasons.** Four seasons of four days each (forty minutes of play), beginning
+in spring. Each repaints what grows, and each has a wild plant and a fish that are
+only there then: wild garlic and spring dace, chamomile and sun perch, chestnuts
+and amber tench, rosehips and ice pike. They are for gifts and, later, for the
+sketchbook. Nothing a quest asks for, a recipe uses or a place costs keeps to one
+season, so the story can be played through at any time of year.
+
+**The Old Orchard.** The fifth place, reached from Mill Brook once the brook is
+inked: twelve fruit trees in three rows, apples and pears by turns, and Pell, who
+keeps them and their bees. Fruit is picked from under the tree like any wild plant
+and hangs again a day later; a tree is a trunk to walk round.
+
+| Quest | Asks | Gives |
+| --- | --- | --- |
+| Under the old trees | meet Pell | friendship |
+| Two hands short | 4 apples, 2 pears | friendship |
+| Crates for the harvest | 2 crates (taught at the start) | 4 apples |
+| A sweet tooth | a baked apple (taught at the start) | the recipe for pear compote |
+| Every branch in its place | ink the orchard | friendship |
+| The colours of the orchard | paint the orchard | friendship |
+
+A crate is also a piece of furniture for the yard.
+
 ## What the game never does
 
 - No purchases of any kind.

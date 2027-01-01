@@ -113,8 +113,28 @@ ink pass that turns washes and depth into the drawing. The look lives in
 | ![Hollow painted](shots/m2-hollow-paint.jpg) | ![Mill Brook painted](shots/m2-brook-paint.jpg) | ![Quarry Ridge painted](shots/m2-ridge-paint.jpg) |
 | Trodden earth and pale cobbles, grass at the ragged edge. Warm. | Water: pale at the banks, deep in the middle, glints left as bare paper, an ink line at the shore (ADR 7). | Pale rock stained with rust, scree on the slopes, grass only in the hollows. |
 
+| The Old Orchard, sketched | The Old Orchard, painted |
+| --- | --- |
+| ![The Old Orchard in pencil](shots/m3-orchard-pencil.jpg) | ![The Old Orchard painted](shots/m3-orchard-paint.jpg) |
+
+The Old Orchard is order in a valley of scattered things: round crowns in rows on bare
+trunks, high enough that the traveller is seen beneath them, red and yellow fruit as
+the only strong colour.
+
 Each place has one idea of colour, so that arriving somewhere is seen at once even in
-ink: the Meadow is green, Hollow earth, Mill Brook blue, the Ridge stone and rust.
+ink: the Meadow is green, Hollow earth, Mill Brook blue, the Ridge stone and rust,
+the Orchard the red of its apples.
+
+**The hours, the weather, the seasons.** They change the light and the washes, never
+the line: ink and paper are the same at midnight, in the rain and under snow.
+
+| Dusk | Night | Rain | Mist |
+| --- | --- | --- | --- |
+| ![Dusk](shots/m3-dusk.jpg) | ![Night](shots/m3-night.jpg) | ![Rain](shots/m3-rain.jpg) | ![Mist](shots/m3-mist.jpg) |
+
+| Spring | Summer | Autumn | Winter |
+| --- | --- | --- | --- |
+| ![Spring](shots/m3-spring.jpg) | ![Summer](shots/m3-summer.jpg) | ![Autumn](shots/m3-autumn.jpg) | ![Winter](shots/m3-winter.jpg) |
 
 **Turning the page.** Arriving in a place, the picture comes up on bare paper in half
 a second. It is the one transition in the game, and it is what a sketchbook does.
