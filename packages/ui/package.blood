@@ -1,0 +1,12 @@
+/// What the player touches and reads: the on-screen stick, the keyboard and the HUD.
+/// Input is pure state machines, so the path from a finger to an intent is tested natively.
+Package {
+    name: "inkvale.ui"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: [
+        Dep { name: "inkvale.i18n" }
+        Dep { name: "web", source: .Git { url: "https://github.com/anomalyco/blood-web.git", rev: "8c85c3e72a82c64792a0ede1a312526b9948f596", path: "pkg/web" } }
+    ]
+}

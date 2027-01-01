@@ -1,0 +1,106 @@
+/// Touch and mouse on the canvas. One finger is a stick that appears where it lands:
+/// drag to walk. Two fingers turn the camera with their midpoint and zoom with their
+/// spread. Distances are CSS pixels.
+namespace inkvale.ui
+
+/// How far the knob travels for a full push.
+pub const STICK_RADIUS: f32 = 46.0
+/// Pushes shorter than this fraction of the radius do not move the character.
+priv const DEAD_ZONE: f32 = 0.12
+/// Camera turn per pixel the midpoint of two fingers travels sideways.
+priv const TURN_PER_PIXEL: f32 = 0.008
+
+@derive(Copy, Eq)
+priv struct Finger {
+    id: i32
+    /// Where the finger landed, or where it was when it became the only one.
+    from_x: f32
+    from_y: f32
+    x: f32
+    y: f32
+}
+
+/// The fingers on the canvas.
+pub struct Pad {
+    priv fingers: Vec<Finger> = []
+}
+
+pub fn Pad.new() -> Pad {
+    Pad {}
+}
+
+/// The on-screen stick: where it is and where its knob has been dragged to.
+@derive(Copy, Eq)
+pub struct Stick {
+    pub x: f32
+    pub y: f32
+    pub knob_x: f32
+    pub knob_y: f32
+}
+
+/// How far the stick is pushed right and up the screen, each in `-1..=1`.
+pub fn Stick.push(s: Stick) -> (f32, f32) {
+    let right = s.knob_x / STICK_RADIUS
+    let up = -s.knob_y / STICK_RADIUS
+    if std.f32.hypot(right, up) < DEAD_ZONE { return (0.0, 0.0) }
+    (right, up)
+}
+
+/// A camera move made with two fingers.
+@derive(Copy, Eq)
+pub struct Orbit {
+    /// Radians to turn the camera by.
+    pub turn: f32 = 0.0
+    /// Factor to multiply the camera's distance by.
+    pub zoom: f32 = 1.0
+}
+
+priv fn Pad.index(p: Pad, id: i32) -> Option<u64> {
+    for i in 0..p.fingers.len() {
+        if p.fingers[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+/// A finger lands. A third finger is ignored.
+pub fn Pad.down(mut p: Pad, id: i32, x: f32, y: f32) {
+    if p.index(id) is .Some(_) || p.fingers.len() >= 2 { return }
+    p.fingers.push(Finger { id, from_x: x, from_y: y, x, y })
+}
+
+/// A finger moves. With two fingers down this is a camera move, which is returned.
+pub fn Pad.moved(mut p: Pad, id: i32, x: f32, y: f32) -> Orbit {
+    let .Some(i) = p.index(id) else { return Orbit {} }
+    let before = p.fingers[i]
+    p.fingers[i] = Finger { x, y, ..before }
+    if p.fingers.len() < 2 { return Orbit {} }
+    let other = p.fingers[1 - i]
+    let spread_before = std.f32.hypot(before.x - other.x, before.y - other.y)
+    let spread = std.f32.hypot(x - other.x, y - other.y)
+    Orbit {
+        turn: (x - before.x) * 0.5 * TURN_PER_PIXEL,
+        zoom: if spread_before > 1.0 && spread > 1.0 { spread_before / spread } else { 1.0 },
+    }
+}
+
+/// A finger lifts. The finger that stays becomes a stick centred where it is now, so
+/// ending a camera move does not send the character running.
+pub fn Pad.up(mut p: Pad, id: i32) {
+    let before = p.fingers.len()
+    p.fingers.retain { finger => finger.id != id }
+    if before == 2 && p.fingers.len() == 1 {
+        let stays = p.fingers[0]
+        p.fingers[0] = Finger { from_x: stays.x, from_y: stays.y, ..stays }
+    }
+}
+
+/// The stick, while exactly one finger is down.
+pub fn Pad.stick(p: Pad) -> Option<Stick> {
+    if p.fingers.len() != 1 { return .None }
+    let finger = p.fingers[0]
+    let dx = finger.x - finger.from_x
+    let dy = finger.y - finger.from_y
+    let pulled = std.f32.hypot(dx, dy)
+    let held = if pulled > STICK_RADIUS { STICK_RADIUS / pulled } else { 1.0 }
+    .Some(Stick { x: finger.from_x, y: finger.from_y, knob_x: dx * held, knob_y: dy * held })
+}

@@ -1,0 +1,53 @@
+/// The HUD: what is drawn over the canvas as ordinary DOM.
+namespace inkvale.ui
+
+/// A button of the HUD was pressed.
+@derive(Copy, Eq, Show)
+pub enum Press {
+    Graphics
+    Language
+    Drawing
+}
+
+/// What the HUD shows.
+@derive(Copy, Eq)
+pub struct Hud {
+    pub lang: inkvale.i18n.Lang
+    pub fps: u32
+    pub high: bool
+    pub stage: inkvale.i18n.Stage
+    /// The player has not moved yet.
+    pub hint: bool
+    pub context_lost: bool
+}
+
+/// The language the language button switches to.
+pub fn other_lang(lang: inkvale.i18n.Lang) -> inkvale.i18n.Lang {
+    match lang {
+        .En => .Fr,
+        .Fr => .En,
+    }
+}
+
+pub fn draw_hud(hud: Hud, mut v: web.View<Press>) {
+    let lang = hud.lang
+    v.cls("div", "hud") { v =>
+        v.cls_text("span", "hud__fps", lang.say(.FrameRate(hud.fps)))
+        v.cls("div", "hud__buttons") { v =>
+            v.button("drawing", lang.say(.Drawing(hud.stage)), .Drawing, class: "hud__button")
+            v.button("graphics", lang.say(.Graphics(hud.high)), .Graphics, class: "hud__button")
+            let other = other_lang(lang)
+            // The name is in the language it offers, so it is marked as that language.
+            v.el("button", key: "language", class: "hud__button", lang: other.code()) { v =>
+                v.attr("type", "button")
+                v.on_click(.Language)
+                v.text(other.own_name())
+            }
+        }
+    }
+    if hud.context_lost {
+        v.cls_text("p", "notice", lang.say(.ContextLost))
+    } else if hud.hint {
+        v.cls_text("p", "notice", lang.say(.WalkHint))
+    }
+}
