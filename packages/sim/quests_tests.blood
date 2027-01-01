@@ -297,3 +297,36 @@ test "a quest of the introduction already under way is finished without taking a
     let _ = world.apply(.SkipIntroduction)
     assert world.progress(.MeadowGives) == .Done && world.bag.count(.Twig) == 2u32
 }
+
+test "a traveller who walks straight on from where the game begins comes within reach of Maren" {
+    let world = World.new(inkvale.content.MEADOW)
+    let met = false
+    for _ in 0..150u32 {
+        world.step(Intent { dz: FULL })
+        if world.target() == .Some(.Villager(.Maren)) {
+            met = true
+            break
+        }
+    }
+    assert met
+}
+
+test "within reach of two things, the action is on the one the goal points at" {
+    let world = World.new(inkvale.content.MEADOW)
+    let _ = world.apply(.SkipIntroduction)
+    world.villagers[inkvale.content.Who.Maren.index()].body = Player { x: world.zone.easel.x - 1300i32, z: world.zone.easel.z - 500i32 }
+    // Nearer to Maren than to the easel, and within reach of both.
+    world.put_player(Player { x: world.zone.easel.x - 1200i32, z: world.zone.easel.z - 1100i32 })
+    let _ = world.apply(.Talk(.Maren))
+    assert world.progress(.InkSurvey) == .Begun
+    world.bag.add(.Ink, 2u32)
+    // The goal is to ink the meadow: the easel is the target although Maren is nearer.
+    assert world.target() == .Some(.Easel)
+    let _ = world.apply(.Restore)
+    // Now the goal is to tell Maren.
+    assert world.target() == .Some(.Villager(.Maren))
+    // With nothing left to follow, the nearest wins again.
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    world.stage = .Paint
+    assert world.goal() == .None && world.target() == .Some(.Villager(.Maren))
+}

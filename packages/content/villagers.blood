@@ -116,10 +116,11 @@ pub struct Stay {
 /// night until the first begins again.
 pub fn Who.day(who: Who) -> Vec<Stay> {
     match who {
-        // At her easel in the morning, out looking at the hills in the afternoon,
-        // back near the easel in the evening.
+        // In front of her easel in the morning, where a traveller who walks straight
+        // on from where the game begins meets her; out looking at the hills in the
+        // afternoon, back near the easel in the evening.
         .Maren => [
-            Stay { from_hour: 6u32, at: Spot { x: 1700i32, z: 4500i32 } },
+            Stay { from_hour: 6u32, at: Spot { x: -700i32, z: 3900i32 } },
             Stay { from_hour: 13u32, at: Spot { x: -5200i32, z: 3400i32 } },
             Stay { from_hour: 19u32, at: Spot { x: -1400i32, z: 5900i32 } },
         ],

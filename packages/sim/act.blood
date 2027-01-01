@@ -91,7 +91,9 @@ priv struct Near {
     z: i32
 }
 
-/// The nearest thing in reach that can be acted on now.
+/// The thing in reach that the action button acts on: what the goal points at if that
+/// is in reach, so that following the goal never offers the neighbour instead; else
+/// the nearest thing that can be acted on now.
 pub fn World.target(w: World) -> Option<Target> {
     let near: Vec<Near> = []
     for i in 0..w.nodes.len() {
@@ -107,8 +109,13 @@ pub fn World.target(w: World) -> Option<Target> {
     if w.can_restore().is_some() { near.push(Near { target: .Easel, x: w.zone.easel.x, z: w.zone.easel.z }) }
     let best: Option<Target> = .None
     let nearest = REACH_MM.to_i64() + 1i64
+    let goal = w.goal()
     for i in 0..near.len() {
         let apart = distance((w.player.x - near[i].x).to_i64(), (w.player.z - near[i].z).to_i64())
+        if apart > REACH_MM.to_i64() { continue }
+        if goal is .Some(wanted) {
+            if wanted.at.x == near[i].x && wanted.at.z == near[i].z { return .Some(near[i].target) }
+        }
         if apart < nearest {
             nearest = apart
             best = .Some(near[i].target)

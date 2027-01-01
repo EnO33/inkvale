@@ -114,7 +114,9 @@ test "a villager walks to where the hour has them and stops there" {
     let body = world.villagers[0].body
     assert walked && !body.moving
     assert distance((body.x - goal.x).to_i64(), (body.z - goal.z).to_i64()) <= 250i64
-    assert body.walked_mm > 5000u32
+    // The walk was at least as long as the straight line between the two places.
+    let from = inkvale.content.Who.Maren.place(8u32)
+    assert body.walked_mm.to_i64() >= distance((goal.x - from.x).to_i64(), (goal.z - from.z).to_i64()) - 250i64
 }
 
 test "a villager waits for a traveller who comes up to them, and turns to them" {

@@ -95,6 +95,11 @@ a phone.** In particular:
   browser's, and only Chromium's were exercised.
 - **Reduced motion taken from the system setting.** The browser's preference is read
   at mount; the test only presses the button.
+- **The first minute by hand.** A scripted touch session in Chromium walks straight
+  ahead from the start, meets Maren, takes her first request and opens the journal.
+  It found that the traveller used to run into the easel just out of her reach, which
+  no test had caught; she now stands on the way, and a test keeps her there. Other
+  such snags are likely and only show when someone plays.
 - **How long the game takes a person.** The test player finishes in about twelve
   minutes without ever hesitating or looking around. Nobody has played it through by
   hand, so the real length is unknown.
