@@ -40,6 +40,7 @@ pub enum Panel {
     Seeds
     /// The workbench: the recipes the traveller knows.
     Craft
+    Cook
     /// A conversation with a villager, and the choice of a gift for them.
     Talk { who: inkvale.content.Who }
     Gift { who: inkvale.content.Who }

@@ -15,6 +15,7 @@ pub enum Target {
     /// A plot of the garden, by its place in `World.plots`.
     Plot { index: u64 }
     Bench
+    Stove
     Villager { who: inkvale.content.Who }
     Easel
     /// The signpost to a neighbouring place.
@@ -133,6 +134,7 @@ pub fn World.target(w: World) -> Option<Target> {
         }
     }
     if w.zone.bench is .Some(bench) { near.push(Near { target: .Bench, x: bench.x, z: bench.z }) }
+    if w.zone.stove is .Some(stove) { near.push(Near { target: .Stove, x: stove.x, z: stove.z }) }
     for i in 0..w.villagers.len() {
         if w.villagers[i].who.home() != w.place { continue }
         near.push(Near { target: .Villager(w.villagers[i].who), x: w.villagers[i].body.x, z: w.villagers[i].body.z })
@@ -173,6 +175,7 @@ pub fn World.spot(w: World, target: Target) -> inkvale.content.Spot {
         .Node(index) => inkvale.content.Spot { x: w.nodes[index].x, z: w.nodes[index].z },
         .Plot(index) => inkvale.content.Spot { x: w.plots[index].x, z: w.plots[index].z },
         .Bench => w.zone.bench ?? w.zone.easel,
+        .Stove => w.zone.stove ?? w.zone.easel,
         .Villager(who) => inkvale.content.Spot { x: w.villagers[who.index()].body.x, z: w.villagers[who.index()].body.z },
         .Easel => w.zone.easel,
         .Exit(to) => match w.place.exit_to(to) {
@@ -193,6 +196,8 @@ pub enum Offer {
     Harvest { crop: inkvale.content.Crop }
     /// Use the workbench: the player chooses what to make.
     Craft
+    /// Use the stove: the player chooses what to cook.
+    Cook
     Talk { who: inkvale.content.Who }
     Restore { place: inkvale.content.Place, stage: inkvale.content.Stage }
     Travel { to: inkvale.content.Place }
@@ -216,6 +221,7 @@ pub fn World.offer(w: World, target: Target) -> Option<Offer> {
             .None => .None,
         },
         .Bench => .Some(.Craft),
+        .Stove => .Some(.Cook),
         .Villager(who) => .Some(.Talk(who)),
         .Easel => match w.can_restore() {
             .Some(stage) => .Some(.Restore { place: w.place, stage }),
@@ -247,7 +253,7 @@ pub fn World.command(w: World, target: Target) -> Option<Command> {
             .Some(.Harvest(_)) => .Some(.Harvest(index)),
             .None => .None,
         },
-        .Bench => .None,
+        .Bench | .Stove => .None,
         .Villager(who) => .Some(.Talk(who)),
         .Easel => .Some(.Restore),
         .Exit(to) => .Some(.Travel(to)),

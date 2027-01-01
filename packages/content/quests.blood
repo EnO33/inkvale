@@ -63,15 +63,19 @@ pub enum Quest {
     FollowVein
     RidgeInk
     RidgePaint
+    SomethingWarm
+    GardenTable
+    ProperSupper
 }
 
 /// Every quest. A villager offers theirs in this order.
-pub const QUESTS: [Quest; 26] = [
+pub const QUESTS: [Quest; 29] = [
     .FirstLines, .MeadowGives, .SteadyHand, .InkSurvey, .ColourReturns, .PosyDesk,
     .SeedsRemember, .WaterMorning, .BetterCan, .PeasPot,
     .HollowWelcome, .TrueBlue, .HollowInk, .HollowPaint,
     .StillWater, .FirstCatch, .TroutSupper, .BrookInk, .BrookPaint,
     .RidgeWelcome, .GoodStone, .LongerReach, .GotAway, .FollowVein, .RidgeInk, .RidgePaint,
+    .SomethingWarm, .GardenTable, .ProperSupper,
 ]
 
 pub fn Quest.index(quest: Quest) -> u64 {
@@ -102,6 +106,9 @@ pub fn Quest.index(quest: Quest) -> u64 {
         .FollowVein => 23,
         .RidgeInk => 24,
         .RidgePaint => 25,
+        .SomethingWarm => 26,
+        .GardenTable => 27,
+        .ProperSupper => 28,
     }
 }
 
@@ -134,6 +141,9 @@ pub fn Quest.key(quest: Quest) -> str {
         .FollowVein => "follow-vein",
         .RidgeInk => "ridge-ink",
         .RidgePaint => "ridge-paint",
+        .SomethingWarm => "something-warm",
+        .GardenTable => "garden-table",
+        .ProperSupper => "proper-supper",
     }
 }
 
@@ -141,9 +151,9 @@ pub fn Quest.key(quest: Quest) -> str {
 pub fn Quest.giver(quest: Quest) -> Who {
     match quest {
         .FirstLines | .MeadowGives | .SteadyHand | .InkSurvey | .ColourReturns | .PosyDesk => .Maren,
-        .SeedsRemember | .WaterMorning | .BetterCan | .PeasPot => .Bram,
-        .HollowWelcome | .TrueBlue | .HollowInk | .HollowPaint => .Sidonie,
-        .StillWater | .FirstCatch | .TroutSupper | .BrookInk | .BrookPaint | .GotAway => .Tomas,
+        .SeedsRemember | .WaterMorning | .BetterCan | .PeasPot | .GardenTable => .Bram,
+        .HollowWelcome | .TrueBlue | .HollowInk | .HollowPaint | .SomethingWarm => .Sidonie,
+        .StillWater | .FirstCatch | .TroutSupper | .BrookInk | .BrookPaint | .GotAway | .ProperSupper => .Tomas,
         .RidgeWelcome | .GoodStone | .LongerReach | .FollowVein | .RidgeInk | .RidgePaint => .Ilse,
     }
 }
@@ -182,6 +192,10 @@ pub fn Quest.after(quest: Quest) -> Vec<Quest> {
         .FollowVein => [.LongerReach],
         .RidgeInk => [.GoodStone],
         .RidgePaint => [.RidgeInk],
+        // The stove is in Hollow, which the dyer knows her way round.
+        .SomethingWarm => [.HollowInk],
+        .GardenTable => [.SomethingWarm, .PeasPot],
+        .ProperSupper => [.SomethingWarm, .TroutSupper],
     }
 }
 
@@ -251,6 +265,9 @@ pub fn Quest.asks(quest: Quest) -> Vec<Ask> {
         .FollowVein => [.Bring { item: .Copper, count: 3u32 }, .Bring { item: .Quartz, count: 1u32 }],
         .RidgeInk => [.Drawn { place: .QuarryRidge, stage: .Ink }],
         .RidgePaint => [.Drawn { place: .QuarryRidge, stage: .Paint }],
+        .SomethingWarm => [.Bring { item: .MintTea, count: 1u32 }],
+        .GardenTable => [.Bring { item: .RadishSalad, count: 1u32 }],
+        .ProperSupper => [.Bring { item: .GrilledTrout, count: 2u32 }],
     }
 }
 
@@ -261,6 +278,9 @@ pub fn Quest.hands_over(quest: Quest) -> Vec<Grant> {
         .FirstCatch => [.Tool(.Rod)],
         .GoodStone => [.Tool(.Pick)],
         .LongerReach => [.Teach(.Plank)],
+        .SomethingWarm => [.Teach(.MintTea)],
+        .GardenTable => [.Teach(.RadishSalad)],
+        .ProperSupper => [.Teach(.GrilledTrout)],
         .PosyDesk => [.Teach(.Posy)],
         .BetterCan => [.Teach(.CanRose)],
         _ => [],
@@ -296,6 +316,9 @@ pub fn Quest.rewards(quest: Quest) -> Vec<Grant> {
         .FollowVein => [.Tool(.TemperedPick), .Friendship(10u32)],
         .RidgeInk => [.Teach(.OchrePigment), .Friendship(10u32)],
         .RidgePaint => [.Friendship(20u32)],
+        .SomethingWarm => [.Teach(.BerryJam), .Friendship(10u32)],
+        .GardenTable => [.Teach(.PeaSoup), .Friendship(10u32)],
+        .ProperSupper => [.Teach(.CarpStew), .Friendship(10u32)],
     }
 }
 

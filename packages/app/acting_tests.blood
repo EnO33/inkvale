@@ -204,3 +204,21 @@ test "being handed a tool is told in the name of who hands it" {
     assert notice_of(.ToolGiven(.LongRod)) == .Some(.ToolGiven(.LongRod))
     assert notice_of(.Refused(.NoPick)) == .Some(.NoPick)
 }
+
+test "the stove's panel lists dishes only, and the workbench's everything else" {
+    let s = init(())
+    for place in inkvale.content.PLACES { s.world.set_page(place, inkvale.sim.Away { stage: .Ink }) }
+    s.world.settle_in(.Hollow, inkvale.sim.Player {})
+    let _ = s.world.learn(.MintTea)
+    let _ = s.world.learn(.Twine)
+    s.world.bag.add(.Mint, 2u32)
+    let stove = s.world.zone.stove ?? s.world.zone.easel
+    s.world.put_player(inkvale.sim.Player { x: stove.x + 1100i32, z: stove.z })
+    s.target = s.world.target()
+    assert hud(s).action == .Some(.UseStove)
+    act(mut s)
+    assert s.panel == .Some(.Cook)
+    assert hud(s).recipes == [inkvale.ui.Makeable { recipe: .MintTea, ready: true }]
+    s.panel = .Some(.Craft)
+    assert hud(s).recipes == [inkvale.ui.Makeable { recipe: .Twine, ready: false }]
+}

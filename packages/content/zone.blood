@@ -160,6 +160,8 @@ pub struct Zone {
     pub easel: Spot
     /// Where the workbench stands, if the place has one.
     pub bench: Option<Spot>
+    /// Where the stove stands, if the place has one.
+    pub stove: Option<Spot>
     /// The middle of the garden, two rows of three plots, if the place has one.
     pub garden: Option<Spot>
     /// The signposts to the neighbouring places.
@@ -199,9 +201,18 @@ pub fn Zone.half_mm(z: Zone) -> i32 {
 pub fn Zone.props(z: Zone) -> Vec<Spot> {
     let placed: Vec<Spot> = [z.easel]
     if z.bench is .Some(bench) { placed.push(bench) }
+    if z.stove is .Some(stove) { placed.push(stove) }
     for exit in z.exits { placed.push(exit.at) }
     for fixed in z.fixtures { placed.push(fixed.at) }
     placed
+}
+
+/// Where a station stands in the zone, if it has one.
+pub fn Zone.station(z: Zone, station: Station) -> Option<Spot> {
+    match station {
+        .Bench => z.bench,
+        .Stove => z.stove,
+    }
 }
 
 /// The middle of each plot of the garden, row by row; none in a place without a garden.

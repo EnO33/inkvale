@@ -57,6 +57,11 @@ pub enum Text {
     /// The action button beside the workbench, and the title of its panel.
     UseBench
     Workbench
+    /// The action button beside the stove, its panel's title, and what the panel says
+    /// to a traveller who knows no dish yet.
+    UseStove
+    Stove
+    NoDishes
     /// A recipe as the workbench lists it: what it makes and from what.
     Recipe { recipe: inkvale.content.Recipe }
     NoRecipes

@@ -29,6 +29,9 @@ priv fn english_title(quest: inkvale.content.Quest) -> str {
         .FollowVein => "Follow the vein",
         .RidgeInk => "An edge for the quarry",
         .RidgePaint => "The colours of rock",
+        .SomethingWarm => "Something warm",
+        .GardenTable => "From the garden to the table",
+        .ProperSupper => "A proper supper",
     }
 }
 
@@ -181,6 +184,21 @@ priv fn english_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.B
             .Ask => "Rock isn't grey. People who say so haven't looked. Two pans of quarry ochre, one of berry red, one of mint green, and the easel.",
             .Remind => "Two ochres, a red, a green. Ochre is two lumps of clay, at a workbench.",
             .Thanks => "Look at that. Rust and honey and a bit of moss. I knew it was under there. Right. Back to work, both of us.",
+        },
+        .SomethingWarm => match beat {
+            .Ask => "My hands are blue and cold from the vat. The old stove on the green still draws, you know. Mint tea is two sprigs of mint in hot water: would you make me a cup?",
+            .Remind => "A cup of mint tea. Two sprigs of mint, at the stove across the green.",
+            .Thanks => "Oh, that's better. You can cook, then. Try bramble jam next: three berries, and patience.",
+        },
+        .GardenTable => match beat {
+            .Ask => "Now there's a stove going in Hollow, I keep thinking of radish salad. Two radishes and a sprig of mint, nothing to it. Would you make me one?",
+            .Remind => "A radish salad: two radishes and a sprig of mint, at the stove in Hollow.",
+            .Thanks => "Crisp, cool, and grown twenty paces from here. There's a soup too: peas and a radish. I'll tell you how.",
+        },
+        .ProperSupper => match beat {
+            .Ask => "A trout wants nothing but a fire and a green twig to turn it on. Grill me 2, would you? I've eaten cold suppers long enough.",
+            .Remind => "Two grilled trout. A trout and a twig each, at the stove in Hollow.",
+            .Thanks => "That's a supper. If you ever land a carp, stew it with peas and a radish. My mother's way.",
         },
     }
 }

@@ -8,9 +8,10 @@ pub enum Skill {
     Crafting
     Fishing
     Mining
+    Cooking
 }
 
-pub const SKILLS: [Skill; 5] = [.Foraging, .Farming, .Crafting, .Fishing, .Mining]
+pub const SKILLS: [Skill; 6] = [.Foraging, .Farming, .Crafting, .Fishing, .Mining, .Cooking]
 
 /// The highest level a skill reaches for now.
 pub const TOP_LEVEL: u32 = 3u32
@@ -22,6 +23,7 @@ pub fn Skill.index(skill: Skill) -> u64 {
         .Crafting => 2,
         .Fishing => 3,
         .Mining => 4,
+        .Cooking => 5,
     }
 }
 
@@ -38,5 +40,6 @@ pub fn Skill.key(skill: Skill) -> str {
         .Crafting => "crafting",
         .Fishing => "fishing",
         .Mining => "mining",
+        .Cooking => "cooking",
     }
 }

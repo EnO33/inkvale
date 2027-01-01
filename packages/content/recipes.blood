@@ -13,11 +13,34 @@ pub enum Recipe {
     BluePigment
     Plank
     OchrePigment
+    MintTea
+    BerryJam
+    RadishSalad
+    PeaSoup
+    GrilledTrout
+    CarpStew
 }
 
-pub const RECIPES: [Recipe; 10] = [
+pub const RECIPES: [Recipe; 16] = [
     .Twine, .Ink, .YellowPigment, .GreenPigment, .RedPigment, .Posy, .CanRose, .BluePigment, .Plank, .OchrePigment,
+    .MintTea, .BerryJam, .RadishSalad, .PeaSoup, .GrilledTrout, .CarpStew,
 ]
+
+/// Where something is made.
+@derive(Copy, Eq, Show)
+pub enum Station {
+    /// A workbench.
+    Bench
+    /// A stove, for what is cooked.
+    Stove
+}
+
+pub fn Recipe.station(recipe: Recipe) -> Station {
+    match recipe {
+        .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew => .Stove,
+        _ => .Bench,
+    }
+}
 
 /// A number of one item that a recipe uses up.
 @derive(Copy, Eq, Show)
@@ -47,6 +70,12 @@ pub fn Recipe.index(recipe: Recipe) -> u64 {
         .BluePigment => 7,
         .Plank => 8,
         .OchrePigment => 9,
+        .MintTea => 10,
+        .BerryJam => 11,
+        .RadishSalad => 12,
+        .PeaSoup => 13,
+        .GrilledTrout => 14,
+        .CarpStew => 15,
     }
 }
 
@@ -62,6 +91,12 @@ pub fn Recipe.makes(recipe: Recipe) -> Product {
         .BluePigment => .Made(.BluePigment),
         .Plank => .Made(.Plank),
         .OchrePigment => .Made(.OchrePigment),
+        .MintTea => .Made(.MintTea),
+        .BerryJam => .Made(.BerryJam),
+        .RadishSalad => .Made(.RadishSalad),
+        .PeaSoup => .Made(.PeaSoup),
+        .GrilledTrout => .Made(.GrilledTrout),
+        .CarpStew => .Made(.CarpStew),
     }
 }
 
@@ -77,6 +112,12 @@ pub fn Recipe.needs(recipe: Recipe) -> Vec<Need> {
         .BluePigment => [Need { item: .Woad, count: 3u32 }],
         .Plank => [Need { item: .Twig, count: 4u32 }],
         .OchrePigment => [Need { item: .Clay, count: 2u32 }],
+        .MintTea => [Need { item: .Mint, count: 2u32 }],
+        .BerryJam => [Need { item: .Berry, count: 3u32 }],
+        .RadishSalad => [Need { item: .Radish, count: 2u32 }, Need { item: .Mint, count: 1u32 }],
+        .PeaSoup => [Need { item: .Peas, count: 2u32 }, Need { item: .Radish, count: 1u32 }],
+        .GrilledTrout => [Need { item: .Trout, count: 1u32 }, Need { item: .Twig, count: 1u32 }],
+        .CarpStew => [Need { item: .Carp, count: 1u32 }, Need { item: .Peas, count: 1u32 }, Need { item: .Radish, count: 1u32 }],
     }
 }
 
@@ -93,6 +134,12 @@ pub fn Recipe.key(recipe: Recipe) -> str {
         .BluePigment => "blue-pigment",
         .Plank => "plank",
         .OchrePigment => "ochre-pigment",
+        .MintTea => "mint-tea",
+        .BerryJam => "berry-jam",
+        .RadishSalad => "radish-salad",
+        .PeaSoup => "pea-soup",
+        .GrilledTrout => "grilled-trout",
+        .CarpStew => "carp-stew",
     }
 }
 

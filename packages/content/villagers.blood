@@ -47,36 +47,36 @@ pub fn Who.taste(who: Who, item: Item) -> Taste {
     match who {
         // Maren draws: she loves what fills her desk and likes what has a colour.
         .Maren => match item {
-            .Posy | .Ink => .Loves,
-            .Sunbell | .Mint | .YellowPigment | .GreenPigment | .RedPigment => .Likes,
+            .Posy | .Ink | .MintTea => .Loves,
+            .Sunbell | .Mint | .YellowPigment | .GreenPigment | .RedPigment | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew => .Likes,
             .Pebble | .Twig => .Dislikes,
             _ => .Neutral,
         },
         // Bram gardens: he loves what was grown and likes what can be eaten or sown.
         .Bram => match item {
-            .Radish | .Peas => .Loves,
-            .Berry | .Mint | .RadishSeed | .PeaSeed => .Likes,
+            .Radish | .Peas | .RadishSalad | .PeaSoup => .Loves,
+            .Berry | .Mint | .RadishSeed | .PeaSeed | .MintTea | .BerryJam | .GrilledTrout | .CarpStew => .Likes,
             .Ink | .Pebble => .Dislikes,
             _ => .Neutral,
         },
         // Sidonie dyes: she loves a finished colour and likes whatever a colour can be got from.
         .Sidonie => match item {
-            .BluePigment | .YellowPigment | .RedPigment | .GreenPigment => .Loves,
-            .Woad | .Sunbell | .Berry | .Mint | .Posy => .Likes,
+            .BluePigment | .YellowPigment | .RedPigment | .GreenPigment | .BerryJam => .Loves,
+            .Woad | .Sunbell | .Berry | .Mint | .Posy | .MintTea | .RadishSalad | .PeaSoup | .GrilledTrout | .CarpStew => .Likes,
             .Pebble | .Radish => .Dislikes,
             _ => .Neutral,
         },
         // Tomas fishes, or used to: he loves a good fish and likes what goes with one.
         .Tomas => match item {
-            .Trout | .Carp => .Loves,
-            .Minnow | .Mint | .Radish | .Peas | .Twine => .Likes,
+            .Trout | .Carp | .GrilledTrout | .CarpStew => .Loves,
+            .Minnow | .Mint | .Radish | .Peas | .Twine | .MintTea | .BerryJam | .RadishSalad | .PeaSoup => .Likes,
             .Ink | .BluePigment => .Dislikes,
             _ => .Neutral,
         },
         // Ilse makes tools: she loves good material and likes whatever is well made.
         .Ilse => match item {
-            .Copper | .Quartz => .Loves,
-            .Stone | .Plank | .Twine | .Trout => .Likes,
+            .Copper | .Quartz | .CarpStew => .Loves,
+            .Stone | .Plank | .Twine | .Trout | .MintTea | .BerryJam | .RadishSalad | .PeaSoup | .GrilledTrout => .Likes,
             .Posy | .Sunbell => .Dislikes,
             _ => .Neutral,
         },

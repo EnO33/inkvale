@@ -64,6 +64,7 @@ pub fn Place.zone(place: Place) -> Zone {
             plant_kinds: [.TwigPile, .Stones, .Reeds, .Bramble, .MintPatch, .Sunbells],
             easel: Spot { x: 300i32, z: 5200i32 },
             bench: .Some(Spot { x: -4200i32, z: -2600i32 }),
+            stove: .None,
             garden: .Some(Spot { x: 4600i32, z: -2400i32 }),
             exits: [Exit { to: .Hollow, at: Spot { x: 5700i32, z: 2900i32 }, needs: .Meadow }],
             fixtures: [],
@@ -88,6 +89,7 @@ pub fn Place.zone(place: Place) -> Zone {
             plant_kinds: [.Woad, .MintPatch, .Sunbells, .TwigPile],
             easel: Spot { x: 1500i32, z: 6500i32 },
             bench: .Some(Spot { x: 5400i32, z: 3400i32 }),
+            stove: .Some(Spot { x: -2200i32, z: -6600i32 }),
             garden: .None,
             exits: [
                 Exit { to: .Meadow, at: Spot { x: -7600i32, z: -4200i32 }, needs: .Meadow },
@@ -119,6 +121,7 @@ pub fn Place.zone(place: Place) -> Zone {
             plant_kinds: [.Reeds, .Bramble, .MintPatch, .Stones],
             easel: Spot { x: -4200i32, z: -3000i32 },
             bench: .None,
+            stove: .None,
             garden: .None,
             exits: [Exit { to: .Hollow, at: Spot { x: -2600i32, z: -7200i32 }, needs: .Hollow }],
             fixtures: [Fixed { what: .Mill, at: Spot { x: 11200i32, z: 1200i32 } }],
@@ -143,6 +146,7 @@ pub fn Place.zone(place: Place) -> Zone {
             plant_kinds: [.Stones, .TwigPile, .Bramble],
             easel: Spot { x: -5600i32, z: 2400i32 },
             bench: .None,
+            stove: .None,
             garden: .None,
             exits: [Exit { to: .Hollow, at: Spot { x: -2200i32, z: -7400i32 }, needs: .Hollow }],
             fixtures: [Fixed { what: .Forge, at: Spot { x: 5200i32, z: 4600i32 } }],
@@ -243,11 +247,11 @@ pub fn Plant.grows_in(plant: Plant, near: Place) -> Option<Place> {
     .None
 }
 
-/// A place with a workbench: `near` when it has one.
-pub fn bench_place(near: Place) -> Place {
-    if near.zone().bench.is_some() { return near }
+/// A place with a station of a kind: `near` when it has one.
+pub fn station_place(station: Station, near: Place) -> Place {
+    if near.zone().station(station).is_some() { return near }
     for place in PLACES {
-        if place.zone().bench.is_some() { return place }
+        if place.zone().station(station).is_some() { return place }
     }
     near
 }

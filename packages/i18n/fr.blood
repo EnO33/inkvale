@@ -39,6 +39,9 @@ priv fn french(text: Text) -> str {
         .Stock { item, count } => "${count} ${french_item(item, count > 1u32)}",
         .UseBench => "Utiliser l'établi",
         .Workbench => "Établi",
+        .UseStove => "Utiliser le fourneau",
+        .Stove => "Fourneau",
+        .NoDishes => "Vous ne savez encore rien cuisiner.",
         .Recipe(recipe) => "${capitalised(french_made(recipe))}, avec ${french_needs(recipe.needs())}",
         .NoRecipes => "Vous ne savez encore rien fabriquer.",
         .CanFitted => "Votre arrosoir a sa pomme\u{00a0}: il arrose désormais aussi les parcelles voisines",
@@ -81,7 +84,10 @@ priv fn french(text: Text) -> str {
             .Ink => "Encrer ${french_place_in_sentence(place)}",
             .Paint => "Peindre ${french_place_in_sentence(place)}",
         },
-        .GoalMake(recipe) => "Fabriquer ${french_made(recipe)} à l'établi",
+        .GoalMake(recipe) => match recipe.station() {
+            .Bench => "Fabriquer ${french_made(recipe)} à l'établi",
+            .Stove => "Cuisiner ${french_made(recipe)} au fourneau",
+        },
         .GoalSow(seed) => "Semer des ${french_item(seed, true)} au jardin",
         .GoalWater => "Arroser le jardin",
         .GoalWait(crop) => match crop {

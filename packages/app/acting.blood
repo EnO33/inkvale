@@ -11,6 +11,7 @@ priv fn act(mut s: State) {
         .None => match s.world.offer(target) {
             .Some(.Sow) => s.panel = .Some(.Seeds),
             .Some(.Craft) => s.panel = .Some(.Craft),
+            .Some(.Cook) => s.panel = .Some(.Cook),
             _ => {}
         },
     }
@@ -89,6 +90,7 @@ priv fn offer_text(offer: inkvale.sim.Offer) -> inkvale.i18n.Text {
         .Water => .Water,
         .Harvest(crop) => .Harvest(crop),
         .Craft => .UseBench,
+        .Cook => .UseStove,
         .Talk(who) => .TalkTo(who),
         .Restore { place, stage } => .Restore { place, stage },
         .Travel(to) => .Travel(to),

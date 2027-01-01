@@ -55,6 +55,20 @@ priv fn add_easel(mut m: Mesh, place: math.Mat4) {
     m.slab(rgb(0.52, 0.02, 0.05), moved(face, 0.0, -0.4, 0.04), leg)
 }
 
+/// A village stove: a squat stone oven with an arched mouth, embers inside and a short
+/// chimney, and a pot on its top.
+priv fn add_stove(mut m: Mesh, place: math.Mat4) {
+    let stone = Paint { color: rgb(0.78, 0.74, 0.68), ink: INK_STONE }
+    let dark = Paint { color: rgb(0.30, 0.27, 0.27), ink: INK_IRON }
+    let embers = Paint { color: rgb(0.93, 0.50, 0.26), ink: INK_IRON }
+    m.slab(rgb(0.55, 0.32, 0.45), moved(place, 0.0, 0.32, 0.0), stone)
+    m.blob(Blob { centre: place.transform_point3(rgb(0.0, 0.66, 0.0)), radii: rgb(0.52, 0.34, 0.43), bands: 5u32, sides: 10u32 }, stone)
+    m.slab(rgb(0.2, 0.17, 0.02), moved(place, 0.0, 0.6, 0.44), dark)
+    m.slab(rgb(0.14, 0.05, 0.02), moved(place, 0.0, 0.5, 0.455), embers)
+    m.slab(rgb(0.11, 0.42, 0.11), moved(place, -0.25, 1.2, -0.22), stone)
+    m.lathe([Ring { y: 0.0, radius: 0.13 }, Ring { y: 0.12, radius: 0.16 }, Ring { y: 0.14, radius: 0.1 }], 8u32, moved(place, 0.18, 0.98, 0.0), dark)
+}
+
 /// A post with a pointed board near its top, pointing along the prop's own +z.
 priv fn add_signpost(mut m: Mesh, place: math.Mat4) {
     let post = Paint { color: DARK_WOOD, ink: INK_WOOD }
@@ -217,6 +231,8 @@ pub fn props_mesh(world: inkvale.sim.World) -> Mesh {
     let m = Mesh.new()
     if world.zone.bench is .Some(bench) { add_bench(mut m, standing(world, bench, 0.5)) }
     add_easel(mut m, standing(world, world.zone.easel, 3.1416))
+    // The stove's mouth looks at the middle of the place.
+    if world.zone.stove is .Some(stove) { add_stove(mut m, standing(world, stove, outward(stove) + 3.1416)) }
     for exit in world.zone.exits { add_signpost(mut m, standing(world, exit.at, outward(exit.at))) }
     for fixed in world.zone.fixtures { add_fixture(mut m, world, fixed) }
     m

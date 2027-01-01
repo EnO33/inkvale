@@ -280,7 +280,7 @@ test "every wild plant grows somewhere, and a workbench stands somewhere" {
             assert place.zone().plant_kinds.contains(plant)
         }
     }
-    for near in PLACES { assert bench_place(near).zone().bench.is_some() }
+    for near in PLACES { assert station_place(.Bench, near).zone().bench.is_some() }
 }
 
 test "nobody's day puts them inside something that stands in their place" {
@@ -390,4 +390,33 @@ test "a tool a quest asks the traveller to use is handed over by that quest or a
     assert Quest.FollowVein.rewards().contains(.Tool(.TemperedPick))
     // The carp swims in the deep water, which only the long rod reaches.
     assert Quest.GotAway.after().contains(.LongerReach)
+}
+
+test "every dish is cooked at a stove, everything else at a workbench, and both stand somewhere" {
+    let dishes = 0u32
+    for recipe in RECIPES {
+        let dish = match recipe.makes() {
+            .Made(item) => item.kind() == .Dish,
+            .CanRose => false,
+        }
+        assert (recipe.station() == .Stove) == dish
+        if dish { dishes += 1u32 }
+    }
+    assert dishes == 6u32
+    for near in PLACES {
+        assert station_place(.Bench, near).zone().bench.is_some()
+        assert station_place(.Stove, near).zone().stove.is_some()
+    }
+}
+
+test "everybody loves at least one dish, and nobody dislikes any" {
+    for who in VILLAGERS {
+        let loved = 0u32
+        for item in ITEMS {
+            if item.kind() != .Dish { continue }
+            assert who.taste(item) != .Dislikes && who.taste(item) != .Neutral
+            if who.taste(item) == .Loves { loved += 1u32 }
+        }
+        assert loved >= 1u32
+    }
 }
