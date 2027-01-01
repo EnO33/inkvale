@@ -1,0 +1,30 @@
+/// The texts of the game, one variant each. What varies inside a text is a field of its
+/// variant, so a sentence is always written whole, in each language's own word order.
+namespace inkvale.i18n
+
+/// How far the drawing has come: the three states a place in the valley goes through.
+@derive(Copy, Eq, Show)
+pub enum Stage {
+    Sketch
+    Ink
+    Paint
+}
+
+@derive(Copy, Eq, Show)
+pub enum Text {
+    /// The name of the game.
+    Title
+    /// One sentence saying what the game is, for the page's description.
+    Tagline
+    /// What the canvas shows, for screen readers.
+    SceneLabel
+    FrameRate { fps: u32 }
+    /// The button that changes the graphics detail, showing the detail in use.
+    Graphics { high: bool }
+    /// The button that walks the drawing through its stages, showing the stage in view.
+    Drawing { stage: Stage }
+    /// Shown until the player first moves.
+    WalkHint
+    /// Shown while the browser has taken the graphics context away.
+    ContextLost
+}

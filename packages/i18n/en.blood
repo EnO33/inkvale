@@ -1,0 +1,19 @@
+/// English texts.
+namespace inkvale.i18n
+
+priv fn english(text: Text) -> str {
+    match text {
+        .Title => "Inkvale",
+        .Tagline => "A cosy hand-drawn valley to walk through and bring back to colour.",
+        .SceneLabel => "The valley",
+        .FrameRate(fps) => "${fps} FPS",
+        .Graphics(high) => if high { "Graphics: high" } else { "Graphics: low" },
+        .Drawing(stage) => match stage {
+            .Sketch => "Pencil",
+            .Ink => "Ink",
+            .Paint => "Paint",
+        },
+        .WalkHint => "Drag anywhere to walk",
+        .ContextLost => "The drawing was interrupted. It will come back in a moment.",
+    }
+}

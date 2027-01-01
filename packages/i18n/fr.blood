@@ -1,0 +1,20 @@
+/// French texts. Written as French, not translated word for word; spaces before double
+/// punctuation are non-breaking.
+namespace inkvale.i18n
+
+priv fn french(text: Text) -> str {
+    match text {
+        .Title => "Inkvale",
+        .Tagline => "Une vallée dessinée à la main, à parcourir et à remettre en couleurs.",
+        .SceneLabel => "La vallée",
+        .FrameRate(fps) => "${fps} images/s",
+        .Graphics(high) => if high { "Graphismes\u{00a0}: élevés" } else { "Graphismes\u{00a0}: bas" },
+        .Drawing(stage) => match stage {
+            .Sketch => "Crayon",
+            .Ink => "Encre",
+            .Paint => "Peinture",
+        },
+        .WalkHint => "Glissez le doigt pour marcher",
+        .ContextLost => "Le dessin a été interrompu. Il revient dans un instant.",
+    }
+}
