@@ -141,7 +141,10 @@ a phone.** In particular:
 ## Milestone 2
 
 **Status: built.** The owner asked for milestones 2 and 3 to be done without a stop
-between them, so nothing here has been played by a person yet.
+between them. They played the deployed game during milestone 3 and reported two
+things, both about the first minutes and both since addressed there: the start was
+not understood, and a conversation needed a press per line. They said nothing of the
+points below, which therefore still stand.
 
 Fishing, mining, cooking, the house and decorating, 4 zones, 5 villagers. The slice is
 described in `GAME_DESIGN.md`, "The milestone 2 slice".
@@ -203,24 +206,88 @@ viewport. **None of milestone 2 has been seen in Safari, on a phone, or by a per
 
 ## Milestone 3
 
-**Status: in progress.**
+**Status: built.** Nothing of it has been seen on a device or played through by a
+person, except the two points the owner reported and that steps 8 and 9 answer.
 
-Seasons, weather, day and night, collections, generated daily and weekly requests, 8
-villagers, the end of the story, then free play.
+Seasons, weather, day and night, collections, generated requests, 8 villagers, the end
+of the story, then free play. The slice is described in `GAME_DESIGN.md`, "The
+milestone 3 slice".
 
-| Step | State |
-| --- | --- |
-| 1. Day and night: the light of the hour, shadows that turn, a sky with stars, a clock | done |
-| 2. Weather: rain that waters the garden, mist, their sound | done |
-| 3. Seasons: the look of each, and what only grows or bites then | done |
-| 4. The Old Orchard, fruit, and Pell | done |
-| 5a. Corvina and the inn | done |
-| 5b. Old Wren and the bell: the end of the story | done |
-| 6. The sketchbook: collections of everything found and everyone met | done |
-| 7. Errands made each day and each season | done |
-| 8. From the owner's test: a conversation goes on in its own window | done |
-| 9. From the owner's test: a tutorial that teaches one thing at a time | done |
-| 10. Pictures, documents, measurements, budgets | to do |
+| Step | State | How it was checked |
+| --- | --- | --- |
+| 1. Day and night | done | the light of the hour, shadows that turn and fade at the handover, stars, a moon, a clock: unit tests on the light (never jumps, never below the horizon); the browser suite reads the clock |
+| 2. Weather | done | clear, rain, mist, snow in winter, the same days in every game; rain waters the garden and hurries the fish: content and simulation tests; pictures |
+| 3. Seasons | done | four of four days; each repaints what grows and has a plant and a fish of its own: content tests that nothing the story needs keeps to a season; simulation tests; pictures |
+| 4. The Old Orchard and Pell | done | a fifth place, a grove of twelve fruit trees, six quests: content, simulation and save tests; a browser suite picks an apple |
+| 5a. Corvina and the inn | done | five quests; the inn is drawn open and gives the dish of the day: simulation and render tests; a browser suite |
+| 5b. Old Wren, the bell, the end | done | five quests; the last asks for every place painted; an ending, then free play; the bell strikes the hours: simulation and app tests; a browser suite plays the ending |
+| 6. The sketchbook | done | every item ever gained, page by page, with villagers met and places painted: unit and property tests; save version 10; a browser suite |
+| 7. Errands | done | one made each day and one each season out of what is within reach: a property test over random states that none is out of reach; the test player runs a week of them; save version 11; a browser suite |
+| 8. A conversation goes on in its own window | done | from the owner's test: one Continue button while there is more to hear: a property test that it always ends; a browser suite |
+| 9. A tutorial | done | from the owner's test: eleven lessons read off the game, skippable, with a setting: app tests through the whole introduction; two browser suites; settings version 5 |
+| 10. Pictures, documents, measurements, budgets | done | this file, `GAME_DESIGN.md`, `ARCHITECTURE.md`, `ART_DIRECTION.md`, `PERFORMANCE.md`, `BLOOD_NOTES.md`, ADR 9 and 10 |
+
+In numbers: 5 places, 8 villagers, 48 quests, 53 items, 26 recipes, 6 skills, 24
+sounds; 462 tests; 19 browser suites. The test player finishes the story in 124,737
+ticks, about 69 minutes of play, on the eighth day of the valley, with 38 of the 53
+items in its sketchbook.
+
+### Not yet verified
+
+Everything above was seen in headless Chromium with software WebGL at an iPhone's
+viewport. **None of milestone 3 has been seen in Safari or on a phone.**
+
+- **Whether the tutorial is understood.** It was written because a person did not
+  understand the start. Whether a person who has never seen the game now does is
+  the one thing only a person can say.
+- **Frame rate on an iPhone** with the new ink pass: it now also tints washes by the
+  hour, repaints by the season, and draws stars, rain, mist or snow. Script time is
+  unchanged (0.5 to 0.6 ms a frame); the GPU's share has not been measured anywhere
+  but in software, which still reports 10 to 15 frames per second at 1x.
+- **Night.** It is meant to be darker and bluer without hiding anything. Whether a
+  phone in daylight shows enough of it has not been seen.
+- **How rain, snow and the bell sound.** Nobody has listened to any sound of the game.
+- **The rhythm of the year.** A season is forty minutes of play. Whether that is a
+  pleasure or a blur, and whether a player notices what each season alone gives,
+  is not known.
+- **Errands over weeks.** They are proven to be possible, not to be interesting: one
+  set of lines for every villager, and a list of things to ask for that is short
+  early in the game.
+- **The French** of three villagers, 16 quests, the tutorial, the errands and the
+  ending. Nothing a villager says assumes the traveller's gender, by rule and by
+  reading; nobody else has read it.
+- The open points of milestones 0, 1 and 2 still stand.
+
+### Known limits
+
+- **Under the grove's trees the traveller can be hidden** by a crown, as behind any
+  tree; in rows of trees it happens more often. Nothing is drawn through anything.
+- **Villagers still stay in their own place**; nobody comes to the open inn but the
+  traveller.
+- **Weather is the same in every place**, and is a matter of the whole day.
+- **Winter is white everywhere**, including under trees and on Quarry Ridge's rock.
+- **The sketchbook lists names**, not drawings.
+- **Errands are worded the same by everyone.**
+- **The tutorial covers the first three quests**: walking, the goal, talking,
+  gathering, making. Farming, fishing, mining, cooking, furnishing and restoring are
+  taught by the villagers who ask for them, in their own words, as before.
+- **Still no music, no money, no limit to the bag, no way into the house.**
+
+### Planned in `GAME_DESIGN.md` and not built
+
+The design document is the plan; these parts of it were not built in milestones 0
+to 3, and are said here so that the plan is not read as a description.
+
+- **A decorating skill**, and levels that unlock more than the three of each skill.
+- **Quality** of items; only rarity exists.
+- **Villager stories unlocked by friendship.** Quests wait for other quests;
+  friendship brings keepsakes, not chapters.
+- **The story of who drew the valley.** The villagers speak of the fading; nobody
+  says who held the pencil.
+- **A house that grows**, rooms, placing on walls.
+- **Weekly requests**: there is a daily errand and a seasonal one, no weekly one.
+- **Restored places that give back** beyond opening ways: painted ground does not
+  grow better crops.
 
 ## Kept up to date
 

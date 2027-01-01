@@ -249,6 +249,35 @@ passes `--engine native`.
 - **The repository is ahead of the release**: `blood map` and `blood show` answer for
   the installed version; reading `main` does not.
 
+### Seen in milestone 3
+
+- **A view of a non-`Copy` element cannot be used inside a closure.** In a view
+  function, `let page = hud.pages[i]` followed by `v.cls("ul", "x") { v => ... page.items ... }`
+  is refused with `view_escapes: borrowed view`. Reading through the parameter
+  inside the closure (`hud.pages[i].items`) is accepted, and so is making the
+  element `Copy`. The sketchbook's entries are a flat `Vec` of a `Copy` struct for
+  this reason.
+
+  ```blood
+  pub struct Page { pub items: Vec<u32> }
+  pub struct Hud { pub pages: Vec<Page> }
+  priv fn draw(hud: Hud, mut v: web.View<Press>) {
+      let page = hud.pages[0]
+      v.cls("ul", "x") { v => v.text("${page.items.len()}") }   // view_escapes
+  }
+  ```
+
+- **A struct field with a default lets a struct grow without touching its literals.**
+  `pub grove: Option<Spot> = .None` was added to `Zone` without changing the four
+  zones that have no grove.
+- **A test that fails on `a != b` with integers prints both**, which is the
+  quickest way to read a measurement out of the simulation: the test player's time
+  to the end of the story was read from a test written to fail, then removed.
+- **An item added to an enum is found everywhere by the compiler**, and that is
+  how each of the three new villagers and the fifth place were threaded through
+  seven packages: write the variant, then follow `non_exhaustive_match` until
+  `blood check` is quiet.
+
 ## Notes on WebGL through blood-web
 
 - **A sampler that exists in a program must never point at a texture attached to the
@@ -261,3 +290,5 @@ passes `--engine native`.
   so the browser test reads the canvas in a `requestAnimationFrame` callback.
 - **The "no console errors" check earns its place**: a shader that fails to compile
   only logs; nothing in Blood can see it.
+- **`cast` is a reserved word in GLSL ES 3.00.** A variable of that name compiles in
+  no browser; only the browser suite saw it.

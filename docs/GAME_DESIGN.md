@@ -79,9 +79,9 @@ names; each must be recognisable by silhouette (see the art direction).
 | 2 | Sidonie Vask | Dyer who makes pigment | Headscarf, apron, hands blue to the wrist |
 | 2 | Tomas Reed | Fisher who will not go back on the water | Lanky, wide hat, rod across the back, waders |
 | 2 | Ilse Harrow | Toolmaker | Square, leather apron, red band, hammer at the hip |
-| 3 | Pell | A child who flies kites to find the wind | Small, kite twice their size |
-| 3 | Corvina Ash | Cook who keeps the inn | Round, ladle, layered shawls |
-| 3 | Old Wren | Bell keeper who remembers the first drawing | Stooped, lantern on a staff |
+| 3 | Pell | Keeper of the orchard and its bees | Small, wide white hat with a veil, a pannier on the back |
+| 3 | Corvina Ash | Keeper of the inn | Tall and straight, a shawl wide over the shoulders, hair piled high |
+| 3 | Old Wren | Bell-ringer who remembers every colour | The smallest, stooped in a cloak to the ground, pointed hood, a stick |
 
 Friendship grows by talking, by gifts a villager likes and by their requests. It never
 drops.
@@ -90,8 +90,8 @@ drops.
 
 - **The main story**: why the valley faded and who drew it, told zone by zone.
 - **Villager stories**: each villager's chapters, unlocked by friendship.
-- **Daily and weekly requests**: generated from what the player can do now and from
-  what the valley needs, drawn without close repeats.
+- **Errands**: one made each day and one each season, out of what the player can get
+  hold of at that moment (see "The milestone 3 slice").
 
 A content test will prove that every quest can be finished with what the game gives.
 
@@ -103,7 +103,7 @@ A content test will prove that every quest can be finished with what the game gi
 | Hollow, the village | 2 | Villagers, the player's house, the stove |
 | Mill Brook | 2 | Fishing, the mill |
 | Quarry Ridge | 2 | Mining, the forge |
-| The Old Orchard | 3 | Farming at scale |
+| The Old Orchard | 3 | Fruit, the bees, the bell |
 
 The player's house grows and is furnished; the village changes as places are restored.
 
@@ -274,8 +274,8 @@ once, on 2027-01-01).
 
 ## The milestone 3 slice
 
-Milestone 3 is the rest of the year and the rest of the valley. This section grows
-with it; the roadmap lists what is built.
+Milestone 3 is the rest of the year and the rest of the valley. The roadmap lists how
+each part was checked, and what of this document's plan was not built.
 
 **The hours.** The sun crosses the sky from six to eight in the evening, the moon
 through the night; shadows turn with them. Nothing waits for an hour and nothing is

@@ -103,6 +103,37 @@ an effect's samples to the browser the first time it is played and nothing befor
 first touch (ADR 8). The island hands the mixer's batch to `Cmds.audio` at the end of
 every message.
 
+## The calendar
+
+The hour, the season and the weather are functions of the clock, not state (ADR 9):
+`World.hour()`, `World.season()`, `World.weather()` read the tick, and
+`content/calendar.blood` says what a day is. Nothing about them is saved, and a test
+can be put on any day of any season by setting the tick. What they change is spread
+thin: `sim` lets rain water the garden and hurry the fish and lets a season's plant
+or fish be there or not; `render/daylight.blood` turns the hour and the weather into
+a light, a tint and a sky; the ink pass repaints what grows by the season and draws
+what falls.
+
+## Errands, the sketchbook, and works
+
+- **Errands** (`sim/errands.blood`, ADR 10) are made at the start of a day from
+  `World.within_reach`: what the traveller could get now, worked out to a fixed
+  point over the recipes they know. They live in the world and in the save.
+- **The sketchbook** (`sim/sketchbook.blood`) is one array of booleans. Every gain
+  of an item goes through `gain`, which is the only place that puts something in
+  the bag during play, says so, and says a first find.
+- **Works** are what was built for good: the house, the inn, the bell.
+  `World.works()` packs them into bits, and the renderer makes a place's picture
+  again when the bits change. The inn and the bell are the state of a quest, not a
+  field of their own.
+
+## The tutorial
+
+`app/tutor.blood` reads the lesson off the game: how far the traveller has walked,
+who they have met, their quests, their bag. Nothing of it is in the save; only
+whether it is on is in the settings. It shows nothing until the stored game, or the
+lack of one, is known.
+
 ## One frame
 
 blood-web calls `inkvale.app.on` with a `Frame` message for every animation frame.
@@ -131,7 +162,8 @@ read, and never over a save or settings written by a later version of the game.
 
 ## Saves
 
-The saved game is one JSON object with a `version` (9 at the end of milestone 2).
+The saved game is one JSON object with a `version` (11 at the end of milestone 3: 10
+added the sketchbook, 11 the errands).
 `persistence/save.blood` writes the current version and reads every version since the
 first: each version's fields are read
 only from that version on, and an older save gets a stated default for what it lacks (a
@@ -160,16 +192,17 @@ keeps walking. The stick itself is drawn by the ink pass, so it is inked like th
 
 | Thing | Size |
 | --- | --- |
-| The Meadow | 96 m square, 64 by 64 cells of 1.5 m; walkable radius 40 m; 70 trees, 72 plants |
-| Hollow | 72 m square, 48 by 48 cells; 30 trees, 40 plants |
-| Mill Brook | 84 m square, 56 by 56 cells; 34 trees, 40 plants; a pond 17 m across with 9 shoals |
-| Quarry Ridge | 72 m square, 48 by 48 cells; 16 trees, 24 plants, 30 rocks |
+| The Meadow | 96 m square, 64 by 64 cells of 1.5 m; walkable radius 40 m; 70 trees, 84 plants |
+| Hollow | 72 m square, 48 by 48 cells; 30 trees, 50 plants; the house, the inn |
+| Mill Brook | 84 m square, 56 by 56 cells; 34 trees, 50 plants; a pond 17 m across with 9 shoals |
+| Quarry Ridge | 72 m square, 48 by 48 cells; 16 trees, 32 plants, 30 rocks |
+| The Old Orchard | 72 m square, 48 by 48 cells; 30 trees, 40 plants; a grove of 12 fruit trees; the bell |
 | Ground mesh | two triangles per cell: 4 608 to 8 192 |
-| Trees, plants, rocks | one mesh per kind, drawn instanced; plants and rocks as two draws each (what stays, what is taken) |
+| Trees, plants, rocks | one mesh per kind, drawn instanced; plants and rocks as two draws each (what stays, what is taken); a fruit tree is a plant whose fruit is what is taken |
 | Garden and yard | six plots, each crop stage a mesh; fifteen cells, each piece of furniture a mesh |
-| People | the traveller and five villagers, five rigid parts each; only those of the place are drawn |
-| Content | 39 items, 22 recipes, 32 quests, 6 skills |
-| Time | 30 ticks a second; a day of the valley is 18 000 ticks, ten minutes |
+| People | the traveller and eight villagers, five rigid parts each; only those of the place are drawn |
+| Content | 53 items, 26 recipes, 48 quests, 6 skills |
+| Time | 30 ticks a second; a day of the valley is 18 000 ticks, ten minutes; a season is four days |
 
 Triangles per frame were about 46 000 per geometry pass in milestone 0 and have not
 been counted since.
@@ -181,8 +214,8 @@ been counted since.
 | Unit tests | each package does what its documentation says | `packages/*/*_tests.blood` |
 | Property tests | for random input: neither the traveller nor a villager ever ends in a trunk or outside the zone; the same intents replay to the same world; a crop never loses or skips a stage; friendship never goes down; the goal always leads somewhere inside the zone; any played game saves and loads to the same game; random text is never read as settings or as a save. 8 seeds in `blood test`, 200 in `verify` | tests that take `(seed, mut random: std.Tape)` |
 | Content tests | nothing is asked to be made before an earlier quest has taught it; no quest waits on itself or in a circle; a quest that needs a can or a recipe hands it over; no recipe needs what it makes; every villager is somewhere in the clearing at every hour | `packages/content/zone_tests.blood` |
-| The test player | walks to where the goal points and does what it says, and nothing else, travelling, fishing, mining, cooking and furnishing as it goes: it finishes all 32 quests and paints the four places, also after throwing its bag away twice, and after skipping the introduction | `packages/sim/quests_tests.blood` |
+| The test player | walks to where the goal points and does what it says, and nothing else, travelling, fishing, mining, cooking and furnishing as it goes: it finishes all 48 quests and paints the five places, also after throwing its bag away twice, and after skipping the introduction; left to it after the story, it runs every errand the days bring | `packages/sim/quests_tests.blood` |
 | Saved examples | a stored save of every version still loads | `packages/persistence/save_tests.blood` |
 | Wire parity | our command encoder produces the bytes blood-web's does | `packages/render/gl_tests.blood` |
-| Browser suites | the built site in headless Chromium at 390 by 844 with touch: mounts, draws, tests depth, walks, forages, farms, crafts, talks and gives, hands in a quest, inks the meadow, follows a signpost and reads the map, fishes, mines, cooks, furnishes and undoes, hears a press reach the audio adapter, saves and reloads, changes every setting, follows the browser's language, fits the viewport, stays within its script budget, logs no error | `packages/tools/suite.blood`, `suite_play.blood` |
+| Browser suites | the built site in headless Chromium at 390 by 844 with touch: mounts, draws, tests depth, walks, forages, farms, crafts, talks and gives, hands in a quest, inks the meadow, follows a signpost and reads the map, fishes, mines, picks fruit, cooks, furnishes and undoes, is served at the inn, plays the ending, opens the sketchbook, hears and lists an errand, follows a conversation, goes through the tutorial, hears a press reach the audio adapter, saves and reloads, changes every setting, follows the browser's language, fits the viewport, stays within its script budget, logs no error | `packages/tools/suite.blood`, `suite_play.blood` |
 | Size budget | what a first visit downloads, after gzip | `packages/tools/budget.blood` |
