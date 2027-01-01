@@ -1,0 +1,23 @@
+/// The valley's calendar: what the weather is on a day.
+namespace inkvale.content
+
+/// The weather of a day.
+@derive(Copy, Eq, Show)
+pub enum Weather {
+    Clear
+    /// Rain waters the garden and makes fish bite sooner.
+    Rain
+    /// Mist hides what is far off, and does nothing else.
+    Mist
+}
+
+pub const WEATHERS: [Weather; 3] = [.Clear, .Rain, .Mist]
+
+/// The weather on a day of the game, counted from 1. The first day is clear; after
+/// that, of every twenty days about five are rainy and three misty, in an order that
+/// is the same in every game.
+pub fn weather_on(day: u64) -> Weather {
+    if day <= 1 { return .Clear }
+    let draw = std.rand.splitmix_word(20270101, day) % 20
+    if draw < 5 { .Rain } else if draw < 8 { .Mist } else { .Clear }
+}

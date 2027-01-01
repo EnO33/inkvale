@@ -64,6 +64,24 @@ pub fn daylight(hour: f32) -> Daylight {
     Daylight { light, tint, sky_top, sky_low, night, shade }
 }
 
+/// The light under a weather: rain and mist grey the washes and the sky and soften
+/// what casts.
+pub fn Daylight.under(day: Daylight, weather: inkvale.content.Weather) -> Daylight {
+    let (grey, soft): (f32, f32) = match weather {
+        .Clear => return day,
+        .Rain => (0.75, 0.25),
+        .Mist => (0.5, 0.45),
+    }
+    let overcast = rgb(0.80, 0.82, 0.86).lerp(rgb(0.30, 0.33, 0.45), day.night)
+    Daylight {
+        tint: day.tint.lerp(day.tint.mul(rgb(0.84, 0.88, 0.96)), grey),
+        sky_top: day.sky_top.lerp(overcast.scale(0.88), grey),
+        sky_low: day.sky_low.lerp(overcast, grey),
+        shade: day.shade * soft,
+        ..day
+    }
+}
+
 /// The hour of a world's clock as a number with its fraction.
 pub fn hour_of(world: inkvale.sim.World) -> f32 {
     world.hour().to_f32() + world.minute().to_f32() / 60.0

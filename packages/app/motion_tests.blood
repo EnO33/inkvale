@@ -141,7 +141,7 @@ test "with reduced motion the camera follows but does not swing on its own" {
 test "the HUD's clock moves every ten minutes of the valley, and not in between" {
     let s = init(())
     let cmds = web.Cmds.new<Msg>()
-    assert hud(s).clock == inkvale.ui.Clock { day: 1u32, hour: 8u32, minute: 0u32 }
+    assert hud(s).clock == inkvale.ui.Clock { day: 1u32, hour: 8u32, minute: 0u32, weather: .Clear }
     // Nine minutes of the valley pass: nothing to redraw for.
     s.world.tick = inkvale.sim.TICKS_PER_HOUR * 9 / 60
     s.stale = false
@@ -150,4 +150,30 @@ test "the HUD's clock moves every ten minutes of the valley, and not in between"
     s.world.tick = inkvale.sim.TICKS_PER_HOUR * 11 / 60
     on_frame(mut s, web.FrameEvent { dt_ms: 0.0 }, mut cmds)
     assert s.clock.minute == 10u32 && hud(s).clock.minute == 10u32
+}
+
+test "a day that brings other weather says so once, and a loaded game's weather is not news" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    // The first rainy day of the calendar.
+    let rainy = 0
+    for day in 2..200 {
+        if inkvale.content.weather_on(day) == .Rain {
+            rainy = day
+            break
+        }
+    }
+    s.world.tick = (rainy - 1) * 24 * inkvale.sim.TICKS_PER_HOUR
+    on_frame(mut s, web.FrameEvent { dt_ms: 0.0 }, mut cmds)
+    assert s.notices.texts().contains(.WeatherToday(.Rain)) && hud(s).clock.weather == .Rain
+    let told = s.notices.texts().len()
+    on_frame(mut s, web.FrameEvent { dt_ms: 0.0 }, mut cmds)
+    assert s.notices.texts().len() == told
+    // A game loaded on a rainy day does not announce its rain.
+    let fresh = init(())
+    let world = meadow()
+    world.tick = s.world.tick
+    on_stored_game(mut fresh, .Some(inkvale.persistence.encode_world(world)), mut cmds)
+    on_frame(mut fresh, web.FrameEvent { dt_ms: 0.0 }, mut cmds)
+    assert !fresh.notices.texts().contains(.WeatherToday(.Rain))
 }

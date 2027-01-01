@@ -208,3 +208,16 @@ test "nothing to gather grows in the pond" {
         assert distance((world.nodes[i].x - pond.at.x).to_i64(), (world.nodes[i].z - pond.at.z).to_i64()) > pond.radius_mm.to_i64()
     }
 }
+
+test "fish bite sooner in the rain" {
+    let world = on_the_bank()
+    let dry = 0
+    let wet = 0
+    for cast in 0..40 {
+        world.tick = noon_of_a_day_with(.Clear) + cast
+        dry += next_bite(world, 0, world.tick) - world.tick
+        world.tick = noon_of_a_day_with(.Rain) + cast
+        wet += next_bite(world, 0, world.tick) - world.tick
+    }
+    assert wet * 3 < dry * 2
+}

@@ -134,6 +134,16 @@ priv fn english(text: Text) -> str {
         .InPlace(place) => "in ${english_place_in_sentence(place)}",
         .Clock { hour, minute } => "${hour}:${two_digits(minute)}",
         .Day(day) => "Day ${day}",
+        .Weather(weather) => match weather {
+            .Clear => "clear",
+            .Rain => "rain",
+            .Mist => "mist",
+        },
+        .WeatherToday(weather) => match weather {
+            .Clear => "The sky has cleared",
+            .Rain => "Rain today: the garden waters itself",
+            .Mist => "Mist today",
+        },
         .Map => "Map",
         .StageOf(stage) => match stage {
             .Pencil => "in pencil",

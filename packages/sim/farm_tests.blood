@@ -161,3 +161,33 @@ test "a crop never loses a stage, skips one, or outgrows ripeness" (seed: u64, m
         last = stage
     }
 }
+
+/// The first day of the game with a weather, as a tick at its noon.
+priv fn noon_of_a_day_with(weather: inkvale.content.Weather) -> u64 {
+    for day in 2..200 {
+        if inkvale.content.weather_on(day) == weather { return (day - 1) * 24 * TICKS_PER_HOUR + 4 * TICKS_PER_HOUR }
+    }
+    0
+}
+
+test "rain waters what grows in the garden, wherever the traveller is, and a clear day does not" {
+    let world = World.new()
+    world.plots[0].planting = .Some(Planting { crop: .Radish, stage: 0u32, watered: false, grows_at: 0 })
+    world.tick = noon_of_a_day_with(.Clear)
+    assert world.weather() == .Clear
+    world.step(Intent {})
+    let .Some(dry) = world.plots[0].planting else { assert false; return }
+    assert !dry.watered
+    world.tick = noon_of_a_day_with(.Rain)
+    assert world.weather() == .Rain
+    world.step(Intent {})
+    let .Some(wet) = world.plots[0].planting else { assert false; return }
+    assert wet.watered && wet.grows_at > world.tick
+    // Through a rainy day a radish needs no can at all.
+    for _ in 0..(8 * TICKS_PER_HOUR) {
+        if world.weather() != .Rain { break }
+        world.step(Intent {})
+    }
+    let .Some(grown) = world.plots[0].planting else { assert false; return }
+    assert grown.stage >= 2u32
+}

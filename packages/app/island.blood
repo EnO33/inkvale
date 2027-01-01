@@ -95,7 +95,7 @@ priv fn init(move _props: ()) -> State {
         browser_lang: .En,
         browser_calm: false,
         mixer: Mixer.new(),
-        clock: inkvale.ui.Clock { day: 1u32, hour: 8u32, minute: 0u32 },
+        clock: inkvale.ui.Clock { day: 1u32, hour: 8u32, minute: 0u32, weather: .Clear },
         offered: .None,
         pointer: .None,
         turn: 0.0,
@@ -162,7 +162,14 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
     }
     handle(mut s, move msg, mut cmds)
     // Birds sing by day, where the colours are back.
-    let air = Air { effects: s.settings.effects, ambience: s.settings.ambience, painted: s.world.stage == .Paint && s.world.daytime(), dt_s }
+    let weather = s.world.weather()
+    let air = Air {
+        effects: s.settings.effects,
+        ambience: s.settings.ambience,
+        birdsong: s.world.stage == .Paint && s.world.daytime() && weather != .Rain,
+        rain: weather == .Rain,
+        dt_s,
+    }
     if s.mixer.mix(air) is .Some(batch) { cmds.audio(move batch) }
 }
 
@@ -261,6 +268,8 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     if s.notices.age(dt_ms) { s.stale = true }
     let now = clock(s.world)
     if now != s.clock {
+        // A day that brings other weather than the one before says so.
+        if now.weather != s.clock.weather { s.notices.push(.WeatherToday(now.weather)) }
         s.clock = now
         s.stale = true
     }

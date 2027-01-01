@@ -203,7 +203,8 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     r.fit_targets(mut f, w, h, view.detail.shadow_px)
     refresh_plants(mut r, mut f, world)
 
-    let day = daylight(hour_of(world))
+    let weather = world.weather()
+    let day = daylight(hour_of(world)).under(weather)
     let light = light_matrix(view.camera, day.light, view.detail.shadow_px)
     let gusts: f32 = if view.calm { 0.0 } else { 1.0 }
     let wind = math.Vec3 { x: 0.8 * gusts, y: 0.6 * gusts, z: view.time_s }
@@ -254,7 +255,8 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.uniform_3f("u_tint", day.tint)
     f.uniform_3f("u_sky_top", day.sky_top)
     f.uniform_3f("u_sky_low", day.sky_low)
-    f.uniform_1f("u_night", day.night)
+    f.uniform_1f("u_night", if weather == .Clear { day.night } else { 0.0 })
+    f.uniform_2f("u_weather", if weather == .Rain { 1.0 } else { 0.0 }, if weather == .Mist { 1.0 } else { 0.0 })
     f.uniform_1f("u_time", if view.calm { 0.0 } else { view.time_s })
     ink_stick(mut f, view)
     f.draw_fullscreen()

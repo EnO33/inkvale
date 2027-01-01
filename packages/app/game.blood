@@ -40,6 +40,8 @@ priv fn adopt(mut s: State, move world: inkvale.sim.World) {
     jump(mut s)
     s.said = .None
     s.panel = .None
+    // The weather of a loaded game is not news.
+    s.clock = clock(s.world)
     // A traveller who has walked before needs no telling how.
     s.walked = s.before.walked_mm > 0u32
     s.target = .None

@@ -97,7 +97,9 @@ priv fn bite_ticks(w: World) -> u64 {
 /// When the next bite begins for a line that is in the water from `tick` on: soon, but
 /// never at the same moment twice.
 priv fn next_bite(w: World, shoal: u64, tick: u64) -> u64 {
-    tick + BITE_SOONEST + std.rand.splitmix_word(w.zone.seed + shoal, tick) % BITE_SPREAD
+    // Fish rise in the rain: the wait is halved.
+    let patience: u64 = if w.weather() == .Rain { 2 } else { 1 }
+    tick + (BITE_SOONEST + std.rand.splitmix_word(w.zone.seed + shoal, tick) % BITE_SPREAD) / patience
 }
 
 /// Whether a fish is on the line right now.
