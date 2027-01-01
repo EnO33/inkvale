@@ -1,7 +1,7 @@
 # 3. Rendering: flat washes in 3D, the drawing made in one screen pass
 
-Date: 2027-01-01. Status: accepted for milestone 0; to be revisited after the first
-test on an iPhone.
+Date: 2027-01-01. Status: accepted. The milestone 0 build held a constant 60 frames per
+second in Safari on the owner's iPhone.
 
 ## Context
 
@@ -55,8 +55,8 @@ solids (`shapes.blood`); nothing is loaded.
 - Cost is dominated by pixels, not geometry: the ink pass reads 5 texels per pixel on
   sky and 20 on geometry at high detail (12 at low). High detail caps the target at 2
   pixels per CSS pixel and low at 1.25, which is what the graphics setting changes.
-  Whether this holds 60 frames per second on an iPhone is the question milestone 0
-  exists to answer; it has not been measured on a device.
+  Whether this holds 60 frames per second on an iPhone was the question milestone 0
+  existed to answer; on the owner's iPhone it does.
 - Hatching and grain are fixed to the screen, like a sheet of paper under the scene, so
   they slide over surfaces when the camera moves. This is accepted for now and listed in
   the art direction as an open question.

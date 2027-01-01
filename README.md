@@ -16,12 +16,14 @@ Play the current build: https://eno33.github.io/inkvale/
 
 ## Status
 
-Milestone 0, the go/no-go prototype: a 3D meadow, a character that walks, a follow
-camera, trees that sway, the ink and watercolour look, depth testing, a frame-rate
-counter, French and English. See [the roadmap](docs/ROADMAP.md).
+Milestone 0, the go/no-go prototype, is done: a 3D meadow, a character that walks, a
+follow camera, trees that sway, the ink and watercolour look, depth testing, a
+frame-rate counter, French and English. Milestone 1, the first playable slice, is in
+progress. See [the roadmap](docs/ROADMAP.md).
 
-It needs Safari 16.4 or later on iPhone, or a current Chrome or Firefox. It has been
-tested in headless Chromium only; see [what has not been verified](docs/ROADMAP.md#not-yet-verified).
+It needs Safari 16.4 or later on iPhone, or a current Chrome or Firefox. It is tested
+in headless Chromium on every change and was played by the owner in Safari on an iPhone
+at 60 frames per second; see [what has not been verified](docs/ROADMAP.md#not-yet-verified).
 
 ## Working on it
 

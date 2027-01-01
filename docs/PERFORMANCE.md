@@ -1,8 +1,8 @@
 # Performance
 
 The target is 60 frames per second on an iPhone, 30 at the least, and a fast first load.
-Numbers here are measurements, each with where it was taken. **Nothing has been measured
-on a real device yet**: that is the point of the milestone 0 test.
+Numbers here are measurements, each with where it was taken. The one device result is
+the owner's report of the milestone 0 build.
 
 ## Budgets enforced by CI
 
@@ -39,15 +39,17 @@ The first frame then uploads 1.6 MB generated in the module: 1.1 MB of ground ve
 | --- | --- | ---: |
 | Headless Chromium, SwiftShader (software WebGL), 390 by 844 at 1x | 390 by 844 | about 18 |
 | Same, at 3x with high detail | 780 by 1688 | about 10 |
-| iPhone, Safari | | **not measured** |
+| iPhone, Safari, milestone 0 build (owner's report, 2027-01-01; model and settings not recorded) | | a constant 60 |
 
 Software WebGL pays for every pixel of the ink pass on the processor, so these are a
 floor for the pipeline and say nothing about a phone's GPU. The browser test does not
 assert a frame rate for that reason.
 
-## What to measure on the iPhone
+## What to look at on an iPhone
 
-The frame-rate counter is at the top left of the game.
+The milestone 0 build held 60 frames per second on the owner's iPhone. Each milestone
+adds things to draw, so the same look is worth repeating. The frame-rate counter is at
+the top left of the game.
 
 1. With **Graphics: high** (the default), standing still and then walking among trees.
 2. With **Graphics: low**.
