@@ -1,0 +1,44 @@
+namespace inkvale.persistence
+
+test "settings survive being written and read back" {
+    for graphics in [Graphics.Low, Graphics.High] {
+        let choices: Vec<Option<inkvale.i18n.Lang>> = [.None, .Some(.En), .Some(.Fr)]
+        for lang in choices {
+            let settings = Settings { lang, graphics }
+            assert decode(settings.encode())? == settings
+        }
+    }
+}
+
+test "the written form is stable" {
+    assert Settings {}.encode() == "{\"version\":1,\"graphics\":\"high\"}"
+    assert Settings { lang: .Some(.Fr), graphics: .Low }.encode() == "{\"version\":1,\"graphics\":\"low\",\"lang\":\"fr\"}"
+}
+
+priv fn refusal(text: str) -> Option<LoadError> {
+    try { decode(text)? } catch {
+        e => return .Some(e),
+    }
+    .None
+}
+
+test "settings from a later version are refused as newer, not misread" {
+    assert refusal("{\"version\":2,\"graphics\":\"ultra\"}") == .Some(.Newer)
+}
+
+test "text that is not settings is refused" {
+    assert refusal("") == .Some(.Unreadable)
+    assert refusal("not json") == .Some(.Unreadable)
+    assert refusal("{}") == .Some(.Unreadable)
+    assert refusal("{\"version\":0,\"graphics\":\"high\"}") == .Some(.Unreadable)
+    assert refusal("{\"version\":1,\"graphics\":\"ultra\"}") == .Some(.Unreadable)
+    assert refusal("{\"version\":1,\"graphics\":\"high\",\"lang\":\"xx\"}") == .Some(.Unreadable)
+}
+
+test "unknown fields are ignored" {
+    assert decode("{\"version\":1,\"graphics\":\"low\",\"later\":[1,2]}")? == Settings { graphics: .Low }
+}
+
+test "random text is refused, and never traps the reader" (seed: u64, mut random: std.Tape) {
+    assert refusal(random.utf8(64)) != .None
+}
