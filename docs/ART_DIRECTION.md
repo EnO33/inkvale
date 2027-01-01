@@ -139,6 +139,36 @@ the line: ink and paper are the same at midnight, in the rain and under snow.
 **Turning the page.** Arriving in a place, the picture comes up on bare paper in half
 a second. It is the one transition in the game, and it is what a sketchbook does.
 
+## Light on what things are made of
+
+After milestone 3 the owner asked for richer visuals: detailed models, materials
+that answer the light, reflections, rim light, shafts of light, effects on impact.
+The answer keeps the drawing. Each is done the way someone drawing would do it, and
+this section grows as they are built.
+
+**Materials.** What a surface is made of is known from its outline group, as a
+roughness and whether it is a metal. From them the wash pass works out how much of
+the surface mirrors the sun towards the eye (the microfacet term of physically
+based shading) and cuts it into two bands, so that it stays a drawing: a sheen, a
+lighter wash, and a glint, left as bare paper, which is how a watercolourist keeps
+a highlight. A metal is darker, takes the sky into its wash and tints its own
+glint. Fruit, glass and skin are smooth; wood and stone only shine when the rain
+has wet them; leaves, cloth and earth are matte, a wash and nothing more. (Leaves
+were tried smooth: the crowns looked like balloons.)
+
+**The rim.** What stands against a low light is edged with it. The ink pass finds
+the pixels just inside a silhouette on the side the light comes from, with
+something well behind them, and there the wash pales, the hatching stops and the
+pen all but lifts: the lost edge of a drawing made into the light. It is strongest
+when the sun is low and ahead, and absent at noon, when nothing casts, and in the
+rain.
+
+![The forge against the evening light](shots/m4-forge-light.jpg)
+
+What this costs: one more depth read per pixel in the ink pass and a few dozen
+operations per fragment in the wash pass. On the software renderer the frame rate
+went from 18 to 17 frames in three seconds; on a phone it has not been measured.
+
 ## Comparing changes
 
 Every change to the look adds before and after pictures to `docs/shots/`, taken by

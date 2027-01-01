@@ -108,9 +108,12 @@ priv fn draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: Vi
     draw_plots(r, mut f, world)
     for k in 0..r.plant_stand.len() {
         let kind = k.to_u32()
+        // A fruit tree is cut away like any tree when it would hide the character.
+        f.uniform_1f("u_cuttable", if inkvale.content.PLANTS[k].on_tree() { 1.0 } else { 0.0 })
         draw_instanced(mut f, BUFFER_PLANT_STAND + kind, r.plant_stand[k], BUFFER_PLANT_SPOTS + kind, r.plant_spots[k])
         draw_instanced(mut f, BUFFER_PLANT_PICK + kind, r.plant_pick[k], BUFFER_PLANT_RIPE + kind, r.plant_ripe[k])
     }
+    f.uniform_1f("u_cuttable", 0.0)
     for k in 0..r.rock_stand.len() {
         let kind = k.to_u32()
         draw_instanced(mut f, BUFFER_ROCK_STAND + kind, r.rock_stand[k], BUFFER_ROCK_SPOTS + kind, r.rock_spots[k])

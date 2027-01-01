@@ -96,7 +96,8 @@ priv fn shoot(site: str) -> bool
         }
     }
     let done = true
-    take_shots(mut b, site, "target", "shot") catch {
+    // `SHOTS_ONLY=forge` retakes only the pictures whose name contains "forge".
+    take_shots(mut b, site, "target", "shot", std.sys.Env.var("SHOTS_ONLY")) catch {
         Stuck { why } => {
             std.sys.Stdio.eprintln("shots: ${why}")
             done = false

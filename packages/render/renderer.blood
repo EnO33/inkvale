@@ -231,6 +231,9 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.uniform_3f("u_wind", wind)
     f.uniform_3f("u_sun", day.light)
     f.uniform_1f("u_shade", day.shade)
+    f.uniform_3f("u_eye", view.camera.eye())
+    // What a smooth surface gives back of the sky, and how wet the rain has made things.
+    f.uniform_4f("u_air", math.Vec4 { x: day.sky_low.x, y: day.sky_low.y, z: day.sky_low.z, w: if weather == .Rain { 1.0 } else { 0.0 } })
     let fade_start = metres(world.zone.walk_mm) + FADE_START_M
     f.uniform_3f("u_fade", math.Vec3 { x: fade_start, y: fade_start + FADE_LENGTH_M, z: 1.0 / r.shadow_px.to_f32() })
     f.uniform_3f("u_paper", PAPER)
@@ -270,10 +273,30 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
         z: if season == .Winter { 1.0 } else { 0.0 },
     }
     f.uniform_3f("u_season", turn)
+    f.uniform_3f("u_rim", rim_light(view_proj, view.camera.focus, day, w, h, view.detail.scale))
     f.uniform_1f("u_time", if view.calm { 0.0 } else { view.time_s })
     ink_stick(mut f, view)
     f.draw_fullscreen()
     f.to_vec()
+}
+
+/// The way to the light on the screen, as a step of one CSS pixel in target pixels,
+/// and how strong the rim of light is: strongest when the light is low and ahead of
+/// the camera, nothing when it is overhead or behind, when nothing casts, or at night.
+priv fn rim_light(view_proj: math.Mat4, focus: math.Vec3, day: Daylight, w: u32, h: u32, scale: f32) -> math.Vec3 {
+    let here = view_proj.mul_vec4(math.Vec4 { x: focus.x, y: focus.y, z: focus.z, w: 1.0 })
+    let lit = focus.add(day.light.scale(4.0))
+    let there = view_proj.mul_vec4(math.Vec4 { x: lit.x, y: lit.y, z: lit.z, w: 1.0 })
+    if here.w <= 0.0 || there.w <= 0.0 { return math.Vec3 { x: 0.0, y: 0.0, z: 0.0 } }
+    let dx = (there.x / there.w - here.x / here.w) * w.to_f32()
+    let dy = (there.y / there.w - here.y / here.w) * h.to_f32()
+    let length = std.f32.hypot(dx, dy)
+    if length < 1.0 { return math.Vec3 { x: 0.0, y: 0.0, z: 0.0 } }
+    // Ahead of the camera the light is farther from the eye than the focus is.
+    let ahead = std.f32.smoothstep(-0.5, 1.5, there.w - here.w)
+    let low = 1.0 - std.f32.smoothstep(0.55, 0.95, day.light.y)
+    let strength = day.shade * (1.0 - 0.6 * day.night) * (0.55 + 0.45 * ahead) * (0.5 + 0.5 * low)
+    math.Vec3 { x: dx / length * scale, y: dy / length * scale, z: strength }
 }
 
 /// The window cut into whatever hides the character: its centre and radius in target
