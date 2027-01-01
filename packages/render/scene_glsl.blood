@@ -79,6 +79,7 @@ uniform vec3 u_fade;
 uniform vec3 u_paper;
 uniform vec4 u_cut;
 uniform float u_cuttable;
+uniform float u_clip;
 out vec4 o_color;
 
 float sunlight(vec3 at, float bias) {
@@ -106,6 +107,8 @@ vec3 material(int g) {
 }
 
 void main() {
+  // In the mirrored pass, what lies under the water has no reflection.
+  if (v_world.y < u_clip) discard;
   // Whatever stands between the camera and the character is cut away: entirely in the
   // near half of the way, and beyond it in a window around the character.
   float eye = 1.0 / gl_FragCoord.w;
