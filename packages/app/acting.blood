@@ -26,7 +26,15 @@ priv fn offered(world: inkvale.sim.World, target: Option<inkvale.sim.Target>) ->
 
 /// Gives the simulation a command, tells the player what came of it and has the game saved.
 priv fn carry_out(mut s: State, command: inkvale.sim.Command) {
+    let learning = s.world.in_introduction()
     let events = s.world.apply(command)
+    // The introduction is behind: the tutorial has one last thing to say.
+    if learning && !s.world.in_introduction() && s.settings.tutorial { s.graduating = true }
+    // A quest begun and finished in one breath is told once, as finished.
+    let finished: Vec<inkvale.content.Quest> = []
+    for event in events {
+        if event is .QuestDone { quest } { finished.push(quest) }
+    }
     // A first find is told with the gain it came with, not as a notice of its own.
     let fresh: Vec<inkvale.content.Item> = []
     for event in events {
@@ -44,6 +52,9 @@ priv fn carry_out(mut s: State, command: inkvale.sim.Command) {
         }
         if event is .Discovered { item } {
             if told.contains(item) { continue }
+        }
+        if event is .QuestBegun { quest } {
+            if finished.contains(quest) { continue }
         }
         // What a villager says is shown in the conversation, not as a passing notice.
         if event is .Said { who, line } {
@@ -203,6 +214,9 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
         .OpenGift => if s.panel is .Some(.Talk(who)) { s.panel = .Some(.Gift(who)) },
         .OpenSketchbook => s.panel = .Some(.Sketchbook),
         .Continue => if s.panel is .Some(.Talk(who)) { carry_out(mut s, .Talk(who)) },
+        .TutorNext => tutor_next(mut s, mut cmds),
+        .TutorSkip => end_tutorial(mut s, mut cmds),
+        .Tutorial => toggle_tutorial(mut s, mut cmds),
         .Give(item) => if s.panel is .Some(.Gift(who)) { carry_out(mut s, .Give { who, item }) },
     }
 }

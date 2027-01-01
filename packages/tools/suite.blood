@@ -177,14 +177,23 @@ pub fn test_game(mut b: Browser, mut r: Report, site: str)
     check_frame_cost(mut b, mut r)?
     b.screenshot("target/game.png")?
 
+    // The tutorial: a new game opens on its welcome, which Begin turns into the
+    // first lesson.
+    r.check(b.holds(hud_says("A short tutorial shows you how"))?, "a new game opens on the tutorial's welcome")
+    b.screenshot("target/tutorial.png")?
+    press(mut b, "tutor-next")?
+    b.wait_for(hud_says("To walk, drag your finger"), 5000, "the first lesson is how to walk")?
+    r.check(!b.holds("!!(${element("tutor-next")})")?, "a lesson that is done by doing has no button but the one to skip")
+    check_layout(mut b, mut r)?
+
     // Walking: one finger down and dragged up is a push on the stick.
-    r.check(b.holds(r#"document.querySelector(".notice")"#)?, "the walk hint is shown before the first step")
     let from = Point { x: 195.0, y: 620.0 }
     b.touch("touchStart", [from])?
     b.touch("touchMove", [Point { x: 195.0, y: 570.0 }])?
-    b.wait_for(r#"!document.querySelector(".notice")"#, 10000, "the character walks and the hint goes")?
+    b.wait_for(hud_says("The yellow tag at the top is your goal"), 10000, "the character walks and the lesson moves on to the goal")?
     b.touch("touchEnd", [])?
     r.check(true, "a touch drag walks the character")
+    b.screenshot("target/tutorial-goal.png")?
 
     // Sound: the adapter is there, and a press sends it something to play.
     r.check(b.holds(r#"typeof window.__bw_caps?.audio === "function""#)?, "the audio adapter is loaded")

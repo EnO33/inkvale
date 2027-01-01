@@ -218,7 +218,9 @@ villagers, the end of the story, then free play.
 | 5b. Old Wren and the bell: the end of the story | done |
 | 6. The sketchbook: collections of everything found and everyone met | done |
 | 7. Errands made each day and each season | done |
-| 8. Pictures, documents, measurements, budgets | to do |
+| 8. From the owner's test: a conversation goes on in its own window | done |
+| 9. From the owner's test: a tutorial that teaches one thing at a time | done |
+| 10. Pictures, documents, measurements, budgets | to do |
 
 ## Kept up to date
 

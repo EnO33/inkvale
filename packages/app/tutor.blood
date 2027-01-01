@@ -1,0 +1,59 @@
+/// The tutorial: which lesson the first minutes of a game are at. A lesson is read
+/// off the game itself, never stored, so that a game saved in the middle of the
+/// tutorial comes back to the right one.
+namespace inkvale.app
+
+/// How far the traveller walks before the tutorial takes walking as understood.
+priv const WALKED_ENOUGH_MM: u32 = 1500u32
+
+/// The lesson that is the thing to do now; none when the tutorial is off, when the
+/// game has not been read from storage yet, or when there is nothing left to teach.
+priv fn lesson(s: State) -> Option<inkvale.i18n.Lesson> {
+    if !s.settings.tutorial || !s.started { return .None }
+    if s.graduating { return .Some(.Done) }
+    if !s.world.in_introduction() { return .None }
+    if !s.welcomed { return .Some(.Welcome) }
+    let maren = inkvale.content.Who.Maren
+    if !s.world.villagers[maren.index()].met {
+        if s.world.player.walked_mm < WALKED_ENOUGH_MM { return .Some(.Walk) }
+        return .Some(if s.target == .Some(.Villager(maren)) { .Act } else { .Follow })
+    }
+    match s.world.progress(.MeadowGives) {
+        .Waiting => return .Some(.Listen),
+        .Begun => return .Some(if s.world.quest_ready(.MeadowGives) { .Return } else { .Gather }),
+        .Done => {}
+    }
+    match s.world.progress(.SteadyHand) {
+        .Waiting => .Some(.Listen),
+        .Begun => {
+            if s.world.quest_ready(.SteadyHand) { return .Some(.Deliver) }
+            .Some(if s.world.can_make(.Twine) { .Bench } else { .Make })
+        }
+        .Done => .None,
+    }
+}
+
+/// The button of a lesson was pressed: the welcome gives way to the first lesson,
+/// and the last lesson ends the tutorial for good.
+priv fn tutor_next(mut s: State, mut cmds: web.Cmds<Msg>) {
+    match lesson(s) {
+        .Some(.Welcome) => s.welcomed = true,
+        .Some(.Done) => end_tutorial(mut s, mut cmds),
+        _ => {}
+    }
+}
+
+/// Turns the tutorial off, as its last lesson does and as skipping it does.
+priv fn end_tutorial(mut s: State, mut cmds: web.Cmds<Msg>) {
+    s.graduating = false
+    s.settings.tutorial = false
+    change_settings(s, mut cmds)
+}
+
+/// The tutorial's setting was pressed. Turned back on in a game that is past its
+/// first lessons, it says what there is to remember.
+priv fn toggle_tutorial(mut s: State, mut cmds: web.Cmds<Msg>) {
+    s.settings.tutorial = !s.settings.tutorial
+    s.graduating = s.settings.tutorial && !s.world.in_introduction()
+    change_settings(s, mut cmds)
+}

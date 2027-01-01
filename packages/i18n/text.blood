@@ -23,6 +23,35 @@ pub enum Volume {
 
 pub const VOLUMES: [Volume; 4] = [.Off, .Low, .Medium, .High]
 
+/// A lesson of the tutorial: one thing to know, said when it is the thing to do.
+@derive(Copy, Eq, Show)
+pub enum Lesson {
+    /// What the game is, before anything else.
+    Welcome
+    /// How to walk.
+    Walk
+    /// What the goal's tag is, and to go where it points.
+    Follow
+    /// What the action button does.
+    Act
+    /// That a conversation goes on.
+    Listen
+    /// How to gather what was asked for.
+    Gather
+    /// To take it back to who asked.
+    Return
+    /// What a recipe needs.
+    Make
+    /// How to use the workbench.
+    Bench
+    /// To hand over what was made.
+    Deliver
+    /// What to remember, at the end.
+    Done
+}
+
+pub const LESSONS: [Lesson; 11] = [.Welcome, .Walk, .Follow, .Act, .Listen, .Gather, .Return, .Make, .Bench, .Deliver, .Done]
+
 /// The orders the bag can be listed in.
 @derive(Copy, Eq, Show)
 pub enum BagOrder {
@@ -161,6 +190,13 @@ pub enum Text {
     /// The time of day, as the HUD's clock shows it, and the day of the game.
     Clock { hour: u32, minute: u32 }
     Day { day: u32 }
+    /// The tutorial: what a lesson says, the buttons that begin it, end it and skip
+    /// it, and its setting.
+    Lesson { lesson: Lesson }
+    Begin
+    GotIt
+    SkipTutorial
+    Tutorial { on: bool }
     /// The button that goes on with a conversation while there is more to hear.
     Continue
     /// Errands: the journal's heading for them, whose errand one is, that someone

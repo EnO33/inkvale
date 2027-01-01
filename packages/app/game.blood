@@ -42,8 +42,10 @@ priv fn adopt(mut s: State, move world: inkvale.sim.World) {
     s.panel = .None
     // The weather of a loaded game is not news.
     s.clock = clock(s.world)
-    // A traveller who has walked before needs no telling how.
+    // A traveller who has walked before needs no telling how, and no welcome.
     s.walked = s.before.walked_mm > 0u32
+    s.welcomed = s.walked || s.world.villagers[inkvale.content.Who.Maren.index()].met
+    s.graduating = false
     s.target = .None
     s.stale = true
 }
@@ -51,6 +53,8 @@ priv fn adopt(mut s: State, move world: inkvale.sim.World) {
 /// The stored game arrived: play it. One from a later version is left alone for good;
 /// one that cannot be read is set aside before anything is written over it.
 priv fn on_stored_game(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>) {
+    s.started = true
+    s.stale = true
     let .Some(stored) = text else {
         s.saving.open(false)
         return

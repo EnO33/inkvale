@@ -50,6 +50,7 @@ priv fn draw_settings(hud: Hud, mut v: web.View<Press>) {
     v.button("colours", lang.say(.ColourHelp(hud.colour_help)), .ColourHelp, class: "panel__button set-colours")
     v.button("effects", lang.say(.Effects(hud.effects)), .Effects, class: "panel__button set-effects")
     v.button("ambience", lang.say(.Ambience(hud.ambience)), .Ambience, class: "panel__button set-ambience")
+    v.button("tutorial", lang.say(.Tutorial(hud.tutorial)), .Tutorial, class: "panel__button set-tutorial")
     let other = other_lang(lang)
     // The name is in the language it offers, so it is marked as that language.
     v.el("button", key: "language", class: "panel__button set-language", lang: other.code()) { v =>

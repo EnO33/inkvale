@@ -154,6 +154,49 @@ body {
   text-align: center;
 }
 
+/* A lesson of the tutorial: a card under the goal, which can be read and pressed. */
+.tutor {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 14px 11px 15px 12px;
+  background: var(--paper);
+  pointer-events: auto;
+}
+
+.tutor__text {
+  margin: 0;
+  font-size: 1.02em;
+}
+
+.tutor__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.tutor__row .panel__button--main {
+  flex: 1 1 auto;
+}
+
+/* Skipping is always possible and never the loudest thing on the card. */
+.tutor__skip {
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9em;
+  text-decoration: underline;
+  touch-action: manipulation;
+}
+
 /* A panel is a sheet that comes up from the bottom and leaves the world in view. */
 .panel {
   position: absolute;
