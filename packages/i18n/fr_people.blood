@@ -105,10 +105,10 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
             .Thanks(taste) => match taste {
                 .Loves => "Ça, c'est de la cuisine. Asseyez-vous\u{00a0}: vous ne partirez pas avant de m'avoir dit ce que vous avez mis dedans.",
                 .Likes => "Voilà qui fera très bien l'affaire. Ça file droit au garde-manger.",
-                .Neutral => "Merci, mon petit. Je lui trouverai bien un usage.",
+                .Neutral => "Merci bien. Je lui trouverai un usage.",
                 .Dislikes => "Je vais ranger ça... quelque part. Merci d'y avoir pensé.",
             },
-            .Enough | .Quest { .. } => "Un par jour, mon petit. Je n'ai pas tant d'étagères.",
+            .Enough | .Quest { .. } => "Un par jour, voyons. Je n'ai pas tant d'étagères.",
         },
         .Wren => match line {
             .Hello => "Vous marchez comme quelqu'un qu'on attend quelque part. Bien. Je m'appelle Wren. J'ai sonné les heures ici pendant soixante ans, jusqu'à ce qu'il ne reste plus d'heures à sonner.",
