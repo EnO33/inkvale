@@ -12,18 +12,21 @@ Play the current build: https://eno33.github.io/inkvale/
 
 | Pencil | Ink | Paint |
 | --- | --- | --- |
-| ![The meadow as a pencil sketch](docs/shots/m0-pencil.jpg) | ![The meadow inked](docs/shots/m0-ink.jpg) | ![The meadow painted](docs/shots/m0-paint.jpg) |
+| ![The meadow as a pencil sketch](docs/shots/m1-pencil.jpg) | ![The meadow inked](docs/shots/m1-ink.jpg) | ![The meadow painted](docs/shots/m1-paint.jpg) |
 
 ## Status
 
-Milestone 0, the go/no-go prototype, is done: a 3D meadow, a character that walks, a
-follow camera, trees that sway, the ink and watercolour look, depth testing, a
-frame-rate counter, French and English. Milestone 1, the first playable slice, is in
-progress. See [the roadmap](docs/ROADMAP.md).
+Milestone 1, the first playable slice, is built and waits for the owner's feedback: one
+meadow that starts as a pencil sketch, two villagers with schedules, talk, gifts and
+friendship, foraging, farming and crafting, a watering can to upgrade, ten quests with
+a journal and a goal that always says where to go, the meadow inked and then painted
+at the easel, saves with export and import, French and English. See
+[the roadmap](docs/ROADMAP.md).
 
 It needs Safari 16.4 or later on iPhone, or a current Chrome or Firefox. It is tested
-in headless Chromium on every change and was played by the owner in Safari on an iPhone
-at 60 frames per second; see [what has not been verified](docs/ROADMAP.md#not-yet-verified).
+in headless Chromium on every change. The owner played the milestone 0 build in Safari
+on an iPhone at 60 frames per second; nothing added since has been seen on a device.
+See [what has not been verified](docs/ROADMAP.md#not-yet-verified-1).
 
 ## Working on it
 

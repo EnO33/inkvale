@@ -163,7 +163,7 @@ conditions hold.
 
 | Quest | Giver | What it asks | What it gives |
 | --- | --- | --- | --- |
-| First lines | Maren | Meet Maren | The way to forage |
+| First lines | Maren | Meet Maren | Friendship |
 | What the meadow gives | Maren | Bring 3 twigs and 2 reeds | The twine recipe |
 | A steady hand | Maren | Craft a length of twine | The ink recipe |
 | Ink for the survey | Maren | Ink the meadow at the easel (2 bramble inks) | The meadow is inked; the pigment recipes |
@@ -174,8 +174,36 @@ conditions hold.
 | A better can | Bram | Fit the watering can with a rose | Friendship |
 | Peas for the pot | Bram | Bring 3 servings of peas | Friendship |
 
+Talking to a quest's giver finishes it if what it asks is there, recalls it if not,
+and otherwise begins the next one they have. Maren's quests and Bram's run side by
+side; only the rose for the can needs both (Maren teaches the twine it takes).
+
+**No dead end.** What a quest hands over to be done with (the can, the seeds) is handed
+over again if the traveller no longer has it and cannot get it any other way.
+
+**The goal.** The game always knows the next useful thing to do and where: hand in what
+is ready, else work on the quest under way (gather, make, sow, water, wait, harvest,
+restore), else go and be given the next one. It is shown at all times as a line with an
+arrow and a distance, and as a beacon floating over the place. The journal lists the
+quests under way, with what each asks and how much of it is in the bag, and those
+finished.
+
+**The introduction.** The first three quests teach walking up to someone, foraging and
+the workbench. A returning player can skip them from the journal: they count as done
+and give their rewards.
+
 **Restoration.** The meadow is one place with a stage. Inking and painting it happen at
-the easel and spread outwards from it across the whole meadow.
+the easel and spread outwards from it across the whole meadow, at walking pace, so the
+traveller watches the ink and then the colour arrive.
+
+**Comfort.** Text in three sizes, reduced motion (no wind, no camera swing, nothing
+pulsing; it follows the system's setting until chosen), and a high-contrast HUD.
+
+**Length.** A player who only follows the goal finishes the ten quests in about twelve
+minutes of play, a little over one day of the valley. That was measured once, on
+2027-01-01, with the test that plays the game this way; the test itself only requires
+the game to be finished within eight days of the valley. How long a person takes is
+not known yet.
 
 ## What the game never does
 

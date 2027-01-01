@@ -53,28 +53,81 @@ looks:
 
 ## Milestone 1: playable slice
 
-**Status: in progress.**
+**Status: built; waiting for the owner's feedback.**
 
 One zone, 2 villagers, foraging, farming and crafting, 10 quests, friendship, one tool
 upgrade, one restored zone, French and English, saves. **Stop for feedback.**
 
-The slice is described in `GAME_DESIGN.md`, "The milestone 1 slice". Order of work, one
-pull request each:
+The slice is described in `GAME_DESIGN.md`, "The milestone 1 slice".
 
-| Step | State |
-| --- | --- |
-| 1. Items, inventory, the game clock and foraging in the simulation; the contextual target | done |
-| 2. Forage plants and props drawn; the action button, notices, the inventory panel | done |
-| 3. Saves of the game: automatic, versioned with migrations, export and import | done |
-| 4. Farming: plots, seeds, watering, growth, harvest | done |
-| 5. Crafting at the workbench; the watering can upgrade; skills | done |
-| 6. Maren and Bram: models, schedules, dialogue, gifts, friendship | done |
-| 7. Ten quests, the journal, the goal with "where to go", and the test that every quest can be finished | done |
-| 8. Restoration: the meadow goes from pencil to ink to paint | done |
-| 9. Polish: the tutorial can be skipped, settings for text size and reduced motion, pictures, documents | to do |
+| Goal | State | How it was checked |
+| --- | --- | --- |
+| One zone | done | the Meadow: unit and property tests on walking, trees and plants |
+| Two villagers | done | Maren and Bram keep a schedule, talk and take gifts: simulation tests; a browser suite talks and gives by touch |
+| Foraging | done | six plants that grow back: simulation tests; a browser suite picks by touch |
+| Farming | done | six plots, two crops: simulation tests; a browser suite sows, waters and harvests |
+| Crafting | done | seven recipes at the workbench: simulation tests; a browser suite makes twine |
+| Ten quests | done | a test plays the whole game by following the goal and nothing else, and again after throwing its bag away; content tests check that nothing is asked before it is taught |
+| Friendship | done | five steps per villager, a keepsake at the first: simulation tests |
+| One tool upgrade | done | the rose on the watering can waters the neighbouring plots: simulation tests |
+| One restored zone | done | pencil to ink to paint at the easel, spreading as a wave: a browser suite inks the meadow and sees the picture change; pictures in `docs/shots/` |
+| French and English | done | a text missing in a language does not compile; tests on plurals and on what each quest says |
+| Saves | done | automatic, five versions each with a stored example that must still load, export and import with a way back: unit and property tests; browser suites reload |
+| The goal, with where to go | done | always on screen with an arrow and a distance, and a beacon in the world: unit tests and a browser suite |
+| An introduction that can be skipped | done | from the journal: simulation test that the game can still be finished after it |
+| Text size, reduced motion, high contrast | done | settings, stored: unit tests; a browser suite sets them, reloads and finds them |
 
-Left for later milestones: sound, tap to walk, a map, colour-blind and contrast modes,
-item quality.
+### Not yet verified
+
+Everything above was seen in headless Chromium with software WebGL at an iPhone's
+viewport, by tests and in pictures. **None of milestone 1 has been seen in Safari or on
+a phone.** In particular:
+
+- **Frame rate on an iPhone with the milestone 1 scene.** The meadow now also draws 72
+  plants, the props, the garden, two villagers and a beacon, and the ink pass does one
+  more matrix multiply per pixel to place the restoration's wave. On software WebGL
+  the page went from about 18 to about 15 frames per second at 1x. What a phone's GPU
+  makes of it is unknown.
+- **Touch feel of the new controls**: the action button under the thumb, the panels,
+  the size of the buttons with larger text.
+- **The safe areas** (notch, home indicator) around the goal, the notices and the panels.
+- **Export and import of a save in Safari**: the download and the file picker are the
+  browser's, and only Chromium's were exercised.
+- **Reduced motion taken from the system setting.** The browser's preference is read
+  at mount; the test only presses the button.
+- **How long the game takes a person.** The test player finishes in about twelve
+  minutes without ever hesitating or looking around. Nobody has played it through by
+  hand, so the real length is unknown.
+- **The French** was written with care for plurals and agreement and is covered by
+  tests for the mechanical parts, but has not been read in the game by a French
+  speaker other than its author.
+- The open points of milestone 0 still stand: older iPhones, landscape, desktop
+  browsers other than Chromium, a lost WebGL context.
+
+### Known limits of the slice
+
+- **No sound.** The brief asks for audio feedback and separate volumes; none exists yet.
+- **No map, no tap-to-walk, no colour-blind mode.** The goal's arrow and beacon stand in
+  for a map while there is one zone.
+- **Nothing to do after the last quest** except forage, farm, craft and give gifts.
+  Generated daily requests are milestone 3.
+- **Villagers have no faces** and no animation beyond walking; they are told apart by
+  build, hat or hair, and colour.
+- **The bag has no limit**, and nothing can be dropped or sold; there is no money.
+- **At most four notices** show at once; skipping the introduction produces more and
+  the oldest are not shown.
+- The camera can still end up inside the crown of a tree, and the edge of the zone is
+  still blank paper.
+
+### Questions for the owner
+
+1. Does it still hold 60 frames per second, with high graphics, during and after a
+   restoration?
+2. Is the pace right: a day of ten minutes, radishes in under three, the whole slice
+   in one or two sittings?
+3. Are the goal line and the beacon enough to never wonder where to go, or too much?
+4. Pencil as the starting look: readable enough on a phone in daylight?
+5. Do Maren and Bram sound like two different people, in French?
 
 ## Milestone 2
 
