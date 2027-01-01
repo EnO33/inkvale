@@ -21,6 +21,8 @@ pub enum Target {
     Exit { to: inkvale.content.Place }
     /// A shoal of the pond, by its place in `World.shoals`.
     Shoal { index: u64 }
+    /// A rock to mine, by its place in `World.rocks`.
+    Rock { index: u64 }
 }
 
 /// Something the player asks the traveller to do.
@@ -41,6 +43,8 @@ pub enum Command {
     Cast { shoal: u64 }
     /// Bring the line in.
     Reel
+    /// Strike a rock with the pick.
+    Mine { rock: u64 }
     /// Count the introductory quests as done.
     SkipIntroduction
 }
@@ -66,6 +70,7 @@ pub enum Refusal {
     NoRod
     /// The shoal is in the deep water, beyond what this rod casts.
     OutOfCast
+    NoPick
 }
 
 /// What a command changed, for whoever shows it to the player.
@@ -84,10 +89,10 @@ pub enum Event {
     Friendlier { who: inkvale.content.Who, level: u32 }
     /// The traveller was taught a recipe.
     Learned { recipe: inkvale.content.Recipe }
-    /// The traveller was handed a watering can.
-    CanGiven
-    /// The traveller was handed a fishing rod.
-    RodGiven
+    /// The traveller was handed a tool, or had one bettered.
+    ToolGiven { tool: inkvale.content.Tool }
+    /// The pick struck a rock that needs this many more strikes.
+    Struck { left: u32 }
     /// The line is in the water.
     LineCast
     /// The line came in with nothing on it.
@@ -133,6 +138,9 @@ pub fn World.target(w: World) -> Option<Target> {
         near.push(Near { target: .Villager(w.villagers[i].who), x: w.villagers[i].body.x, z: w.villagers[i].body.z })
     }
     for exit in w.zone.exits { near.push(Near { target: .Exit(exit.to), x: exit.at.x, z: exit.at.z }) }
+    for i in 0..w.rocks.len() {
+        if w.rocks[i].ready(w.tick) { near.push(Near { target: .Rock(i), x: w.rocks[i].x, z: w.rocks[i].z }) }
+    }
     // While the line is out there is nothing to do but mind it.
     if w.line is .Some(line) { return .Some(.Shoal(line.shoal)) }
     for i in 0..w.shoals.len() {
@@ -172,6 +180,7 @@ pub fn World.spot(w: World, target: Target) -> inkvale.content.Spot {
             .None => w.zone.easel,
         },
         .Shoal(index) => inkvale.content.Spot { x: w.shoals[index].x, z: w.shoals[index].z },
+        .Rock(index) => inkvale.content.Spot { x: w.rocks[index].x, z: w.rocks[index].z },
     }
 }
 
@@ -193,6 +202,7 @@ pub enum Offer {
     Mind
     /// A fish is on the line.
     Pull
+    Mine { rock: inkvale.content.Rock }
 }
 
 /// What can be done with a target right now, if anything still can.
@@ -219,6 +229,7 @@ pub fn World.offer(w: World, target: Target) -> Option<Offer> {
         } else {
             .Some(.Mind)
         },
+        .Rock(index) => if w.rocks[index].ready(w.tick) { .Some(.Mine(w.rocks[index].rock)) } else { .None },
     }
 }
 
@@ -241,6 +252,7 @@ pub fn World.command(w: World, target: Target) -> Option<Command> {
         .Easel => .Some(.Restore),
         .Exit(to) => .Some(.Travel(to)),
         .Shoal(index) => .Some(if w.line.is_none() { .Cast(index) } else { .Reel }),
+        .Rock(index) => .Some(.Mine(index)),
     }
 }
 
@@ -259,6 +271,7 @@ pub fn World.apply(mut w: World, command: Command) -> Vec<Event> {
         .Travel(to) => travel(mut w, to),
         .Cast(shoal) => cast(mut w, shoal),
         .Reel => reel(mut w),
+        .Mine(rock) => mine(mut w, rock),
         .SkipIntroduction => skip_introduction(mut w),
     }
 }

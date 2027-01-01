@@ -84,6 +84,8 @@ pub struct Away {
     pub ripe_at: Vec<u64> = []
     /// When each shoal of the place bites again, in the order of its pond's shoals.
     pub shoals_at: Vec<u64> = []
+    /// When each rock of the place can be mined again, in the order they are strewn in.
+    pub rocks_at: Vec<u64> = []
 }
 
 /// Everything that exists: the place the traveller is in, in full, and what goes with
@@ -100,6 +102,8 @@ pub struct World {
     pub nodes: Vec<Node>
     /// The shoals of this place's pond, if it has one.
     pub shoals: Vec<Shoal>
+    /// The rocks of this place that a pick breaks into.
+    pub rocks: Vec<Boulder>
     /// How far the drawing of this place has come, and the tick it last advanced at.
     pub stage: inkvale.content.Stage
     pub restored_at: u64
@@ -113,6 +117,7 @@ pub struct World {
     pub bag: Bag
     pub can: Can
     pub rod: Rod
+    pub pick: Pick
     /// The line the traveller has in the water, if any.
     pub line: Option<Line>
     /// Which recipes the traveller knows, in the order of `inkvale.content.RECIPES`.
@@ -130,6 +135,8 @@ pub fn World.new() -> World {
     let trees = plant(zone)
     let solids = solids_of(zone, trees)
     let nodes = scatter(zone, solids)
+    let rocks = strew(zone, solids)
+    stand(mut solids, rocks)
     let away: Vec<Away> = []
     for _ in inkvale.content.PLACES { away.push(Away {}) }
     World {
@@ -139,6 +146,7 @@ pub fn World.new() -> World {
         solids,
         nodes,
         shoals: shoals_of(zone),
+        rocks,
         stage: .Pencil,
         restored_at: 0,
         away,
@@ -149,6 +157,7 @@ pub fn World.new() -> World {
         bag: Bag.new(),
         can: .Missing,
         rod: .Missing,
+        pick: .Missing,
         line: .None,
         known: Vec.filled(inkvale.content.RECIPES.len(), false),
         skills: Skills.new(),
@@ -170,6 +179,11 @@ priv fn solids_of(zone: inkvale.content.Zone, trees: Vec<Tree>) -> Vec<Solid> {
     // The deep water of a pond: the traveller wades in as far as its edge.
     if zone.pond is .Some(pond) { solids.push(Solid { x: pond.at.x, z: pond.at.z, radius: pond.wade_mm - PLAYER_RADIUS_MM }) }
     solids
+}
+
+/// Adds the rocks of a place to its solids.
+priv fn stand(mut solids: Vec<Solid>, rocks: Vec<Boulder>) {
+    for i in 0..rocks.len() { solids.push(Solid { x: rocks[i].x, z: rocks[i].z, radius: ROCK_RADIUS_MM }) }
 }
 
 /// Scatters the zone's trees between the clearing and the walkable edge, none closer

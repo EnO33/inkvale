@@ -61,9 +61,9 @@ test "a game survives being saved and loaded" {
 
 test "a new game is written as this text, which every later version must still read" {
     let text = encode_world(meadow())
-    assert text.starts_with("{\"version\":7,\"tick\":0,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{\"meadow\":{\"seed\":20270101,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[0,0,")
-    assert text.contains(",0],\"shoals\":[]},\"hollow\":{\"seed\":20270202,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[]},\"mill-brook\":{\"seed\":20270303,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[]}},\"can\":\"none\",\"rod\":\"none\",\"plots\":[null,null,null,null,null,null],\"recipes\":[],")
-    assert text.ends_with("\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"sidonie\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"tomas\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"quests\":{}}")
+    assert text.starts_with("{\"version\":8,\"tick\":0,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{\"meadow\":{\"seed\":20270101,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[0,0,")
+    assert text.contains(",0],\"shoals\":[],\"rocks\":[]},\"hollow\":{\"seed\":20270202,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]},\"mill-brook\":{\"seed\":20270303,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]},\"quarry-ridge\":{\"seed\":20270404,\"stage\":\"pencil\",\"restored_at\":0,\"plants\":[],\"shoals\":[],\"rocks\":[]}},\"can\":\"none\",\"rod\":\"none\",\"pick\":\"none\",\"plots\":[null,null,null,null,null,null],\"recipes\":[],")
+    assert text.ends_with("\"villagers\":{\"maren\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"bram\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"sidonie\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"tomas\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0},\"ilse\":{\"friendship\":0,\"met\":false,\"talked\":0,\"gifted\":0,\"chats\":0}},\"quests\":{}}")
 }
 
 test "a save of the first version is read as it was written" {
@@ -154,7 +154,7 @@ test "plants saved in another zone are not mistaken for this one's" {
 }
 
 test "a save from a later version is refused as newer" {
-    assert load_refusal("{\"version\":8,\"whatever\":true}") == .Some(.Newer)
+    assert load_refusal("{\"version\":9,\"whatever\":true}") == .Some(.Newer)
 }
 
 test "text that is not a save is refused" {
@@ -283,4 +283,24 @@ test "a line in the water is not saved: loading brings it in" {
     assert w.apply(.Cast(0)) == [inkvale.sim.Event.LineCast]
     let after = restore(encode_world(w))?
     assert after.line == .None && after.rod == .Reed && after.player.x == w.player.x
+}
+
+test "a save of the eighth version is read as it was written" {
+    let text = "{\"version\":8,\"tick\":900,\"place\":\"quarry-ridge\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":7},\"bag\":{\"copper\":2,\"plank\":1},\"places\":{\"quarry-ridge\":{\"seed\":20270404,\"stage\":\"ink\",\"restored_at\":800,\"plants\":[],\"shoals\":[],\"rocks\":[0,0,70000]}},\"can\":\"none\",\"rod\":\"long\",\"pick\":\"tempered\",\"plots\":[],\"recipes\":[\"plank\"],\"skills\":{\"mining\":18},\"villagers\":{},\"quests\":{}}"
+    let w = restore(text)?
+    assert w.place == .QuarryRidge && w.pick == .Tempered && w.rod == .Long
+    assert w.rocks[2].ready_at == 70000 && w.rocks[0].ready(w.tick) && w.rocks[2].hits == 0u32
+    assert w.bag.count(.Copper) == 2u32 && w.knows(.Plank) && w.skills.level(.Mining) == 3u32
+}
+
+test "an eighth-version save with a pick the game does not know is refused" {
+    let text = "{\"version\":8,\"tick\":0,\"place\":\"meadow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{},\"can\":\"none\",\"rod\":\"none\",\"pick\":\"drill\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"quests\":{}}"
+    assert load_refusal(text) == .Some(.Unreadable)
+    assert load_refusal(text.replace("drill", "plain")) == .None
+}
+
+test "saves from before there was mining load without a pick, and every rock is whole" {
+    let text = "{\"version\":7,\"tick\":900,\"place\":\"hollow\",\"player\":{\"x\":0,\"z\":0,\"face_x\":0,\"face_z\":1000,\"walked\":0},\"bag\":{},\"places\":{\"hollow\":{\"seed\":20270202,\"stage\":\"ink\",\"restored_at\":800,\"plants\":[],\"shoals\":[]}},\"can\":\"plain\",\"rod\":\"reed\",\"plots\":[],\"recipes\":[],\"skills\":{},\"villagers\":{},\"quests\":{}}"
+    let w = restore(text)?
+    assert w.pick == .Missing && w.rod == .Reed && w.page(.QuarryRidge).rocks_at.is_empty()
 }

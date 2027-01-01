@@ -366,3 +366,28 @@ test "a pond that could be waded across, or that leaves the clearing, is refused
     assert !Zone { pond: .Some(Pond { at: Spot { x: zone.clearing_mm, z: 0i32 }, ..pond }), ..Place.MillBrook.zone() }.problems().is_empty()
     assert !Zone { pond: .Some(Pond { depth_mm: FREEBOARD_MM, ..pond }), ..Place.MillBrook.zone() }.problems().is_empty()
 }
+
+test "every rock gives a mined item of its own and takes at least two strikes" {
+    for i in 0..ROCKS.len() {
+        assert ROCKS[i].index() == i
+        assert ROCKS[i].gives().kind() == .Mined && ROCKS[i].gives().mined_from() == .Some(ROCKS[i])
+        assert ROCKS[i].strikes() >= 2u32
+    }
+    // Every kind turns up among any ten rocks in a row.
+    for rock in ROCKS {
+        let found = false
+        for n in 0..10 {
+            if rock_of(n) == rock { found = true }
+        }
+        assert found
+    }
+    assert rock_place(.Meadow) == .Some(.QuarryRidge) && rock_place(.QuarryRidge) == .Some(.QuarryRidge)
+}
+
+test "a tool a quest asks the traveller to use is handed over by that quest or an earlier one" {
+    assert Quest.GoodStone.hands_over().contains(.Tool(.Pick))
+    assert Quest.LongerReach.rewards().contains(.Tool(.LongRod))
+    assert Quest.FollowVein.rewards().contains(.Tool(.TemperedPick))
+    // The carp swims in the deep water, which only the long rod reaches.
+    assert Quest.GotAway.after().contains(.LongerReach)
+}

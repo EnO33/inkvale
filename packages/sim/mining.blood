@@ -1,0 +1,132 @@
+/// Mining: rocks that take a few strikes of the pick and fill in again after a while.
+namespace inkvale.sim
+
+/// The traveller's pick.
+@derive(Copy, Eq, Show)
+pub enum Pick {
+    Missing
+    Plain
+    /// A strike carries into the nearest other rock close by.
+    Tempered
+}
+
+/// A rock is as solid as this circle.
+priv const ROCK_RADIUS_MM: i32 = 520i32
+/// Rocks keep this far from the middle of the place, from any other solid and inside
+/// the walkable radius.
+priv const ROCK_START_MM: i32 = 4500i32
+priv const ROCK_CLEARANCE_MM: i32 = 1900i32
+priv const ROCK_MARGIN_MM: i32 = 2500i32
+/// Rocks lie as close together as their gap allows within this distance of the middle,
+/// and thin out beyond it.
+priv const ROCK_DENSE_MM: i32 = 12000i32
+priv const TRIES_PER_ROCK: u32 = 200u32
+/// A different stream of the zone's seed than the trees and the plants use.
+priv const ROCK_SEED_OFFSET: u64 = 200
+/// A tempered pick carries a strike into a rock this close.
+priv const VEIN_MM: i64 = 4200i64
+priv const MINE_XP: u32 = 2u32
+
+/// A rock standing in the place the traveller is in.
+@derive(Copy, Eq)
+pub struct Boulder {
+    pub x: i32
+    pub z: i32
+    pub rock: inkvale.content.Rock
+    /// Strikes it has taken since it was last whole.
+    pub hits: u32
+    /// The tick from which it can be mined.
+    pub ready_at: u64
+}
+
+pub fn Boulder.ready(b: Boulder, tick: u64) -> bool {
+    tick >= b.ready_at
+}
+
+/// Scatters the zone's rocks: clear of every other solid and of each other, closer
+/// together near the middle. A crowded zone gets fewer rocks than it asked for.
+priv fn strew(zone: inkvale.content.Zone, solids: Vec<Solid>) -> Vec<Boulder> {
+    let rng = std.rand.seeded(zone.seed + ROCK_SEED_OFFSET)
+    let rocks: Vec<Boulder> = []
+    let reach = zone.walk_mm - ROCK_MARGIN_MM
+    for _ in 0..zone.rocks * TRIES_PER_ROCK {
+        if rocks.len() == zone.rocks.to_u64() { break }
+        let x = rng.range_i32(-reach, reach)
+        let z = rng.range_i32(-reach, reach)
+        let from_centre = distance(x.to_i64(), z.to_i64()).to_i32()
+        if from_centre < ROCK_START_MM || from_centre > reach { continue }
+        if rng.range_i32(0i32, from_centre) >= ROCK_DENSE_MM { continue }
+        if rock_hemmed_in(rocks, solids, x, z, zone.rock_gap_mm) { continue }
+        rocks.push(Boulder { x, z, rock: inkvale.content.rock_of(rocks.len()), hits: 0u32, ready_at: 0 })
+    }
+    rocks
+}
+
+/// Whether `(x, z)` is too close to a rock already placed or to a solid.
+priv fn rock_hemmed_in(rocks: Vec<Boulder>, solids: Vec<Solid>, x: i32, z: i32, gap: i32) -> bool {
+    for i in 0..rocks.len() {
+        if distance((rocks[i].x - x).to_i64(), (rocks[i].z - z).to_i64()) < gap.to_i64() { return true }
+    }
+    for i in 0..solids.len() {
+        let keep = (solids[i].radius + ROCK_CLEARANCE_MM).to_i64()
+        if distance((solids[i].x - x).to_i64(), (solids[i].z - z).to_i64()) < keep { return true }
+    }
+    false
+}
+
+/// Strikes of the pick a rock takes from this traveller: one fewer for a practised
+/// miner, and never fewer than one.
+priv fn strikes_needed(w: World, rock: inkvale.content.Rock) -> u32 {
+    let spared = if w.skills.level(.Mining) >= 2u32 { 1u32 } else { 0u32 }
+    std.num.max(rock.strikes() - spared, 1u32)
+}
+
+/// One strike on rock `index`: it breaks open when it has taken enough.
+priv fn strike(mut w: World, index: u64, mut events: Vec<Event>) {
+    let boulder = w.rocks[index]
+    let needed = strikes_needed(w, boulder.rock)
+    if boulder.hits + 1u32 < needed {
+        w.rocks[index].hits = boulder.hits + 1u32
+        events.push(Event.Struck { left: needed - boulder.hits - 1u32 })
+        return
+    }
+    let item = boulder.rock.gives()
+    // A seasoned miner gets one more out of plain stone and clay.
+    let plain = boulder.rock == .Stone || boulder.rock == .Clay
+    let count = if plain && w.skills.level(.Mining) >= 3u32 { 2u32 } else { 1u32 }
+    w.rocks[index].hits = 0u32
+    w.rocks[index].ready_at = w.tick + inkvale.content.ROCK_HOURS.to_u64() * TICKS_PER_HOUR
+    w.bag.add(item, count)
+    events.push(Event.Gained { item, count })
+    earn(mut w, .Mining, MINE_XP, mut events)
+}
+
+/// The rock nearest to rock `index` that can be mined and lies within a vein's length.
+priv fn along_the_vein(w: World, index: u64) -> Option<u64> {
+    let from = w.rocks[index]
+    let best: Option<u64> = .None
+    let nearest = VEIN_MM + 1i64
+    for i in 0..w.rocks.len() {
+        if i == index || !w.rocks[i].ready(w.tick) { continue }
+        let apart = distance((w.rocks[i].x - from.x).to_i64(), (w.rocks[i].z - from.z).to_i64())
+        if apart < nearest {
+            nearest = apart
+            best = .Some(i)
+        }
+    }
+    best
+}
+
+/// Strikes a rock with the pick. A tempered pick carries the strike into the next rock.
+priv fn mine(mut w: World, index: u64) -> Vec<Event> {
+    if index >= w.rocks.len() { return refused(.NothingThere) }
+    if !reaches(w, w.rocks[index].x, w.rocks[index].z) { return refused(.TooFar) }
+    if !w.rocks[index].ready(w.tick) { return refused(.NothingThere) }
+    if w.pick == .Missing { return refused(.NoPick) }
+    // Found before the strike, which may break the rock the vein starts from.
+    let next: Option<u64> = if w.pick == .Tempered { along_the_vein(w, index) } else { .None }
+    let events: Vec<Event> = []
+    strike(mut w, index, mut events)
+    if next is .Some(other) { strike(mut w, other, mut events) }
+    events
+}

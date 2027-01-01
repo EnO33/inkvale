@@ -59,6 +59,18 @@ priv fn load(mut r: Renderer, mut f: Frame) {
         r.plant_stand[k] = mesh.stand.vertices
         r.plant_pick[k] = mesh.pick.vertices
     }
+    let rocks = inkvale.content.ROCKS
+    r.rock_stand = Vec.filled(rocks.len(), 0u32)
+    r.rock_pick = Vec.filled(rocks.len(), 0u32)
+    r.rock_spots = Vec.filled(rocks.len(), 0u32)
+    r.rock_whole = Vec.filled(rocks.len(), 0u32)
+    for k in 0..rocks.len() {
+        let mesh = rock_mesh(rocks[k])
+        f.create_buffer(BUFFER_ROCK_STAND + k.to_u32(), mesh.stand.data())
+        f.create_buffer(BUFFER_ROCK_PICK + k.to_u32(), mesh.pick.data())
+        r.rock_stand[k] = mesh.stand.vertices
+        r.rock_pick[k] = mesh.pick.vertices
+    }
     load_crops(mut r, mut f)
     r.loaded = true
 }
@@ -91,7 +103,13 @@ priv fn load_place(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
         r.plant_spots[k] = push_plants(mut spots, world, plants[k], Growth.Any)
         f.create_buffer(BUFFER_PLANT_SPOTS + k.to_u32(), spots.view_of())
     }
-    // Which plants are ripe here is sent by the next refresh.
+    let rocks = inkvale.content.ROCKS
+    for k in 0..rocks.len() {
+        let spots = std.bytes.Bytes.new()
+        r.rock_spots[k] = push_rocks(mut spots, world, rocks[k], Growth.Any)
+        f.create_buffer(BUFFER_ROCK_SPOTS + k.to_u32(), spots.view_of())
+    }
+    // Which plants are ripe and which rocks are whole here is sent by the next refresh.
     r.ripe_signature = std.u64.MAX
     r.place = .Some(world.place)
 }
@@ -161,11 +179,30 @@ priv fn push_plants(mut bytes: std.bytes.Bytes, world: inkvale.sim.World, kind: 
     count
 }
 
-/// A number that changes whenever the set of plants that can be picked does.
+/// Writes one instance per rock of `kind` that is in `growth`, and returns how many.
+priv fn push_rocks(mut bytes: std.bytes.Bytes, world: inkvale.sim.World, kind: inkvale.content.Rock, growth: Growth) -> u32 {
+    let count = 0u32
+    for i in 0..world.rocks.len() {
+        let rock = world.rocks[i]
+        if rock.rock != kind || (growth == .Ripe && !rock.ready(world.tick)) { continue }
+        let id = i.to_u32() + 500u32
+        let at = math.Vec3 { x: metres(rock.x), y: metres(world.terrain.height_at(rock.x, rock.z)) - 0.04, z: metres(rock.z) }
+        let look: [f32; 4] = [noise.cell_hash01(id, 11u32) * std.f32.TAU, noise.cell_hash01(id, 12u32) * 2.0 - 1.0, 0.0, 0.0]
+        push_instance(mut bytes, at, 0.9 + 0.3 * noise.cell_hash01(id, 13u32), look)
+        count += 1u32
+    }
+    count
+}
+
+/// A number that changes whenever the set of plants that can be picked, or of rocks
+/// that are whole, does.
 priv fn ripe_signature(world: inkvale.sim.World) -> u64 {
     let signature: u64 = 0
     for i in 0..world.nodes.len() {
         if world.nodes[i].ripe(world.tick) { signature += (i + 1) * (i + 1) }
+    }
+    for i in 0..world.rocks.len() {
+        if world.rocks[i].ready(world.tick) { signature += (i + 1001) * (i + 1001) }
     }
     signature
 }
@@ -179,6 +216,12 @@ priv fn refresh_plants(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) 
         let ripe = std.bytes.Bytes.new()
         r.plant_ripe[k] = push_plants(mut ripe, world, kinds[k], Growth.Ripe)
         f.create_buffer(BUFFER_PLANT_RIPE + k.to_u32(), ripe.view_of())
+    }
+    let rocks = inkvale.content.ROCKS
+    for k in 0..rocks.len() {
+        let whole = std.bytes.Bytes.new()
+        r.rock_whole[k] = push_rocks(mut whole, world, rocks[k], Growth.Ripe)
+        f.create_buffer(BUFFER_ROCK_WHOLE + k.to_u32(), whole.view_of())
     }
     r.ripe_signature = signature
 }

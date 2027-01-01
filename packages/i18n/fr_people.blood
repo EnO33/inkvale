@@ -65,5 +65,20 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
             },
             .Enough | .Quest { .. } => "Un par jour, c'est bien assez. Gardez le reste.",
         },
+        .Ilse => match line {
+            .Hello => "Regardez où vous mettez les pieds. Je suis Ilse. Je fabrique des outils, et je répare ceux qu'on me rapporte cassés. Surtout, je répare.",
+            .Chat(turn) => match turn {
+                0u32 => "Un outil, c'est une promesse qu'on fait à ses propres mains.",
+                1u32 => "Le cuivre est un métal tendre. Indulgent. J'aime ça chez un métal, et nulle part ailleurs.",
+                _ => "Tomas ne le dira pas, mais cet étang s'ennuie de lui plus que lui de l'étang.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Ça, c'est de la belle matière. Sentez ce poids. Non, vraiment, sentez.",
+                .Likes => "C'est sain. Ça me servira.",
+                .Neutral => "Merci. Ça trouvera une étagère.",
+                .Dislikes => "Joli. Le joli, ça ne se martèle pas.",
+            },
+            .Enough | .Quest { .. } => "Un par jour. Je tiens une forge, pas un étal de marché.",
+        },
     }
 }

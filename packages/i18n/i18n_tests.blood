@@ -4,8 +4,8 @@ namespace inkvale.i18n
 priv fn every_text() -> Vec<Text> {
     let texts: Vec<Text> = [
         .Title, .Tagline, .SceneLabel, .FrameRate(60u32), .Graphics(true), .Graphics(false),
-        .WalkHint, .ContextLost, .Journal, .UnderWay, .Finished, .NoQuests, .AllDone, .CanGiven, .GoalWater, .Away(12u32), .Map, .YouAreHere, .GoalIsHere,
-        .Mind, .Pull, .RodGiven, .LineCast, .Bite, .ReeledEmpty, .NoRod, .OutOfCast,
+        .WalkHint, .ContextLost, .Journal, .UnderWay, .Finished, .NoQuests, .AllDone, .GoalWater, .Away(12u32), .Map, .YouAreHere, .GoalIsHere,
+        .Mind, .Pull, .LineCast, .NoPick, .Bite, .ReeledEmpty, .NoRod, .OutOfCast,
         .NotRipe, .TooFar, .Bag, .Settings, .Close, .SortedBy(.Kind), .SortedBy(.Name), .SortedBy(.Count), .BagEmpty,
         .Sow, .Water, .Watered(1u32), .Watered(3u32), .NoCan, .NothingToWater, .SeedChoice,
         .UseBench, .Workbench, .NoRecipes, .CanFitted, .Lacking, .Skills,
@@ -57,6 +57,13 @@ priv fn every_text() -> Vec<Text> {
         if item.kind() != .Fish { continue }
         texts.push(.Cast(item))
         texts.push(.GoalFish(item))
+    }
+    for rock in inkvale.content.ROCKS {
+        texts.push(.Mine(rock))
+        texts.push(.GoalMine(rock))
+    }
+    for tool in [inkvale.content.Tool.Can, inkvale.content.Tool.Rod, inkvale.content.Tool.Pick, inkvale.content.Tool.LongRod, inkvale.content.Tool.TemperedPick] {
+        texts.push(.ToolGiven(tool))
     }
     for place in inkvale.content.PLACES {
         texts.push(.Place(place))

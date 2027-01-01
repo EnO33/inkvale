@@ -468,3 +468,22 @@ test "the mill has a wheel, and only a place with a mill has one to turn" {
     let turned_hub = turned.transform_point3(rgb(0.0, 0.0, 0.0))
     assert std.f32.abs(hub.x - turned_hub.x) < 0.001 && std.f32.abs(hub.y - turned_hub.y) < 0.001
 }
+
+test "every rock has rubble that stays and a body that is broken away, and breaking one changes the picture" {
+    for rock in inkvale.content.ROCKS {
+        let mesh = rock_mesh(rock)
+        assert mesh.stand.vertices > 0u32 && mesh.pick.vertices > 0u32
+    }
+    let world = meadow()
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Ink }) }
+    world.settle_in(.QuarryRidge, inkvale.sim.Player {})
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let view = View { calm: true, ..test_view(detail) }
+    let _ = renderer.draw(world, view)
+    let steady = renderer.draw(world, view).len()
+    world.rocks[0].ready_at = world.tick + 1000
+    // The whole rocks are sent again, which makes this frame larger than a steady one.
+    assert renderer.draw(world, view).len() > steady
+    assert renderer.draw(world, view).len() == steady
+}

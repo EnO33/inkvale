@@ -65,7 +65,7 @@ test "a quest is not offered before the quests it waits for are finished" {
 test "Bram's first quest hands over a can and seeds, and is done when three plots are sown" {
     let world = acquainted(.Bram)
     let events = world.apply(.Talk(.Bram))
-    assert events.contains(.CanGiven) && events.contains(.Gained { item: .RadishSeed, count: 3u32 })
+    assert events.contains(.ToolGiven(.Can)) && events.contains(.Gained { item: .RadishSeed, count: 3u32 })
     assert world.can == .Plain && world.bag.count(.RadishSeed) == 3u32
     for plot in 0..3u64 {
         world.player = Player { x: world.plots[plot].x, z: world.plots[plot].z + 500i32 }
@@ -218,6 +218,12 @@ priv fn follow(mut w: World, goal: Goal) -> Vec<Event> {
             []
         }
         .Restore { .. } => w.apply(.Restore),
+        .Mine(_) => {
+            let rock = rock_at(w, goal.at)
+            if w.rocks[rock].ready(w.tick) { return w.apply(.Mine(rock)) }
+            w.step(Intent {})
+            []
+        }
         .Fish(_) => {
             let shoal = shoal_at(w, goal.at)
             if !w.shoals[shoal].ready(w.tick) {
@@ -234,6 +240,13 @@ priv fn follow(mut w: World, goal: Goal) -> Vec<Event> {
             events
         }
     }
+}
+
+priv fn rock_at(w: World, at: inkvale.content.Spot) -> u64 {
+    for i in 0..w.rocks.len() {
+        if w.rocks[i].x == at.x && w.rocks[i].z == at.z { return i }
+    }
+    0
 }
 
 /// The shoal that is fished from `bank`.

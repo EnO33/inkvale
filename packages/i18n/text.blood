@@ -97,7 +97,8 @@ pub enum Text {
     /// drawing reached a stage.
     QuestBegun { quest: inkvale.content.Quest }
     QuestDone { quest: inkvale.content.Quest }
-    CanGiven
+    /// A tool was handed over, or bettered.
+    ToolGiven { tool: inkvale.content.Tool }
     Restored { place: inkvale.content.Place, stage: inkvale.content.Stage }
     /// The action button beside the easel.
     Restore { place: inkvale.content.Place, stage: inkvale.content.Stage }
@@ -113,13 +114,16 @@ pub enum Text {
     Cast { fish: inkvale.content.Item }
     Mind
     Pull
-    RodGiven
     LineCast
     Bite
     ReeledEmpty
     NoRod
     OutOfCast
     GoalFish { fish: inkvale.content.Item }
+    /// Mining: the action button at a rock, the notice without a pick, and the goal.
+    Mine { rock: inkvale.content.Rock }
+    NoPick
+    GoalMine { rock: inkvale.content.Rock }
     /// A place's name, as a title.
     Place { place: inkvale.content.Place }
     /// The action button at a signpost, and the notice when its way is still closed.

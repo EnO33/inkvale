@@ -22,6 +22,13 @@ priv fn french_title(quest: inkvale.content.Quest) -> str {
         .TroutSupper => "Souper pour deux",
         .BrookInk => "Un bord pour l'étang",
         .BrookPaint => "La couleur de l'eau",
+        .RidgeWelcome => "Des étincelles sur la crête",
+        .GoodStone => "De la bonne pierre",
+        .LongerReach => "Une plus longue portée",
+        .GotAway => "Celle qui s'est échappée",
+        .FollowVein => "Suivre la veine",
+        .RidgeInk => "Un bord pour la carrière",
+        .RidgePaint => "Les couleurs de la roche",
     }
 }
 
@@ -140,6 +147,40 @@ priv fn french_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.Be
             .Ask => "L'eau n'a pas de couleur à elle, paraît-il. Ceux qui disent ça n'ont jamais regardé. Deux godets de bleu guède, deux de vert menthe, et le chevalet.",
             .Remind => "Deux bleus, deux verts. Sidonie, au Creux, connaît le bleu.",
             .Thanks => "C'est ça. C'est le vert sous le bleu. Je crois que je vais rester assis encore un peu. Merci.",
+        },
+        .RidgeWelcome => match beat {
+            .Ask | .Remind => "Par ici, près de la forge. Gare aux étincelles.",
+            .Thanks => "Alors c'est vous qui allez de lieu en lieu tout remettre d'aplomb. Bien. Cette crête est au crayon depuis si longtemps que j'ai oublié à quoi ressemble la roche.",
+        },
+        .GoodStone => match beat {
+            .Ask => "Il vous faut une pioche, ici. Prenez celle-ci\u{00a0}: elle est simple, mais elle est juste. Frappez un rocher jusqu'à ce qu'il s'ouvre. Apportez-moi 4 pierres et 2 mottes d'argile, et je saurai que vous savez vous en servir.",
+            .Remind => "Quatre pierres, deux mottes d'argile. Les rochers gris donnent la pierre, les rougeâtres l'argile. Frappez jusqu'à ce qu'ils s'ouvrent.",
+            .Thanks => "De belles cassures, bien nettes. Vous laissez travailler la pioche. La plupart des gens ne savent pas.",
+        },
+        .LongerReach => match beat {
+            .Ask => "La canne en roseau de Tomas est un jouet, le pauvre. Je peux vous en faire une qui atteint l'eau profonde. Apportez-moi 2 pépites de cuivre, une planche et une longueur de ficelle. Une planche, c'est quatre brindilles liées\u{00a0}: voilà, vous savez faire.",
+            .Remind => "Deux pépites de cuivre, une planche, une longueur de ficelle. Le cuivre est dans les rochers veinés de vert.",
+            .Thanks => "Voilà. Des viroles en cuivre, et un talon qui ne glisse pas. Lancez-la vers les grandes ombres, au milieu.",
+        },
+        .GotAway => match beat {
+            .Ask => "C'est une canne d'Ilse, ça\u{00a0}? Il y a une carpe miroir dans l'eau profonde. Je l'ai eue au bout de la ligne une fois, il y a des années. J'aimerais la voir. Seulement la voir.",
+            .Remind => "Une carpe miroir. Les grandes ombres, au milieu. Seule une longue canne y arrive.",
+            .Thanks => "C'est elle. Ou sa petite-fille. Regardez ces écailles, on dirait des pièces. Merci. Je crois que je pêcherai demain.",
+        },
+        .FollowVein => match beat {
+            .Ask => "Votre pioche pourrait faire mieux. Apportez-moi 3 pépites de cuivre et un cristal de quartz, et je la tremperai\u{00a0}: un coup suivra la veine jusqu'au rocher voisin.",
+            .Remind => "Trois pépites de cuivre et un cristal de quartz. Le quartz, c'est le rocher pâle qui accroche la lumière. Il se fait prier.",
+            .Thanks => "Vous entendez comme elle sonne\u{00a0}? C'est une pioche trempée. Frappez un rocher, son voisin le sent.",
+        },
+        .RidgeInk => match beat {
+            .Ask => "Maren a traîné un chevalet jusqu'ici, et puis elle n'a pas trouvé le bord de la carrière pour le dessiner. Trois flacons d'encre devraient le lui montrer.",
+            .Remind => "Trois flacons d'encre de mûre, au chevalet, en face de la forge. Il y a des ronces dans les éboulis.",
+            .Thanks => "Voilà ma carrière. Chaque gradin. Et maintenant, la couleur\u{00a0}: l'argile donne de l'ocre, deux mottes par godet. Voilà, vous savez faire.",
+        },
+        .RidgePaint => match beat {
+            .Ask => "La roche n'est pas grise. Ceux qui le disent n'ont pas regardé. Deux godets d'ocre de carrière, un de rouge mûre, un de vert menthe, et le chevalet.",
+            .Remind => "Deux ocres, un rouge, un vert. L'ocre, c'est deux mottes d'argile, à un établi.",
+            .Thanks => "Regardez-moi ça. De la rouille, du miel, un peu de mousse. Je savais que c'était là-dessous. Bon. Au travail, vous comme moi.",
         },
     }
 }

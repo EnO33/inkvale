@@ -182,3 +182,25 @@ test "without a rod, the pond says what is missing" {
     act(mut s)
     assert s.notices.texts().contains(.NoRod)
 }
+
+test "a rock is struck until it opens, and only the opening is told" {
+    let s = init(())
+    for place in inkvale.content.PLACES { s.world.set_page(place, inkvale.sim.Away { stage: .Ink }) }
+    s.world.settle_in(.QuarryRidge, inkvale.sim.Player {})
+    s.world.pick = .Plain
+    let rock = s.world.rocks[0]
+    s.world.put_player(inkvale.sim.Player { x: rock.x + 900i32, z: rock.z })
+    s.target = s.world.target()
+    assert hud(s).action == .Some(.Mine(rock.rock))
+    for _ in 0..rock.rock.strikes() - 1u32 { act(mut s) }
+    assert s.notices.texts().is_empty()
+    act(mut s)
+    assert s.notices.texts().contains(.Gained { item: rock.rock.gives(), count: 1u32 })
+    assert hud(s).action != .Some(.Mine(rock.rock))
+}
+
+test "being handed a tool is told in the name of who hands it" {
+    assert notice_of(.ToolGiven(.Pick)) == .Some(.ToolGiven(.Pick))
+    assert notice_of(.ToolGiven(.LongRod)) == .Some(.ToolGiven(.LongRod))
+    assert notice_of(.Refused(.NoPick)) == .Some(.NoPick)
+}

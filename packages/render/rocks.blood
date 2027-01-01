@@ -1,0 +1,60 @@
+/// The rocks a pick breaks into: what stays when one is broken open, and what goes.
+namespace inkvale.render
+
+priv const INK_ROCK: u32 = 46u32
+priv const INK_ORE: u32 = 47u32
+
+priv const GREY: math.Vec3 = math.Vec3 { x: 0.74, y: 0.73, z: 0.70 }
+priv const DARK_GREY: math.Vec3 = math.Vec3 { x: 0.62, y: 0.61, z: 0.60 }
+
+/// The rubble every rock leaves behind, and the body of rock that is broken away.
+priv fn boulder(seed: u32, color: math.Vec3) -> PlantMesh {
+    let stand = Mesh.new()
+    let pick = Mesh.new()
+    let rubble = Paint { color: DARK_GREY.lerp(color, 0.4), ink: INK_ROCK }
+    stand.blob(Blob { centre: rgb(0.0, 0.07, 0.0), radii: rgb(0.5, 0.13, 0.44), lumps: 0.3, seed, bands: 4u32, sides: 9u32 }, rubble)
+    stand.blob(Blob { centre: rgb(0.3, 0.06, -0.24), radii: rgb(0.18, 0.1, 0.16), lumps: 0.3, seed: seed + 1u32, bands: 3u32, sides: 6u32 }, rubble)
+    let body = Paint { color, ink: INK_ROCK }
+    pick.blob(Blob { centre: rgb(-0.03, 0.36, 0.0), radii: rgb(0.46, 0.4, 0.4), lumps: 0.32, seed: seed + 2u32, bands: 6u32, sides: 10u32 }, body)
+    pick.blob(Blob { centre: rgb(0.26, 0.22, 0.2), radii: rgb(0.26, 0.24, 0.24), lumps: 0.3, seed: seed + 3u32, bands: 5u32, sides: 8u32 }, body)
+    PlantMesh { stand, pick }
+}
+
+/// Patches of another colour on the face of the rock body.
+priv fn add_patches(mut m: Mesh, color: math.Vec3, seed: u32) {
+    let patch = Paint { color, ink: INK_ORE }
+    let spots: [(f32, f32, f32); 5] = [(0.2, 0.55, 0.26), (-0.28, 0.42, 0.24), (0.02, 0.72, 0.1), (-0.1, 0.3, -0.36), (0.36, 0.3, -0.05)]
+    for i in 0..spots.len() {
+        let (x, y, z) = spots[i]
+        m.blob(Blob { centre: rgb(x, y, z), radii: rgb(0.11, 0.09, 0.1), lumps: 0.35, seed: seed + i.to_u32(), bands: 3u32, sides: 6u32 }, patch)
+    }
+}
+
+/// Six-sided crystals standing out of the rock body at different leans.
+priv fn add_crystals(mut m: Mesh) {
+    let crystal = Paint { color: rgb(0.90, 0.88, 0.97), ink: INK_ORE }
+    let leans: [(f32, f32, f32); 4] = [(0.0, 0.0, 0.42), (0.5, 0.3, 0.32), (-0.45, 1.8, 0.36), (0.35, 3.6, 0.26)]
+    for i in 0..leans.len() {
+        let (lean, turn, tall) = leans[i]
+        let place = math.Mat4.from_translation(rgb(0.0, 0.5, 0.0)).mul(math.Mat4.from_rotation_y(turn)).mul(math.Mat4.from_rotation_z(lean))
+        m.lathe([Ring { y: 0.0, radius: 0.09 }, Ring { y: tall * 0.75, radius: 0.08 }, Ring { y: tall, radius: 0.0 }], 6u32, place, crystal)
+    }
+}
+
+/// The meshes of a rock of a kind.
+pub fn rock_mesh(rock: inkvale.content.Rock) -> PlantMesh {
+    match rock {
+        .Stone => boulder(61u32, GREY),
+        .Clay => boulder(71u32, rgb(0.80, 0.58, 0.46)),
+        .Copper => {
+            let mesh = boulder(81u32, rgb(0.70, 0.70, 0.68))
+            add_patches(mut mesh.pick, rgb(0.44, 0.70, 0.62), 85u32)
+            mesh
+        }
+        .Quartz => {
+            let mesh = boulder(91u32, rgb(0.80, 0.79, 0.80))
+            add_crystals(mut mesh.pick)
+            mesh
+        }
+    }
+}

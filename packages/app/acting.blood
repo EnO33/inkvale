@@ -57,8 +57,8 @@ priv fn notice_of(event: inkvale.sim.Event) -> Option<inkvale.i18n.Text> {
         .Said { .. } => .None,
         .Friendlier { who, level } => .Some(.Friendlier { who, level }),
         .Learned(recipe) => .Some(.Learned(recipe)),
-        .CanGiven => .Some(.CanGiven),
-        .RodGiven => .Some(.RodGiven),
+        .ToolGiven(tool) => .Some(.ToolGiven(tool)),
+        .Struck { .. } => .None,
         .LineCast => .Some(.LineCast),
         .ReeledEmpty => .Some(.ReeledEmpty),
         .QuestBegun(quest) => .Some(.QuestBegun(quest)),
@@ -70,6 +70,7 @@ priv fn notice_of(event: inkvale.sim.Event) -> Option<inkvale.i18n.Text> {
             .WayClosed(needs) => .Some(.WayClosed(needs)),
             .NoRod => .Some(.NoRod),
             .OutOfCast => .Some(.OutOfCast),
+            .NoPick => .Some(.NoPick),
             .NotRipe => .Some(.NotRipe),
             .NoCan => .Some(.NoCan),
             .NothingToWater => .Some(.NothingToWater),
@@ -94,6 +95,7 @@ priv fn offer_text(offer: inkvale.sim.Offer) -> inkvale.i18n.Text {
         .Cast(fish) => .Cast(fish),
         .Mind => .Mind,
         .Pull => .Pull,
+        .Mine(rock) => .Mine(rock),
     }
 }
 

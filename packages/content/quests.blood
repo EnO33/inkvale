@@ -56,14 +56,22 @@ pub enum Quest {
     TroutSupper
     BrookInk
     BrookPaint
+    RidgeWelcome
+    GoodStone
+    LongerReach
+    GotAway
+    FollowVein
+    RidgeInk
+    RidgePaint
 }
 
 /// Every quest. A villager offers theirs in this order.
-pub const QUESTS: [Quest; 19] = [
+pub const QUESTS: [Quest; 26] = [
     .FirstLines, .MeadowGives, .SteadyHand, .InkSurvey, .ColourReturns, .PosyDesk,
     .SeedsRemember, .WaterMorning, .BetterCan, .PeasPot,
     .HollowWelcome, .TrueBlue, .HollowInk, .HollowPaint,
     .StillWater, .FirstCatch, .TroutSupper, .BrookInk, .BrookPaint,
+    .RidgeWelcome, .GoodStone, .LongerReach, .GotAway, .FollowVein, .RidgeInk, .RidgePaint,
 ]
 
 pub fn Quest.index(quest: Quest) -> u64 {
@@ -87,6 +95,13 @@ pub fn Quest.index(quest: Quest) -> u64 {
         .TroutSupper => 16,
         .BrookInk => 17,
         .BrookPaint => 18,
+        .RidgeWelcome => 19,
+        .GoodStone => 20,
+        .LongerReach => 21,
+        .GotAway => 22,
+        .FollowVein => 23,
+        .RidgeInk => 24,
+        .RidgePaint => 25,
     }
 }
 
@@ -112,6 +127,13 @@ pub fn Quest.key(quest: Quest) -> str {
         .TroutSupper => "trout-supper",
         .BrookInk => "brook-ink",
         .BrookPaint => "brook-paint",
+        .RidgeWelcome => "ridge-welcome",
+        .GoodStone => "good-stone",
+        .LongerReach => "longer-reach",
+        .GotAway => "got-away",
+        .FollowVein => "follow-vein",
+        .RidgeInk => "ridge-ink",
+        .RidgePaint => "ridge-paint",
     }
 }
 
@@ -121,7 +143,8 @@ pub fn Quest.giver(quest: Quest) -> Who {
         .FirstLines | .MeadowGives | .SteadyHand | .InkSurvey | .ColourReturns | .PosyDesk => .Maren,
         .SeedsRemember | .WaterMorning | .BetterCan | .PeasPot => .Bram,
         .HollowWelcome | .TrueBlue | .HollowInk | .HollowPaint => .Sidonie,
-        .StillWater | .FirstCatch | .TroutSupper | .BrookInk | .BrookPaint => .Tomas,
+        .StillWater | .FirstCatch | .TroutSupper | .BrookInk | .BrookPaint | .GotAway => .Tomas,
+        .RidgeWelcome | .GoodStone | .LongerReach | .FollowVein | .RidgeInk | .RidgePaint => .Ilse,
     }
 }
 
@@ -150,6 +173,15 @@ pub fn Quest.after(quest: Quest) -> Vec<Quest> {
         .BrookInk => [.FirstCatch],
         // The water's colours need the blue, which Sidonie teaches.
         .BrookPaint => [.BrookInk, .TrueBlue],
+        // The way to Quarry Ridge opens when Hollow is inked.
+        .RidgeWelcome => [.HollowInk],
+        .GoodStone => [.RidgeWelcome],
+        // A longer rod is for someone who has fished, and is bound with twine.
+        .LongerReach => [.GoodStone, .FirstCatch],
+        .GotAway => [.LongerReach, .TroutSupper],
+        .FollowVein => [.LongerReach],
+        .RidgeInk => [.GoodStone],
+        .RidgePaint => [.RidgeInk],
     }
 }
 
@@ -173,6 +205,12 @@ pub enum Tool {
     Can
     /// A reed fishing rod.
     Rod
+    /// A pick.
+    Pick
+    /// A long rod in place of the reed one: it reaches the deep water.
+    LongRod
+    /// The pick tempered: a strike carries into the next rock.
+    TemperedPick
 }
 
 /// Something a quest gives.
@@ -206,6 +244,13 @@ pub fn Quest.asks(quest: Quest) -> Vec<Ask> {
         .TroutSupper => [.Bring { item: .Trout, count: 2u32 }],
         .BrookInk => [.Drawn { place: .MillBrook, stage: .Ink }],
         .BrookPaint => [.Drawn { place: .MillBrook, stage: .Paint }],
+        .RidgeWelcome => [],
+        .GoodStone => [.Bring { item: .Stone, count: 4u32 }, .Bring { item: .Clay, count: 2u32 }],
+        .LongerReach => [.Bring { item: .Copper, count: 2u32 }, .Bring { item: .Plank, count: 1u32 }, .Bring { item: .Twine, count: 1u32 }],
+        .GotAway => [.Bring { item: .Carp, count: 1u32 }],
+        .FollowVein => [.Bring { item: .Copper, count: 3u32 }, .Bring { item: .Quartz, count: 1u32 }],
+        .RidgeInk => [.Drawn { place: .QuarryRidge, stage: .Ink }],
+        .RidgePaint => [.Drawn { place: .QuarryRidge, stage: .Paint }],
     }
 }
 
@@ -214,6 +259,8 @@ pub fn Quest.hands_over(quest: Quest) -> Vec<Grant> {
     match quest {
         .SeedsRemember => [.Tool(.Can), .Items { item: .RadishSeed, count: 3u32 }],
         .FirstCatch => [.Tool(.Rod)],
+        .GoodStone => [.Tool(.Pick)],
+        .LongerReach => [.Teach(.Plank)],
         .PosyDesk => [.Teach(.Posy)],
         .BetterCan => [.Teach(.CanRose)],
         _ => [],
@@ -242,6 +289,13 @@ pub fn Quest.rewards(quest: Quest) -> Vec<Grant> {
         .TroutSupper => [.Items { item: .Twine, count: 2u32 }, .Friendship(10u32)],
         .BrookInk => [.Friendship(10u32)],
         .BrookPaint => [.Friendship(20u32)],
+        .RidgeWelcome => [.Friendship(5u32)],
+        .GoodStone => [.Friendship(5u32)],
+        .LongerReach => [.Tool(.LongRod), .Friendship(10u32)],
+        .GotAway => [.Friendship(15u32)],
+        .FollowVein => [.Tool(.TemperedPick), .Friendship(10u32)],
+        .RidgeInk => [.Teach(.OchrePigment), .Friendship(10u32)],
+        .RidgePaint => [.Friendship(20u32)],
     }
 }
 

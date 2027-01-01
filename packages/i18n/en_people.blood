@@ -64,5 +64,20 @@ priv fn english_line(who: inkvale.content.Who, line: inkvale.content.Line) -> st
             },
             .Enough | .Quest { .. } => "One's plenty for a day. Keep the rest.",
         },
+        .Ilse => match line {
+            .Hello => "Careful where you put your feet. I'm Ilse. I make tools, and I mend the ones people bring back broken. Mostly I mend.",
+            .Chat(turn) => match turn {
+                0u32 => "A tool is a promise you make to your own hands.",
+                1u32 => "Soft metal, copper. Forgiving. I like that in a metal and nowhere else.",
+                _ => "Tomas won't say it, but that pond misses him more than he misses it.",
+            },
+            .Thanks(taste) => match taste {
+                .Loves => "Now that's good material. Feel the weight of it. No, really, feel it.",
+                .Likes => "Sound. I can use that.",
+                .Neutral => "Thanks. It'll find a shelf.",
+                .Dislikes => "Pretty. Can't hammer pretty.",
+            },
+            .Enough | .Quest { .. } => "One a day. I've a forge to run, not a market stall.",
+        },
     }
 }
