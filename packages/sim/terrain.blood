@@ -1,0 +1,110 @@
+/// The ground of a zone: a grid of heights grown from the zone's seed.
+///
+/// Every length is a whole number of millimetres. The centre of the zone is the origin;
+/// x and z run along the ground and heights are measured upwards.
+namespace inkvale.sim
+
+/// One, in the fixed-point fractions used while interpolating.
+priv const ONE: i64 = 1024i64
+
+/// Heights at the corners of the ground cells, row by row.
+pub struct Terrain {
+    pub cells: u32
+    pub cell_mm: i32
+    priv heights: Vec<i32>
+}
+
+/// A repeatable value in `0..1024` for a point of the noise lattice.
+priv fn lattice(seed: u64, x: i64, z: i64) -> i64 {
+    let key = (x.to_u64() << 24u64) | z.to_u64()
+    (std.rand.splitmix_word(seed, key) >> 54u64).to_i64()
+}
+
+/// Smoothstep on a fraction in `0..=1024`.
+priv fn ease(t: i64) -> i64 {
+    t * t * (3i64 * ONE - 2i64 * t) / (ONE * ONE)
+}
+
+priv fn mix(a: i64, b: i64, t: i64) -> i64 {
+    a + (b - a) * t / ONE
+}
+
+/// Smooth noise in `0..1024` with one lattice point every `period` millimetres.
+/// `x` and `z` must not be negative.
+priv fn value_noise(seed: u64, x: i64, z: i64, period: i64) -> i64 {
+    let gx = x / period
+    let gz = z / period
+    let tx = ease((x % period) * ONE / period)
+    let tz = ease((z % period) * ONE / period)
+    let near = mix(lattice(seed, gx, gz), lattice(seed, gx + 1i64, gz), tx)
+    let far = mix(lattice(seed, gx, gz + 1i64), lattice(seed, gx + 1i64, gz + 1i64), tx)
+    mix(near, far, tz)
+}
+
+/// Rolling hills: three octaves of noise, weighted 4, 2 and 1, scaled to the zone's relief.
+priv fn hills(zone: inkvale.content.Zone, x: i64, z: i64) -> i64 {
+    let broad = value_noise(zone.seed, x, z, 36000i64)
+    let medium = value_noise(zone.seed + 1u64, x, z, 15000i64)
+    let fine = value_noise(zone.seed + 2u64, x, z, 6000i64)
+    zone.relief_mm.to_i64() * (broad * 4i64 + medium * 2i64 + fine) / (7i64 * ONE)
+}
+
+/// Grows the ground of `zone`: hills everywhere, easing into a level clearing at the centre.
+pub fn Terrain.generate(zone: inkvale.content.Zone) -> Terrain {
+    let side = zone.cells.to_u64() + 1
+    let heights = Vec.with_capacity<i32>(side * side)
+    let half = zone.half_mm().to_i64()
+    let clearing = zone.clearing_mm.to_i64()
+    let level = zone.relief_mm.to_i64() * 2i64 / 5i64
+    for iz in 0..side {
+        for ix in 0..side {
+            let x = ix.to_i64() * zone.cell_mm.to_i64()
+            let z = iz.to_i64() * zone.cell_mm.to_i64()
+            let from_centre = distance(x - half, z - half)
+            let rise = ease(std.num.clamp((from_centre - clearing) * ONE / clearing, 0i64, ONE))
+            heights.push(mix(level, hills(zone, x, z), rise).to_i32())
+        }
+    }
+    Terrain { cells: zone.cells, cell_mm: zone.cell_mm, heights }
+}
+
+/// Distance from the centre to the middle of a side.
+pub fn Terrain.half_mm(t: Terrain) -> i32 {
+    t.cells.to_i32() * t.cell_mm / 2i32
+}
+
+/// Height at a corner of the grid, `ix` and `iz` counted from the corner of least x and z.
+pub fn Terrain.corner(t: Terrain, ix: u32, iz: u32) -> i32 {
+    t.heights[iz.to_u64() * (t.cells.to_u64() + 1) + ix.to_u64()]
+}
+
+/// Height of the ground under a point. Each cell is two triangles split along the
+/// diagonal from its +x corner to its +z corner, the same split the renderer draws, so a
+/// foot placed at this height touches the drawn ground. Points outside take the height of
+/// the nearest edge.
+pub fn Terrain.height_at(t: Terrain, x: i32, z: i32) -> i32 {
+    let cell = t.cell_mm
+    let last = t.cells.to_i32() * cell - 1i32
+    let lx = std.num.clamp(x + t.half_mm(), 0i32, last)
+    let lz = std.num.clamp(z + t.half_mm(), 0i32, last)
+    let ix = (lx / cell).to_u32()
+    let iz = (lz / cell).to_u32()
+    let u = (lx % cell).to_i64()
+    let v = (lz % cell).to_i64()
+    let size = cell.to_i64()
+    let near_x = t.corner(ix + 1u32, iz).to_i64()
+    let near_z = t.corner(ix, iz + 1u32).to_i64()
+    let height = if u + v <= size {
+        let origin = t.corner(ix, iz).to_i64()
+        origin + ((near_x - origin) * u + (near_z - origin) * v) / size
+    } else {
+        let opposite = t.corner(ix + 1u32, iz + 1u32).to_i64()
+        opposite + ((near_z - opposite) * (size - u) + (near_x - opposite) * (size - v)) / size
+    }
+    height.to_i32()
+}
+
+/// Length of the vector `(x, z)`, rounded down.
+pub fn distance(x: i64, z: i64) -> i64 {
+    std.u64.isqrt((x * x + z * z).to_u64()).to_i64()
+}

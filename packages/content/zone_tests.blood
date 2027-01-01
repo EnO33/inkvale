@@ -1,0 +1,15 @@
+namespace inkvale.content
+
+test "the meadow can be built" {
+    assert MEADOW.problems().is_empty()
+}
+
+test "a zone whose walkable radius leaves the ground is refused" {
+    let zone = Zone { walk_mm: MEADOW.half_mm(), ..MEADOW }
+    assert zone.problems().len() == 1
+}
+
+test "a zone without a clearing is refused" {
+    let zone = Zone { clearing_mm: 0i32, ..MEADOW }
+    assert !zone.problems().is_empty()
+}

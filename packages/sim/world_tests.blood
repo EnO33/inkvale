@@ -1,0 +1,119 @@
+namespace inkvale.sim
+
+priv fn meadow() -> World {
+    World.new(inkvale.content.MEADOW)
+}
+
+priv fn east() -> Intent {
+    Intent { dx: FULL }
+}
+
+test "the meadow gets every tree it asks for" {
+    assert meadow().trees.len() == inkvale.content.MEADOW.trees.to_u64()
+}
+
+test "trees keep their gap and leave the clearing free" {
+    let world = meadow()
+    let zone = world.zone
+    for i in 0..world.trees.len() {
+        let tree = world.trees[i]
+        let from_centre = distance(tree.x.to_i64(), tree.z.to_i64())
+        assert from_centre > zone.clearing_mm.to_i64()
+        assert from_centre < zone.walk_mm.to_i64()
+        for j in (i + 1)..world.trees.len() {
+            let other = world.trees[j]
+            assert distance((tree.x - other.x).to_i64(), (tree.z - other.z).to_i64()) >= zone.tree_gap_mm.to_i64()
+        }
+    }
+}
+
+test "every species grows in the meadow" {
+    let world = meadow()
+    for kind in inkvale.content.TREE_KINDS {
+        let seen = false
+        for i in 0..world.trees.len() {
+            if world.trees[i].kind == kind { seen = true }
+        }
+        assert seen
+    }
+}
+
+test "the player starts in the clearing, clear of everything" {
+    let world = meadow()
+    assert world.player.x == 0i32 && world.player.z == 0i32
+    assert world.player_is_placed()
+}
+
+test "a full push covers 4.2 metres in a second" {
+    let world = meadow()
+    for _ in 0..TICKS_PER_SECOND { world.step(east()) }
+    assert world.player.x == 4200i32
+    assert world.player.z == 0i32
+    assert world.player.walked_mm == 4200u32
+    assert world.player.moving
+}
+
+test "half a push walks at half the speed" {
+    let world = meadow()
+    for _ in 0..TICKS_PER_SECOND { world.step(Intent { dz: -FULL / 2i32 }) }
+    assert world.player.z == -2100i32
+}
+
+test "without an intent the player stands still and keeps facing the same way" {
+    let world = meadow()
+    world.step(east())
+    let before = world.player
+    world.step(Intent {})
+    assert world.player.x == before.x && world.player.z == before.z
+    assert world.player.face_x == FULL && world.player.face_z == 0i32
+    assert !world.player.moving
+    assert world.tick == 2
+}
+
+test "an intent longer than a full push is shortened" {
+    let long = Intent { dx: 3000i32, dz: 4000i32 }.clamped()
+    assert long.dx == 600i32 && long.dz == 800i32
+    let short = Intent { dx: 300i32, dz: -400i32 }
+    assert short.clamped() == short
+}
+
+test "the player cannot leave the walkable radius" {
+    let world = meadow()
+    for _ in 0..600u32 { world.step(Intent { dx: 707i32, dz: 707i32 }) }
+    let from_centre = distance(world.player.x.to_i64(), world.player.z.to_i64())
+    assert from_centre <= world.zone.walk_mm.to_i64()
+    assert from_centre > world.zone.walk_mm.to_i64() - 3000i64
+}
+
+test "a trunk in the way is walked around, not through" {
+    let world = meadow()
+    let tree = world.trees[0]
+    let start_x = tree.x - 3000i32
+    world.player = Player { x: start_x, z: tree.z + 150i32 }
+    for _ in 0..60u32 {
+        world.step(east())
+        assert world.player_is_placed()
+    }
+    assert world.player.x > tree.x + tree.trunk_mm()
+}
+
+test "random walks never end inside a trunk or outside the zone" (seed: u64, mut random: std.Tape) {
+    let world = meadow()
+    for _ in 0..400u32 {
+        let intent = Intent { dx: random.int_span(-1500i64, 1500i64).to_i32(), dz: random.int_span(-1500i64, 1500i64).to_i32() }
+        world.step(intent)
+        assert world.player_is_placed()
+    }
+}
+
+test "the same intents replay to the same world" (seed: u64, mut random: std.Tape) {
+    let first = meadow()
+    let second = meadow()
+    for _ in 0..200u32 {
+        let intent = Intent { dx: random.int_span(-1000i64, 1000i64).to_i32(), dz: random.int_span(-1000i64, 1000i64).to_i32() }
+        first.step(intent)
+        second.step(intent)
+    }
+    assert first.player == second.player
+    assert first.tick == second.tick
+}

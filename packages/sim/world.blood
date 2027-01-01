@@ -1,0 +1,170 @@
+/// The world of one zone and the rule that advances it by one tick.
+namespace inkvale.sim
+
+/// Simulation steps per second of game time.
+pub const TICKS_PER_SECOND: u32 = 30u32
+
+/// Length of a full push on the stick, and of the unit vectors stored in the world.
+pub const FULL: i32 = 1000i32
+
+/// Distance covered in one tick at a full push: 4.2 m/s.
+pub const RUN_MM_PER_TICK: i32 = 140i32
+priv const PLAYER_RADIUS_MM: i32 = 320i32
+/// Trunk radius of a tree of size `FULL`.
+priv const TRUNK_RADIUS_MM: i32 = 380i32
+/// Trees keep this far inside the walkable radius, so one can always be walked around.
+priv const TREE_MARGIN_MM: i32 = 2500i32
+/// Placement tries per tree before giving up on a crowded zone.
+priv const TRIES_PER_TREE: u32 = 40u32
+
+/// A tree standing in the zone.
+@derive(Copy, Eq)
+pub struct Tree {
+    pub x: i32
+    pub z: i32
+    pub kind: inkvale.content.TreeKind
+    /// Size in thousandths of the species' usual size.
+    pub size: i32
+    /// Which way it faces, in 1024ths of a turn.
+    pub turn: i32
+}
+
+/// Radius of the trunk at the ground.
+pub fn Tree.trunk_mm(t: Tree) -> i32 {
+    TRUNK_RADIUS_MM * t.size / FULL
+}
+
+/// The player's character.
+@derive(Copy, Eq)
+pub struct Player {
+    pub x: i32 = 0i32
+    pub z: i32 = 0i32
+    /// The way the character faces: a vector of length `FULL`.
+    pub face_x: i32 = 0i32
+    pub face_z: i32 = FULL
+    /// Distance walked since the start, which drives the walk cycle.
+    pub walked_mm: u32 = 0u32
+    pub moving: bool = false
+}
+
+/// Where the player wants to go this tick: a ground vector of length at most `FULL`,
+/// whose length is how hard the stick is pushed.
+@derive(Copy, Eq)
+pub struct Intent {
+    pub dx: i32 = 0i32
+    pub dz: i32 = 0i32
+}
+
+/// The intent shortened to length `FULL` when it is longer.
+pub fn Intent.clamped(i: Intent) -> Intent {
+    let length = distance(i.dx.to_i64(), i.dz.to_i64()).to_i32()
+    if length <= FULL { return i }
+    Intent { dx: i.dx * FULL / length, dz: i.dz * FULL / length }
+}
+
+/// Everything that exists in a zone.
+pub struct World {
+    pub zone: inkvale.content.Zone
+    pub terrain: Terrain
+    pub trees: Vec<Tree>
+    pub player: Player
+    pub tick: u64
+}
+
+pub fn World.new(zone: inkvale.content.Zone) -> World {
+    World { zone, terrain: Terrain.generate(zone), trees: plant(zone), player: Player {}, tick: 0 }
+}
+
+/// Scatters the zone's trees between the clearing and the walkable edge, none closer
+/// to another than the zone's gap. A crowded zone gets fewer trees than it asked for.
+priv fn plant(zone: inkvale.content.Zone) -> Vec<Tree> {
+    let rng = std.rand.seeded(zone.seed)
+    let trees: Vec<Tree> = []
+    let reach = zone.walk_mm - TREE_MARGIN_MM
+    let kinds = inkvale.content.TREE_KINDS
+    for _ in 0..zone.trees * TRIES_PER_TREE {
+        if trees.len() == zone.trees.to_u64() { break }
+        let x = rng.range_i32(-reach, reach)
+        let z = rng.range_i32(-reach, reach)
+        let from_centre = distance(x.to_i64(), z.to_i64()).to_i32()
+        if from_centre < zone.clearing_mm + TREE_MARGIN_MM || from_centre > reach { continue }
+        if crowded(trees, x, z, zone.tree_gap_mm) { continue }
+        trees.push(Tree {
+            x,
+            z,
+            kind: kinds[rng.below(kinds.len())],
+            size: rng.range_i32(750i32, 1300i32),
+            turn: rng.range_i32(0i32, 1024i32),
+        })
+    }
+    trees
+}
+
+priv fn crowded(trees: Vec<Tree>, x: i32, z: i32, gap: i32) -> bool {
+    for i in 0..trees.len() {
+        if distance((trees[i].x - x).to_i64(), (trees[i].z - z).to_i64()) < gap.to_i64() { return true }
+    }
+    false
+}
+
+/// `n / d` rounded away from zero; `d` must be positive.
+priv fn divide_away(n: i64, d: i64) -> i64 {
+    if n >= 0i64 { (n + d - 1i64) / d } else { -((d - 1i64 - n) / d) }
+}
+
+/// Advances the world by one tick: the player walks where the intent points, stays
+/// inside the walkable radius and slides around trunks.
+pub fn World.step(mut w: World, intent: Intent) {
+    w.tick += 1
+    let push = intent.clamped()
+    let strength = distance(push.dx.to_i64(), push.dz.to_i64()).to_i32()
+    if strength == 0i32 {
+        w.player.moving = false
+        return
+    }
+    let from = w.player
+    let (x, z) = w.settle(from.x + push.dx * RUN_MM_PER_TICK / FULL, from.z + push.dz * RUN_MM_PER_TICK / FULL)
+    w.player = Player {
+        x,
+        z,
+        face_x: push.dx * FULL / strength,
+        face_z: push.dz * FULL / strength,
+        walked_mm: from.walked_mm + distance((x - from.x).to_i64(), (z - from.z).to_i64()).to_u32(),
+        moving: true,
+    }
+}
+
+/// The nearest allowed place to `(x, z)`: inside the walkable radius first, then out of
+/// any trunk. Trees stand well inside that radius, so leaving a trunk never crosses it.
+priv fn World.settle(w: World, x: i32, z: i32) -> (i32, i32) {
+    let from_centre = distance(x.to_i64(), z.to_i64())
+    let walk = w.zone.walk_mm.to_i64()
+    let (inside_x, inside_z) = if from_centre > walk {
+        ((x.to_i64() * walk / from_centre).to_i32(), (z.to_i64() * walk / from_centre).to_i32())
+    } else {
+        (x, z)
+    }
+    for i in 0..w.trees.len() {
+        let tree = w.trees[i]
+        let keep = (tree.trunk_mm() + PLAYER_RADIUS_MM).to_i64()
+        let dx = (inside_x - tree.x).to_i64()
+        let dz = (inside_z - tree.z).to_i64()
+        let apart = distance(dx, dz)
+        if apart >= keep { continue }
+        if apart == 0i64 { return (tree.x + keep.to_i32(), tree.z) }
+        return (tree.x + divide_away(dx * keep, apart).to_i32(), tree.z + divide_away(dz * keep, apart).to_i32())
+    }
+    (inside_x, inside_z)
+}
+
+/// Whether the player stands clear of every trunk and inside the walkable radius.
+pub fn World.player_is_placed(w: World) -> bool {
+    let p = w.player
+    if distance(p.x.to_i64(), p.z.to_i64()) > w.zone.walk_mm.to_i64() { return false }
+    for i in 0..w.trees.len() {
+        let tree = w.trees[i]
+        let keep = (tree.trunk_mm() + PLAYER_RADIUS_MM).to_i64()
+        if distance((p.x - tree.x).to_i64(), (p.z - tree.z).to_i64()) < keep { return false }
+    }
+    true
+}
