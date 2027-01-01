@@ -1,0 +1,37 @@
+/// Short messages about what just happened, each shown for a few seconds.
+namespace inkvale.app
+
+/// How long a notice stays on screen.
+priv const SHOWN_MS: f32 = 2600.0
+/// More notices than this at once would cover the game: the oldest goes.
+priv const MOST: u64 = 4
+
+@derive(Copy)
+priv struct Notice {
+    text: inkvale.i18n.Text
+    left_ms: f32
+}
+
+/// The notices on screen, oldest first.
+pub struct Notices {
+    priv shown: Vec<Notice> = []
+}
+
+pub fn Notices.push(mut n: Notices, text: inkvale.i18n.Text) {
+    n.shown.push(Notice { text, left_ms: SHOWN_MS })
+    if n.shown.len() > MOST { n.shown = n.shown.slice(1, n.shown.len()) }
+}
+
+/// Ages the notices by `dt_ms`. Returns whether any left the screen.
+pub fn Notices.age(mut n: Notices, dt_ms: f32) -> bool {
+    let before = n.shown.len()
+    for i in 0..n.shown.len() { n.shown[i].left_ms -= dt_ms }
+    n.shown.retain { notice => notice.left_ms > 0.0 }
+    n.shown.len() != before
+}
+
+pub fn Notices.texts(n: Notices) -> Vec<inkvale.i18n.Text> {
+    let texts: Vec<inkvale.i18n.Text> = []
+    for i in 0..n.shown.len() { texts.push(n.shown[i].text) }
+    texts
+}

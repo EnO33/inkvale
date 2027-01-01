@@ -4,13 +4,25 @@ namespace inkvale.ui
 /// A button of the HUD was pressed.
 @derive(Copy, Eq, Show)
 pub enum Press {
+    /// The action button: do what is offered.
+    Act
+    OpenBag
+    OpenSettings
+    Close
+    Sort
     Graphics
     Language
     Drawing
 }
 
+/// A panel that can be open over the game.
+@derive(Copy, Eq, Show)
+pub enum Panel {
+    Bag
+    Settings
+}
+
 /// What the HUD shows.
-@derive(Copy, Eq)
 pub struct Hud {
     pub lang: inkvale.i18n.Lang
     pub fps: u32
@@ -19,6 +31,15 @@ pub struct Hud {
     /// The player has not moved yet.
     pub hint: bool
     pub context_lost: bool
+    /// What the action button offers, when something is in reach.
+    pub action: Option<inkvale.i18n.Text>
+    /// Short messages about what just happened, oldest first.
+    pub notices: Vec<inkvale.i18n.Text>
+    /// The panel open over the game, if any.
+    pub panel: Option<Panel>
+    /// What the bag holds, already in the player's order.
+    pub bag: Vec<Held>
+    pub order: inkvale.i18n.BagOrder
 }
 
 /// The language the language button switches to.
@@ -29,25 +50,59 @@ pub fn other_lang(lang: inkvale.i18n.Lang) -> inkvale.i18n.Lang {
     }
 }
 
+priv fn draw_settings(hud: Hud, mut v: web.View<Press>) {
+    let lang = hud.lang
+    v.button("graphics", lang.say(.Graphics(hud.high)), .Graphics, class: "panel__button set-graphics")
+    v.button("drawing", lang.say(.Drawing(hud.stage)), .Drawing, class: "panel__button set-drawing")
+    let other = other_lang(lang)
+    // The name is in the language it offers, so it is marked as that language.
+    v.el("button", key: "language", class: "panel__button set-language", lang: other.code()) { v =>
+        v.attr("type", "button")
+        v.on_click(.Language)
+        v.text(other.own_name())
+    }
+}
+
+/// The open panel: its title, its content and a button to close it.
+priv fn draw_panel(hud: Hud, mut v: web.View<Press>) {
+    let .Some(panel) = hud.panel else { return }
+    let title = match panel {
+        .Bag => hud.lang.say(.Bag),
+        .Settings => hud.lang.say(.Settings),
+    }
+    v.el("section", key: "panel", class: "panel", label: title) { v =>
+        v.cls("header", "panel__head") { v =>
+            v.cls_text("h2", "panel__title", title)
+            v.button("close", hud.lang.say(.Close), .Close, class: "panel__button panel__close")
+        }
+        match panel {
+            .Bag => draw_bag(hud, mut v),
+            .Settings => draw_settings(hud, mut v),
+        }
+    }
+}
+
 pub fn draw_hud(hud: Hud, mut v: web.View<Press>) {
     let lang = hud.lang
     v.cls("div", "hud") { v =>
         v.cls_text("span", "hud__fps", lang.say(.FrameRate(hud.fps)))
         v.cls("div", "hud__buttons") { v =>
-            v.button("drawing", lang.say(.Drawing(hud.stage)), .Drawing, class: "hud__button")
-            v.button("graphics", lang.say(.Graphics(hud.high)), .Graphics, class: "hud__button")
-            let other = other_lang(lang)
-            // The name is in the language it offers, so it is marked as that language.
-            v.el("button", key: "language", class: "hud__button", lang: other.code()) { v =>
-                v.attr("type", "button")
-                v.on_click(.Language)
-                v.text(other.own_name())
-            }
+            v.button("bag", lang.say(.Bag), .OpenBag, class: "hud__button open-bag")
+            v.button("settings", lang.say(.Settings), .OpenSettings, class: "hud__button open-settings")
         }
     }
-    if hud.context_lost {
-        v.cls_text("p", "notice", lang.say(.ContextLost))
-    } else if hud.hint {
-        v.cls_text("p", "notice", lang.say(.WalkHint))
+    v.cls("div", "notices") { v =>
+        for i in 0..hud.notices.len() {
+            v.cls_text("p", "notice", lang.say(hud.notices[i]))
+        }
+        if hud.context_lost {
+            v.cls_text("p", "notice", lang.say(.ContextLost))
+        } else if hud.hint {
+            v.cls_text("p", "notice notice--hint", lang.say(.WalkHint))
+        }
     }
+    if hud.action is .Some(offer) {
+        v.button("act", lang.say(offer), .Act, class: "act")
+    }
+    draw_panel(hud, mut v)
 }

@@ -1,0 +1,66 @@
+/// The bag as the player reads it: what is held, in the order they chose.
+namespace inkvale.ui
+
+/// A kind of item in the bag and how many of it.
+@derive(Copy, Eq, Show)
+pub struct Held {
+    pub item: inkvale.content.Item
+    pub count: u32
+}
+
+/// The order after `order`, for the button that walks through them.
+pub fn next_order(order: inkvale.i18n.BagOrder) -> inkvale.i18n.BagOrder {
+    match order {
+        .Kind => .Name,
+        .Name => .Count,
+        .Count => .Kind,
+    }
+}
+
+/// `held` in the order the player asked for: by kind as the game lists items, by name in
+/// the player's language, or the most plentiful first.
+pub fn sorted(move held: Vec<Held>, order: inkvale.i18n.BagOrder, lang: inkvale.i18n.Lang) -> Vec<Held> {
+    match order {
+        .Kind => held.sort_by { a, b => a.item.index().cmp(b.item.index()) },
+        .Name => held.sort_by { a, b => name_of(a, lang).cmp(name_of(b, lang)) },
+        .Count => held.sort_by { a, b =>
+            match b.count.cmp(a.count) {
+                .Equal => a.item.index().cmp(b.item.index()),
+                other => other,
+            }
+        },
+    }
+    held
+}
+
+priv fn name_of(held: Held, lang: inkvale.i18n.Lang) -> str {
+    lang.say(.ItemName { item: held.item, count: held.count })
+}
+
+/// The CSS class that shows how rare an item is.
+priv fn rarity_class(item: inkvale.content.Item) -> str {
+    match item.rarity() {
+        .Common => "bag__row",
+        .Uncommon => "bag__row bag__row--uncommon",
+        .Rare => "bag__row bag__row--rare",
+    }
+}
+
+/// The list of what is held, or a line saying the bag is empty.
+priv fn draw_bag(hud: Hud, mut v: web.View<Press>) {
+    let lang = hud.lang
+    v.button("sort", lang.say(.SortedBy(hud.order)), .Sort, class: "panel__button bag__sort")
+    if hud.bag.is_empty() {
+        v.cls_text("p", "panel__note", lang.say(.BagEmpty))
+        return
+    }
+    v.cls("ul", "bag") { v =>
+        for i in 0..hud.bag.len() {
+            let held = hud.bag[i]
+            v.cls("li", rarity_class(held.item)) { v =>
+                v.cls_text("span", "bag__count", "${held.count}")
+                v.cls_text("span", "bag__name", name_of(held, lang))
+            }
+        }
+    }
+}

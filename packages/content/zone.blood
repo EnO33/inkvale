@@ -53,8 +53,8 @@ pub const MEADOW: Zone = Zone {
     walk_mm: 40000i32,
     trees: 70u32,
     tree_gap_mm: 4200i32,
-    plants: 48u32,
-    plant_gap_mm: 2600i32,
+    plants: 72u32,
+    plant_gap_mm: 2400i32,
     bench: Spot { x: -4200i32, z: -2600i32 },
     easel: Spot { x: 300i32, z: 5200i32 },
 }

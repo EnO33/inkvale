@@ -48,3 +48,8 @@ pub fn Keys.push(k: Keys) -> (f32, f32) {
 pub fn Keys.turn(k: Keys) -> f32 {
     weight(k.turn_right) - weight(k.turn_left)
 }
+
+/// Whether `key` is one that presses the action button.
+pub fn is_act_key(key: str) -> bool {
+    key == " " || key == "Enter" || std.text.ascii_lower_str(key) == "e"
+}

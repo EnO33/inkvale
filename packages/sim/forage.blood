@@ -6,8 +6,11 @@ priv const PLANT_START_MM: i32 = 3500i32
 priv const PLANT_CLEARANCE_MM: i32 = 900i32
 /// Plants keep this far inside the walkable radius.
 priv const PLANT_MARGIN_MM: i32 = 1500i32
+/// Plants are as dense as the gap allows within this distance of the centre and thin out
+/// beyond it, so there is always something to gather near where the traveller arrives.
+priv const PLANT_DENSE_MM: i32 = 7000i32
 /// Placement tries per plant before giving up on a crowded zone.
-priv const TRIES_PER_PLANT: u32 = 60u32
+priv const TRIES_PER_PLANT: u32 = 200u32
 /// A different stream of the zone's seed than the trees use.
 priv const PLANT_SEED_OFFSET: u64 = 100
 
@@ -27,7 +30,8 @@ pub fn Node.ripe(n: Node, tick: u64) -> bool {
 }
 
 /// Scatters the zone's plants, the same number of each kind, clear of every solid and of
-/// each other. A crowded zone gets fewer plants than it asked for.
+/// each other, closer together near the centre. A crowded zone gets fewer plants than
+/// it asked for.
 priv fn scatter(zone: inkvale.content.Zone, solids: Vec<Solid>) -> Vec<Node> {
     let rng = std.rand.seeded(zone.seed + PLANT_SEED_OFFSET)
     let nodes: Vec<Node> = []
@@ -39,6 +43,8 @@ priv fn scatter(zone: inkvale.content.Zone, solids: Vec<Solid>) -> Vec<Node> {
         let z = rng.range_i32(-reach, reach)
         let from_centre = distance(x.to_i64(), z.to_i64()).to_i32()
         if from_centre < PLANT_START_MM || from_centre > reach { continue }
+        // Kept with a chance that falls as the distance from the centre grows.
+        if rng.range_i32(0i32, from_centre) >= PLANT_DENSE_MM { continue }
         if hemmed_in(nodes, solids, x, z, zone.plant_gap_mm) { continue }
         nodes.push(Node { x, z, plant: kinds[nodes.len() % kinds.len()], ripe_at: 0 })
     }

@@ -138,3 +138,31 @@ test "high detail never draws more than two pixels per point, low stays close to
     assert high.shadow_px > low.shadow_px && high.directions > low.directions
     assert detail(.High, 1.0).scale == 1.0
 }
+
+test "a notice leaves the screen after a few seconds" {
+    let notices = Notices {}
+    notices.push(.NotRipe)
+    assert notices.texts() == [inkvale.i18n.Text.NotRipe]
+    assert !notices.age(1000.0)
+    assert notices.age(2000.0)
+    assert notices.texts().is_empty()
+}
+
+test "a fifth notice pushes the oldest out" {
+    let notices = Notices {}
+    notices.push(.TooFar)
+    for _ in 0..4u32 { notices.push(.NotRipe) }
+    assert notices.texts().len() == 4
+    assert !notices.texts().contains(.TooFar)
+}
+
+test "what the simulation did is told in the player's words, or not at all" {
+    assert notice_of(.Gained { item: .Twig, count: 2u32 }) == .Some(.Gained { item: .Twig, count: 2u32 })
+    assert notice_of(.Refused(.NotRipe)) == .Some(.NotRipe)
+    assert notice_of(.Refused(.NothingThere)) == .None
+}
+
+test "the action button names the plant in reach" {
+    let world = meadow()
+    assert offer(world, .Node(0)) == .Gather(world.nodes[0].plant)
+}

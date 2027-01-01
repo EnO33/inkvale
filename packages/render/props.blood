@@ -1,0 +1,83 @@
+/// What people have put in the meadow: the workbench, the easel, and the mark drawn
+/// under whatever the traveller can act on.
+namespace inkvale.render
+
+priv const INK_WOOD: u32 = 36u32
+priv const INK_SHEET: u32 = 37u32
+priv const INK_MARK: u32 = 38u32
+
+priv const WOOD: math.Vec3 = math.Vec3 { x: 0.66, y: 0.50, z: 0.36 }
+priv const DARK_WOOD: math.Vec3 = math.Vec3 { x: 0.50, y: 0.37, z: 0.28 }
+
+/// Where a prop stands: its spot on the ground, at the ground's height, turned by `turn`.
+priv fn standing(world: inkvale.sim.World, spot: inkvale.content.Spot, turn: f32) -> math.Mat4 {
+    let ground = metres(world.terrain.height_at(spot.x, spot.z))
+    math.Mat4.from_translation(rgb(metres(spot.x), ground, metres(spot.z))).mul(math.Mat4.from_rotation_y(turn))
+}
+
+priv fn moved(place: math.Mat4, x: f32, y: f32, z: f32) -> math.Mat4 {
+    place.mul(math.Mat4.from_translation(rgb(x, y, z)))
+}
+
+/// A sturdy table with a shelf, a mallet and a block of wood on it.
+priv fn add_bench(mut m: Mesh, place: math.Mat4) {
+    let top = Paint { color: WOOD, ink: INK_WOOD }
+    let frame = Paint { color: DARK_WOOD, ink: INK_WOOD }
+    m.slab(rgb(0.7, 0.04, 0.38), moved(place, 0.0, 0.8, 0.0), top)
+    m.slab(rgb(0.62, 0.02, 0.3), moved(place, 0.0, 0.3, 0.0), frame)
+    for x in [-0.6f32, 0.6f32] {
+        for z in [-0.3f32, 0.3f32] {
+            m.slab(rgb(0.04, 0.38, 0.04), moved(place, x, 0.38, z), frame)
+        }
+    }
+    m.slab(rgb(0.12, 0.07, 0.09), moved(place, -0.32, 0.91, 0.05), frame)
+    let handle = moved(place, 0.25, 0.87, -0.1).mul(math.Mat4.from_rotation_x(1.5708))
+    m.lathe([Ring { y: 0.0, radius: 0.02 }, Ring { y: 0.34, radius: 0.02 }], 5u32, handle, top)
+    m.slab(rgb(0.09, 0.055, 0.055), moved(place, 0.25, 0.895, 0.24), frame)
+}
+
+/// Three legs, a board leaning back on them, and a sheet of paper pinned to the board.
+priv fn add_easel(mut m: Mesh, place: math.Mat4) {
+    let leg = Paint { color: DARK_WOOD, ink: INK_WOOD }
+    let board = Paint { color: WOOD, ink: INK_WOOD }
+    let sheet = Paint { color: rgb(0.97, 0.95, 0.90), ink: INK_SHEET }
+    let lean = math.Mat4.from_rotation_x(-0.22)
+    for x in [-0.36f32, 0.36f32] {
+        m.slab(rgb(0.025, 0.85, 0.025), moved(place, x, 0.82, 0.0).mul(lean), leg)
+    }
+    m.slab(rgb(0.025, 0.85, 0.025), moved(place, 0.0, 0.8, -0.38).mul(math.Mat4.from_rotation_x(0.3)), leg)
+    let face = moved(place, 0.0, 1.12, 0.1).mul(lean)
+    m.slab(rgb(0.5, 0.38, 0.02), face, board)
+    m.slab(rgb(0.42, 0.3, 0.006), moved(face, 0.0, 0.02, 0.024), sheet)
+    m.slab(rgb(0.52, 0.02, 0.05), moved(face, 0.0, -0.4, 0.04), leg)
+}
+
+/// The zone's props as one mesh, each already standing in its place.
+pub fn props_mesh(world: inkvale.sim.World) -> Mesh {
+    let m = Mesh.new()
+    add_bench(mut m, standing(world, world.zone.bench, 0.5))
+    add_easel(mut m, standing(world, world.zone.easel, 3.1416))
+    m
+}
+
+/// A dashed ring lying on the ground around the origin: the mark under a target.
+pub fn mark_mesh() -> Mesh {
+    let m = Mesh.new()
+    let paint = Paint { color: rgb(0.98, 0.78, 0.30), ink: INK_MARK }
+    let dashes = 10u32
+    let normal = math.Vec3.Y
+    for dash in 0..dashes {
+        let from = std.f32.TAU * dash.to_f32() / dashes.to_f32()
+        let to = from + std.f32.TAU / dashes.to_f32() * 0.62
+        let (from_sin, from_cos) = std.f32.sin_cos(from)
+        let (to_sin, to_cos) = std.f32.sin_cos(to)
+        m.patch(
+            Corner { at: rgb(from_cos * 0.5, 0.0, from_sin * 0.5), normal },
+            Corner { at: rgb(from_cos * 0.62, 0.0, from_sin * 0.62), normal },
+            Corner { at: rgb(to_cos * 0.62, 0.0, to_sin * 0.62), normal },
+            Corner { at: rgb(to_cos * 0.5, 0.0, to_sin * 0.5), normal },
+            paint,
+        )
+    }
+    m
+}

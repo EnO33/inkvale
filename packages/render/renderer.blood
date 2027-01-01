@@ -9,9 +9,18 @@ priv const PROGRAM_INK: u32 = 3u32
 priv const BUFFER_GROUND: u32 = 1u32
 priv const BUFFER_FIGURE: u32 = 2u32
 priv const BUFFER_ONE: u32 = 3u32
+priv const BUFFER_PROPS: u32 = 4u32
+priv const BUFFER_MARK: u32 = 5u32
 /// A species' mesh is at `BUFFER_TREES + index`, its instances at `BUFFER_STANDS + index`.
 priv const BUFFER_TREES: u32 = 10u32
 priv const BUFFER_STANDS: u32 = 20u32
+/// A wild plant's standing mesh is at `BUFFER_PLANT_STAND + index` and what there is to
+/// pick at `BUFFER_PLANT_PICK + index`; the instances of every plant of the kind are at
+/// `BUFFER_PLANT_SPOTS + index`, and of those that can be picked at `BUFFER_PLANT_RIPE + index`.
+priv const BUFFER_PLANT_STAND: u32 = 30u32
+priv const BUFFER_PLANT_PICK: u32 = 40u32
+priv const BUFFER_PLANT_SPOTS: u32 = 50u32
+priv const BUFFER_PLANT_RIPE: u32 = 60u32
 
 priv const TEXTURE_SHADOW: u32 = 1u32
 priv const TEXTURE_WASH: u32 = 2u32
@@ -39,6 +48,9 @@ priv const FADE_LENGTH_M: f32 = 5.0
 priv const CUT_HEIGHT_M: f32 = 1.0
 priv const CUT_RADIUS: f32 = 0.12
 priv const CUT_MARGIN_M: f32 = 0.6
+/// The mark under a target floats this far above the ground and swells this much.
+priv const MARK_LIFT_M: f32 = 0.07
+priv const MARK_PULSE: f32 = 0.08
 /// The outline group the wash target is cleared to: sky.
 priv const SKY_TAG: f32 = 4.0 / 255.0
 
@@ -73,6 +85,8 @@ pub struct View {
     /// 0 pencil sketch, 1 inked, 2 painted.
     pub stage: f32
     pub stick: Option<Stick>
+    /// Where on the ground to draw the mark of what can be acted on, if anything.
+    pub mark: Option<math.Vec3>
 }
 
 /// What the renderer remembers between frames: what the GPU already holds.
@@ -86,6 +100,16 @@ pub struct Renderer {
     /// Vertices of each species' mesh and how many trees of it stand in the zone.
     priv tree_vertices: [u32; 3] = [0u32; 3]
     priv tree_stands: [u32; 3] = [0u32; 3]
+    priv props_vertices: u32 = 0u32
+    priv mark_vertices: u32 = 0u32
+    /// Per kind of wild plant: the vertices of its two meshes, how many stand in the
+    /// zone and how many of them can be picked.
+    priv plant_stand: [u32; 6] = [0u32; 6]
+    priv plant_pick: [u32; 6] = [0u32; 6]
+    priv plant_spots: [u32; 6] = [0u32; 6]
+    priv plant_ripe: [u32; 6] = [0u32; 6]
+    /// Which plants could be picked when their instances were last uploaded.
+    priv ripe_signature: u64 = std.u64.MAX
 }
 
 pub fn Renderer.new() -> Renderer {
@@ -110,6 +134,7 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     let h = pixels(view.css_h, view.detail.scale)
     f.resize(view.css_w, view.css_h, view.detail.scale)
     r.fit_targets(mut f, w, h, view.detail.shadow_px)
+    r.refresh_plants(mut f, world)
 
     let light = light_matrix(view.camera, view.detail.shadow_px)
     let wind = math.Vec3 { x: 0.8, y: 0.6, z: view.time_s }
@@ -121,7 +146,7 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.use_program(PROGRAM_SHADOW)
     f.uniform_mat4("u_view_proj", light)
     f.uniform_3f("u_wind", wind)
-    r.draw_world(mut f, view.pose)
+    r.draw_world(mut f, view)
 
     f.bind_target(TARGET_WASH)
     f.viewport(w, h)
@@ -138,7 +163,7 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.uniform_3f("u_fade", math.Vec3 { x: fade_start, y: fade_start + FADE_LENGTH_M, z: 1.0 / r.shadow_px.to_f32() })
     f.uniform_3f("u_paper", PAPER)
     f.bind_texture(0u32, TEXTURE_SHADOW, "u_shadow")
-    r.draw_world(mut f, view.pose)
+    r.draw_world(mut f, view)
 
     f.bind_target(0u32)
     f.viewport(w, h)
@@ -202,6 +227,14 @@ priv fn Renderer.load(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
     push_instance(mut one, math.Vec3.ZERO, 1.0, [0.0; 4])
     f.create_buffer(BUFFER_ONE, one.view_of())
 
+    let props = props_mesh(world)
+    f.create_buffer(BUFFER_PROPS, props.data())
+    r.props_vertices = props.vertices
+    let mark = mark_mesh()
+    f.create_buffer(BUFFER_MARK, mark.data())
+    r.mark_vertices = mark.vertices
+    r.load_plants(mut f, world)
+
     let kinds = inkvale.content.TREE_KINDS
     for k in 0..kinds.len() {
         let mesh = tree_mesh(kinds[k])
@@ -247,6 +280,65 @@ priv fn push_stands(mut bytes: std.bytes.Bytes, world: inkvale.sim.World, kind: 
     count
 }
 
+/// Uploads the meshes of the wild plants and where every one of them stands.
+priv fn Renderer.load_plants(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    let kinds = inkvale.content.PLANTS
+    for k in 0..kinds.len() {
+        let mesh = plant_mesh(kinds[k])
+        f.create_buffer(BUFFER_PLANT_STAND + k.to_u32(), mesh.stand.data())
+        f.create_buffer(BUFFER_PLANT_PICK + k.to_u32(), mesh.pick.data())
+        r.plant_stand[k] = mesh.stand.vertices
+        r.plant_pick[k] = mesh.pick.vertices
+        let spots = std.bytes.Bytes.new()
+        r.plant_spots[k] = push_plants(mut spots, world, kinds[k], Growth.Any)
+        f.create_buffer(BUFFER_PLANT_SPOTS + k.to_u32(), spots.view_of())
+    }
+}
+
+/// Which plants to write instances for.
+@derive(Copy, Eq)
+priv enum Growth {
+    Any
+    Ripe
+}
+
+/// Writes one instance per plant of `kind` that is in `growth`, and returns how many.
+priv fn push_plants(mut bytes: std.bytes.Bytes, world: inkvale.sim.World, kind: inkvale.content.Plant, growth: Growth) -> u32 {
+    let count = 0u32
+    for i in 0..world.nodes.len() {
+        let node = world.nodes[i]
+        if node.plant != kind || (growth == .Ripe && !node.ripe(world.tick)) { continue }
+        let id = i.to_u32()
+        let at = math.Vec3 { x: metres(node.x), y: metres(world.terrain.height_at(node.x, node.z)), z: metres(node.z) }
+        let look: [f32; 4] = [noise.cell_hash01(id, 11u32) * std.f32.TAU, noise.cell_hash01(id, 12u32) * 2.0 - 1.0, 0.0, id.to_f32() * 2.3]
+        push_instance(mut bytes, at, 0.85 + 0.3 * noise.cell_hash01(id, 13u32), look)
+        count += 1u32
+    }
+    count
+}
+
+/// A number that changes whenever the set of plants that can be picked does.
+priv fn ripe_signature(world: inkvale.sim.World) -> u64 {
+    let signature: u64 = 0
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].ripe(world.tick) { signature += (i + 1) * (i + 1) }
+    }
+    signature
+}
+
+/// Uploads again which plants can be picked, when that changed since the last frame.
+priv fn Renderer.refresh_plants(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
+    let signature = ripe_signature(world)
+    if signature == r.ripe_signature { return }
+    let kinds = inkvale.content.PLANTS
+    for k in 0..kinds.len() {
+        let ripe = std.bytes.Bytes.new()
+        r.plant_ripe[k] = push_plants(mut ripe, world, kinds[k], Growth.Ripe)
+        f.create_buffer(BUFFER_PLANT_RIPE + k.to_u32(), ripe.view_of())
+    }
+    r.ripe_signature = signature
+}
+
 /// Creates the off-screen targets again when the canvas or the shadow detail changed.
 priv fn Renderer.fit_targets(mut r: Renderer, mut f: Frame, w: u32, h: u32, shadow_px: u32) {
     if r.target_w != w || r.target_h != h {
@@ -290,21 +382,38 @@ priv fn bind_mesh(mut f: Frame, mesh: u32, instances: u32) {
     f.bind_attrib(instances, Attrib { loc: 5u32, floats: 4u32, stride: INSTANCE_BYTES, offset: 16u32, divisor: 1u32 })
 }
 
-/// Draws the ground, the trees and the figure with the program in use.
-priv fn Renderer.draw_world(r: Renderer, mut f: Frame, pose: Pose) {
+/// Draws an instanced mesh, unless there is nothing of it to draw.
+priv fn draw_instanced(mut f: Frame, mesh: u32, vertices: u32, instances: u32, count: u32) {
+    if vertices == 0u32 || count == 0u32 { return }
+    bind_mesh(mut f, mesh, instances)
+    f.draw(0u32, vertices, count)
+}
+
+/// Draws the ground, what grows and stands on it, the mark and the figure with the
+/// program in use.
+priv fn Renderer.draw_world(r: Renderer, mut f: Frame, view: View) {
     f.uniform_mat4("u_model", math.Mat4.IDENTITY)
     f.uniform_1f("u_cuttable", 0.0)
-    bind_mesh(mut f, BUFFER_GROUND, BUFFER_ONE)
-    f.draw(0u32, r.ground_vertices, 1u32)
+    draw_instanced(mut f, BUFFER_GROUND, r.ground_vertices, BUFFER_ONE, 1u32)
+    draw_instanced(mut f, BUFFER_PROPS, r.props_vertices, BUFFER_ONE, 1u32)
+    for k in 0..r.plant_stand.len() {
+        let kind = k.to_u32()
+        draw_instanced(mut f, BUFFER_PLANT_STAND + kind, r.plant_stand[k], BUFFER_PLANT_SPOTS + kind, r.plant_spots[k])
+        draw_instanced(mut f, BUFFER_PLANT_PICK + kind, r.plant_pick[k], BUFFER_PLANT_RIPE + kind, r.plant_ripe[k])
+    }
     f.uniform_1f("u_cuttable", 1.0)
     for k in 0..r.tree_vertices.len() {
-        if r.tree_stands[k] == 0u32 { continue }
-        bind_mesh(mut f, BUFFER_TREES + k.to_u32(), BUFFER_STANDS + k.to_u32())
-        f.draw(0u32, r.tree_vertices[k], r.tree_stands[k])
+        draw_instanced(mut f, BUFFER_TREES + k.to_u32(), r.tree_vertices[k], BUFFER_STANDS + k.to_u32(), r.tree_stands[k])
     }
     f.uniform_1f("u_cuttable", 0.0)
+    if view.mark is .Some(at) {
+        let swell = 1.0 + MARK_PULSE * std.f32.sin(view.time_s * 4.0)
+        let lifted = math.Vec3 { x: at.x, y: at.y + MARK_LIFT_M, z: at.z }
+        f.uniform_mat4("u_model", math.Mat4.from_translation(lifted).mul(math.Mat4.from_scale(rgb(swell, 1.0, swell))))
+        draw_instanced(mut f, BUFFER_MARK, r.mark_vertices, BUFFER_ONE, 1u32)
+    }
     bind_mesh(mut f, BUFFER_FIGURE, BUFFER_ONE)
-    let limbs = pose.limbs(r.figure)
+    let limbs = view.pose.limbs(r.figure)
     for i in 0..limbs.len() {
         f.uniform_mat4("u_model", limbs[i].place)
         f.draw(limbs[i].span.first, limbs[i].span.count, 1u32)

@@ -8,8 +8,8 @@ priv const SCRIPT_BUDGET_MS: f64 = 4.0
 /// How long script time is measured for.
 priv const MEASURE_MS: i64 = 3000
 
-/// JavaScript for the text of the HUD, or empty.
-priv const HUD_TEXT: str = r#"document.querySelector(".hud")?.textContent ?? """#
+/// JavaScript for every text the island shows, or empty.
+priv const HUD_TEXT: str = r#"document.querySelector(".island")?.textContent ?? """#
 
 /// JavaScript for the stored settings, or empty.
 priv const STORED_SETTINGS: str = r#"localStorage.getItem("inkvale.settings") ?? """#
@@ -33,9 +33,17 @@ priv const PICTURE: str = r#"new Promise((resolve) => requestAnimationFrame(() =
 /// JavaScript that starts counting animation frames in `window.__frames`.
 priv const COUNT_FRAMES: str = r#"(() => { window.__frames = 0; const tick = () => { window.__frames++; requestAnimationFrame(tick); }; requestAnimationFrame(tick); return true; })()"#
 
-/// JavaScript for the HUD button at `index`: 0 drawing, 1 graphics, 2 language.
-priv fn hud_button(index: u32) -> str {
-    "document.querySelectorAll(\".hud__button\")[${index}]"
+/// JavaScript for the first element with the class `class`.
+priv fn element(class: str) -> str {
+    "document.querySelector(${quoted(".${class}")})"
+}
+
+/// Taps the button with the class `class` with a real touch.
+priv fn press(mut b: Browser, class: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    b.wait_for(element(class), 5000, "the button ${class}")?
+    b.tap(b.centre(element(class))?)?
 }
 
 priv fn hud_says(text: str) -> str {
@@ -118,9 +126,9 @@ priv fn check_frame_cost(mut b: Browser, mut r: Report)
 priv fn check_layout(mut b: Browser, mut r: Report)
     needs { std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
     fails { Stuck } {
-    let inside = b.holds(r#"[...document.querySelectorAll(".hud__button, .hud__fps, .notice")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })"#)?
+    let inside = b.holds(r#"[...document.querySelectorAll(".hud__button, .hud__fps, .notice, .panel, .panel__button, .act")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })"#)?
     r.check(inside, "the HUD fits the 390x844 viewport")
-    let reachable = b.holds(r#"[...document.querySelectorAll(".hud__button")].every(e => e.getBoundingClientRect().height >= 44)"#)?
+    let reachable = b.holds(r#"[...document.querySelectorAll(".hud__button, .panel__button, .act")].every(e => e.getBoundingClientRect().height >= 44)"#)?
     r.check(reachable, "every button is at least 44 pixels tall")
 }
 
@@ -145,21 +153,35 @@ pub fn test_game(mut b: Browser, mut r: Report, site: str)
     b.touch("touchEnd", [])?
     r.check(true, "a touch drag walks the character")
 
-    // The three buttons, pressed with real touches.
-    b.tap(b.centre(hud_button(1u32))?)?
+    // The bag: empty at first, and its order can be changed.
+    press(mut b, "open-bag")?
+    b.wait_for(hud_says("Your bag is empty"), 5000, "the bag opens")?
+    check_layout(mut b, mut r)?
+    press(mut b, "bag__sort")?
+    b.wait_for(hud_says("Sorted by name"), 5000, "the bag is sorted by name")?
+    r.check(true, "the bag opens and its order changes")
+    press(mut b, "panel__close")?
+    b.wait_for(r#"!document.querySelector(".panel")"#, 5000, "the bag closes")?
+
+    // The settings, pressed with real touches.
+    press(mut b, "open-settings")?
+    press(mut b, "set-graphics")?
     b.wait_for(hud_says("Graphics: low"), 5000, "graphics switch to low")?
     r.check(b.text(STORED_SETTINGS)?.contains("\"graphics\":\"low\""), "the graphics choice is saved")
-    b.tap(b.centre(hud_button(0u32))?)?
+    press(mut b, "set-drawing")?
     b.wait_for(hud_says("Pencil"), 5000, "the drawing goes back to pencil")?
     r.check(true, "the drawing button walks through the stages")
-    b.tap(b.centre(hud_button(2u32))?)?
+    press(mut b, "set-language")?
     b.wait_for(hud_says("images/s"), 5000, "the HUD switches to French")?
     r.check(b.text("document.documentElement.lang")? == "fr", "the page is marked as French")
     r.check(b.text(STORED_SETTINGS)?.contains("\"lang\":\"fr\""), "the language choice is saved")
+    check_layout(mut b, mut r)?
 
     // Both choices survive a reload.
     open_game(mut b, site)?
-    b.wait_for(hud_says("Graphismes"), 10000, "the stored language is restored")?
+    b.wait_for(hud_says("images/s"), 10000, "the stored language is restored")?
+    press(mut b, "open-settings")?
+    b.wait_for(hud_says("Graphismes"), 5000, "the settings open in French")?
     r.check(b.holds(hud_says("bas"))?, "the stored graphics choice is restored")
     r.phase("game page")
 }
@@ -173,7 +195,7 @@ pub fn test_french(mut b: Browser, mut r: Report, site: str)
     let _ = b.eval("localStorage.clear()")?
     open_game(mut b, site)?
     b.wait_for(hud_says("images/s"), 10000, "the browser's language is followed")?
-    r.check(b.holds(hud_says("Peinture"))?, "a browser that asks for French gets French")
+    r.check(b.holds(hud_says("Réglages"))?, "a browser that asks for French gets French")
     r.check(b.text("document.documentElement.lang")? == "fr", "the page is marked as French without a choice")
     r.check(b.text(STORED_SETTINGS)?.is_empty(), "following the browser stores nothing")
     check_layout(mut b, mut r)?
@@ -195,7 +217,9 @@ pub fn take_shots(mut b: Browser, site: str, dir: str, prefix: str)
         b.goto("${site}/")?
         let _ = b.eval("localStorage.clear()")?
         open_game(mut b, site)?
-        for _ in 0..presses { b.tap(b.centre(hud_button(0u32))?)? }
+        press(mut b, "open-settings")?
+        for _ in 0..presses { press(mut b, "set-drawing")? }
+        press(mut b, "panel__close")?
         // Let the drawing settle into its stage and the wind move the trees.
         std.time.sleep(std.time.millis(3000))
         b.screenshot("${dir}/${prefix}-${name}.jpg")?
