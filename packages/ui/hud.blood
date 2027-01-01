@@ -17,6 +17,7 @@ pub enum Press {
     TextSize
     Motion
     Contrast
+    ColourHelp
     Effects
     Ambience
     SkipIntro
@@ -65,6 +66,7 @@ pub struct Hud {
     pub text: inkvale.i18n.TextSize
     pub calm: bool
     pub contrast: bool
+    pub colour_help: bool
     pub effects: inkvale.i18n.Volume
     pub ambience: inkvale.i18n.Volume
     /// The introductory quests are not all finished, so they can be skipped.

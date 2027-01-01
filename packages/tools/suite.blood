@@ -18,7 +18,8 @@ priv const STORED_GAME: str = r#"localStorage.getItem("inkvale.save") ?? """#
 priv const STORED_SETTINGS: str = r#"localStorage.getItem("inkvale.settings") ?? """#
 
 /// JavaScript that reads the canvas inside an animation frame (its buffer is cleared once
-/// a frame has been shown) and evaluates to `[distinct colours, coat-red pixels]`.
+/// a frame has been shown) and evaluates to `[distinct colours, coat-red pixels, how
+/// blue those pixels are on average]`.
 priv const PICTURE: str = r#"new Promise((resolve) => requestAnimationFrame(() => {
     const c = document.getElementById('stage');
     const gl = c.getContext("webgl2");
@@ -26,11 +27,12 @@ priv const PICTURE: str = r#"new Promise((resolve) => requestAnimationFrame(() =
     gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
     const seen = new Set();
     let red = 0;
+    let blue = 0;
     for (let i = 0; i < px.length; i += 4) {
         if (i % 28 === 0) seen.add((px[i] << 16) | (px[i + 1] << 8) | px[i + 2]);
-        if (px[i] > 150 && px[i + 1] < 110 && px[i + 2] < 100) red++;
+        if (px[i] > 150 && px[i + 1] < 110 && px[i + 2] < 130) { red++; blue += px[i + 2]; }
     }
-    resolve([seen.size, red]);
+    resolve([seen.size, red, red ? blue / red : 0]);
 }))"#
 
 /// JavaScript that starts counting animation frames in `window.__frames`.
@@ -94,6 +96,14 @@ priv fn check_picture(mut b: Browser, mut r: Report)
     r.check(fits, "canvas backing store is ${width.to_i64()}x${height.to_i64()} (viewport x pixel ratio, at most 2)")
     let colours = distinct_colours(mut b)?
     r.check(colours > 60.0, "the scene is drawn (${colours.to_i64()} distinct colours)")
+}
+
+/// How blue the coat-red pixels of the canvas are on average, from 0 to 255.
+priv fn coat_blue(mut b: Browser) -> f64
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls }
+    fails { Stuck } {
+    let found = b.eval(PICTURE)?
+    try { found.at(2)?.as_f64() ?? 0.0 } catch { std.NotFound { .. } => 0.0 }
 }
 
 /// How many distinct colours the canvas shows, and how many pixels of coat red.

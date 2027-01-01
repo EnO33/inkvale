@@ -144,6 +144,7 @@ priv fn test_view(detail: Detail) -> View {
         drawing: Drawing { from: 2.0, to: 2.0, centre: math.Vec3.ZERO, radius: 0.0 },
         calm: false,
         turn: 0.0,
+        colour_help: false,
         stick: .None,
         mark: .None,
         beacon: .None,
@@ -521,4 +522,20 @@ test "repairing the house changes its props, and a piece placed in the yard is d
     assert repaired < steady * 2
     world.yard[3] = .Some(.Lantern)
     assert renderer.draw(world, view).len() > repaired
+}
+
+test "the help with colours is one more thing the ink pass is told, and changes nothing else" {
+    let world = meadow()
+    let renderer = Renderer.new()
+    let detail = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let _ = renderer.draw(world, test_view(detail))
+    let plain = renderer.draw(world, test_view(detail))
+    let helped = renderer.draw(world, View { colour_help: true, ..test_view(detail) })
+    assert helped.len() == plain.len() && helped != plain
+    let differing = 0u32
+    for i in 0..plain.len() {
+        if plain[i] != helped[i] { differing += 1u32 }
+    }
+    // One float.
+    assert differing <= 4u32
 }

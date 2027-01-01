@@ -148,6 +148,7 @@ priv fn english(text: Text) -> str {
         },
         .Motion(calm) => if calm { "Motion: reduced" } else { "Motion: full" },
         .Contrast(high) => if high { "Contrast: high" } else { "Contrast: normal" },
+        .ColourHelp(on) => if on { "Colours: red-green help" } else { "Colours: standard" },
         .Effects(volume) => "Effects: ${english_volume(volume)}",
         .Ambience(volume) => "Ambience: ${english_volume(volume)}",
         .SkipIntro => "Skip the introduction",

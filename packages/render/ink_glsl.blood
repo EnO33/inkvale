@@ -22,6 +22,7 @@ uniform mat4 u_unproject;
 uniform vec4 u_wave;
 uniform vec2 u_stages;
 uniform float u_turn;
+uniform float u_help;
 uniform float u_time;
 uniform vec4 u_stick;
 uniform float u_stick_on;
@@ -87,6 +88,15 @@ float stage_at(vec2 ground, int group, float ragged) {
   return mix(u_stages.y, u_stages.x, smoothstep(u_wave.z - u_wave.w, u_wave.z, from_centre));
 }
 
+// Help for eyes that tell red from green poorly. What such eyes lose of a colour (the
+// difference between it and how they see it) is moved into blue and into lightness,
+// where they see well.
+vec3 helped(vec3 color) {
+  vec3 seen = vec3(dot(color, vec3(0.625, 0.375, 0.0)), dot(color, vec3(0.70, 0.30, 0.0)), dot(color, vec3(0.0, 0.30, 0.70)));
+  vec3 lost = color - seen;
+  return clamp(color + vec3(0.0, 0.7 * lost.r + lost.g, 0.7 * lost.r + lost.b), 0.0, 1.0);
+}
+
 // Glints on water: short bright strokes that drift, left as bare paper in the wash.
 float glint(vec2 ground) {
   float across = sin(ground.x * 2.3 + 1.6 * sin(ground.y * 1.1 + u_time * 0.5));
@@ -146,6 +156,7 @@ void main() {
   float pencil = mix(0.55 + 0.7 * grain.r, 1.0, inked);
   float mark = max(line * 0.92, hatch * mix(0.5, 0.3, painted)) * pencil;
   color = mix(color, pen, clamp(mark, 0.0, 1.0));
+  if (u_help > 0.5) color = helped(color);
   // A page just turned is bare paper; the drawing comes up on it.
   color = mix(color, sheet_color, u_turn);
 

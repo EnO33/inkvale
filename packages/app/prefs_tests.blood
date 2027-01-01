@@ -30,3 +30,13 @@ test "the text size and the contrast change at a press and are told to the page"
     // Each press tells the page its language, its text size and its contrast.
     assert cmds.host_count() == 6
 }
+
+test "the help with colours is switched from the settings and reaches the picture's settings" {
+    let s = init(())
+    let cmds = web.Cmds.new<Msg>()
+    assert !hud(s).colour_help
+    on_press(mut s, .ColourHelp, mut cmds)
+    assert s.settings.colour_help && hud(s).colour_help
+    on_press(mut s, .ColourHelp, mut cmds)
+    assert !s.settings.colour_help
+}
