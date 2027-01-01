@@ -1,0 +1,80 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer commit on a pull request replaces the run in progress; on main every commit
+  # finishes, so a deployment is never cancelled half way.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: commits, check, lint, test, build, browser, budget
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The commit check reads every commit of the pull request or push.
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-blood
+        with:
+          save-cache: ${{ github.event_name == 'push' }}
+
+      # Every commit subject, and the pull request's title, follows Conventional Commits.
+      - name: Commit messages
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          COMMIT_RANGE: >-
+            ${{ github.event_name == 'pull_request'
+            && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha)
+            || format('{0}..{1}', github.event.before, github.sha) }}
+        run: blood run inkvale.tools.main -- commits --range "$COMMIT_RANGE"
+
+      # One Blood program runs check, lint, the tests, the site build, the headless
+      # browser test at an iPhone's size and the size budget, and writes per-step timings
+      # to the job summary. Run the same thing locally.
+      # GitHub Pages serves project sites from /<repository-name>/.
+      - name: Verify
+        run: blood run inkvale.tools.main -- verify --base "/${{ github.event.repository.name }}"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: target/*.png
+          if-no-files-found: ignore
+
+      # The site that was just verified is the one that gets deployed: no second build.
+      - name: Upload site for GitHub Pages
+        if: github.event_name == 'push'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+
+  # Deploys only after `verify` succeeded on a push to main.
+  deploy:
+    name: deploy to GitHub Pages
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
