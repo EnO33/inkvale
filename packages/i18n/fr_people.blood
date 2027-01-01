@@ -4,6 +4,7 @@ namespace inkvale.i18n
 /// What a villager says. Nothing here assumes whether the traveller is a man or a woman.
 priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str {
     if line is .Quest { quest, beat } { return french_quest_line(quest, beat) }
+    if line is .Errand { seasonal, beat, first, second } { return french_errand_line(seasonal, beat, both(first, second)) }
     match who {
         .Maren => match line {
             .Hello => "Oh\u{00a0}! Quelqu'un de passage. Moi, c'est Maren. Je cartographiais cette vallée quand elle s'est effacée, et je compte bien la redessiner.",
@@ -18,7 +19,7 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
                 .Neutral => "Merci. Je lui trouverai bien un usage.",
                 .Dislikes => "Ah. Enfin, c'est l'intention qui compte.",
             },
-            .Enough | .Quest { .. } => "Un cadeau par jour, c'est déjà beaucoup, vraiment.",
+            .Enough | .Quest { .. } | .Errand { .. } => "Un cadeau par jour, c'est déjà beaucoup, vraiment.",
         },
         .Bram => match line {
             .Hello => "Ça alors, une nouvelle tête\u{00a0}! Moi, c'est Bram. Je garde les graines, enfin ce qu'il en reste. Attention aux plates-bandes, hein.",
@@ -33,7 +34,7 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
                 .Neutral => "Merci bien.",
                 .Dislikes => "Hum. Je vais le poser... quelque part.",
             },
-            .Enough | .Quest { .. } => "Gardez-le pour demain. On me gâte assez comme ça.",
+            .Enough | .Quest { .. } | .Errand { .. } => "Gardez-le pour demain. On me gâte assez comme ça.",
         },
         .Sidonie => match line {
             .Hello => "Un visage qui a des couleurs\u{00a0}! Je suis Sidonie. Je teins les étoffes, du moins je les teignais, tant qu'il restait des couleurs. Bienvenue au Creux, tel qu'il est.",
@@ -48,7 +49,7 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
                 .Neutral => "C'est gentil. Je le mets de côté.",
                 .Dislikes => "Hum. Ça fera un beau gris, je suppose.",
             },
-            .Enough | .Quest { .. } => "Demain, voulez-vous. Mes étagères ne sont pas sans fin.",
+            .Enough | .Quest { .. } | .Errand { .. } => "Demain, voulez-vous. Mes étagères ne sont pas sans fin.",
         },
         .Tomas => match line {
             .Hello => "Attention à la berge, elle est molle. Je suis Tomas. J'ai pêché dans cet étang tous les jours de ma vie, jusqu'à ce qu'il se fige. Maintenant, je le regarde surtout.",
@@ -63,7 +64,7 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
                 .Neutral => "Merci. Je le garde au sec.",
                 .Dislikes => "Hum. Pas vraiment fait pour l'étang, ça.",
             },
-            .Enough | .Quest { .. } => "Un par jour, c'est bien assez. Gardez le reste.",
+            .Enough | .Quest { .. } | .Errand { .. } => "Un par jour, c'est bien assez. Gardez le reste.",
         },
         .Ilse => match line {
             .Hello => "Regardez où vous mettez les pieds. Je suis Ilse. Je fabrique des outils, et je répare ceux qu'on me rapporte cassés. Surtout, je répare.",
@@ -78,7 +79,7 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
                 .Neutral => "Merci. Ça trouvera une étagère.",
                 .Dislikes => "Joli. Le joli, ça ne se martèle pas.",
             },
-            .Enough | .Quest { .. } => "Un par jour. Je tiens une forge, pas un étal de marché.",
+            .Enough | .Quest { .. } | .Errand { .. } => "Un par jour. Je tiens une forge, pas un étal de marché.",
         },
         .Pell => match line {
             .Hello => "Chut, doucement. Les abeilles ne vous connaissent pas encore. Moi, c'est Pell. Je veille sur ces arbres, ou bien ce sont eux qui veillent sur moi. On n'a jamais tranché.",
@@ -93,7 +94,7 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
                 .Neutral => "Merci. Je lui trouverai une place dans la hotte.",
                 .Dislikes => "Hum. Il va falloir qu'on y réfléchisse, les abeilles et moi.",
             },
-            .Enough | .Quest { .. } => "Un cadeau par jour, c'est bien assez. Après, les abeilles sont jalouses.",
+            .Enough | .Quest { .. } | .Errand { .. } => "Un cadeau par jour, c'est bien assez. Après, les abeilles sont jalouses.",
         },
         .Corvina => match line {
             .Hello => "Attention à la marche, c'est la seule chose qui marche encore dans cette auberge. Corvina Ash. Je tenais La Page Tachée, du temps où il y avait quelqu'un pour qui la tenir.",
@@ -108,7 +109,7 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
                 .Neutral => "Merci bien. Je lui trouverai un usage.",
                 .Dislikes => "Je vais ranger ça... quelque part. Merci d'y avoir pensé.",
             },
-            .Enough | .Quest { .. } => "Un par jour, voyons. Je n'ai pas tant d'étagères.",
+            .Enough | .Quest { .. } | .Errand { .. } => "Un par jour, voyons. Je n'ai pas tant d'étagères.",
         },
         .Wren => match line {
             .Hello => "Vous marchez comme quelqu'un qu'on attend quelque part. Bien. Je m'appelle Wren. J'ai sonné les heures ici pendant soixante ans, jusqu'à ce qu'il ne reste plus d'heures à sonner.",
@@ -123,7 +124,25 @@ priv fn french_line(who: inkvale.content.Who, line: inkvale.content.Line) -> str
                 .Neutral => "Merci. À mon âge, tout est un souvenir.",
                 .Dislikes => "Hum. Je vais le ranger là où j'ai rangé ma canne.",
             },
-            .Enough | .Quest { .. } => "Un par jour. J'ai appris à faire durer les bonnes choses.",
+            .Enough | .Quest { .. } | .Errand { .. } => "Un par jour. J'ai appris à faire durer les bonnes choses.",
         },
+    }
+}
+
+/// What anyone says of an errand of theirs. An everyday errand is a small thing and
+/// is asked like one; the season's is asked with the season in mind.
+priv fn french_errand_line(seasonal: bool, beat: inkvale.content.Beat, needs: Vec<inkvale.content.Need>) -> str {
+    let what = french_needs(needs)
+    if seasonal {
+        return match beat {
+            .Ask => "Il y a des choses que la vallée ne donne qu'en cette saison. Pourriez-vous m'apporter ${what}\u{00a0}? Si la saison tourne avant, ce n'est pas grave.",
+            .Remind => "${capitalised(what)}, tant que dure la saison. Si elle tourne, je trouverai autre chose.",
+            .Thanks => "Tout le goût de la saison. Merci. Prenez ces graines\u{00a0}: le jardin en a toujours l'usage.",
+        }
+    }
+    match beat {
+        .Ask => "Un petit service, si vous avez le temps\u{00a0}: pourriez-vous m'apporter ${what}\u{00a0}?",
+        .Remind => "Rien ne presse. ${capitalised(what)}, quand vous les aurez.",
+        .Thanks => "Exactement ce qu'il me fallait. Merci. Tenez, quelques graines pour votre jardin.",
     }
 }

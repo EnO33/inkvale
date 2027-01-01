@@ -29,7 +29,8 @@ pub enum Doing {
 /// way there.
 @derive(Copy, Eq, Show)
 pub struct Goal {
-    pub quest: inkvale.content.Quest
+    /// The quest the goal serves; none when it serves an errand.
+    pub quest: Option<inkvale.content.Quest>
     pub doing: Doing
     pub place: inkvale.content.Place
     pub at: inkvale.content.Spot
@@ -232,7 +233,7 @@ priv fn towards_ask(w: World, ask: inkvale.content.Ask) -> Lead {
 
 /// The goal a lead makes for a quest: where the lead is for a traveller in its place,
 /// else the signpost on the way there.
-priv fn goal_of(w: World, quest: inkvale.content.Quest, lead: Lead) -> Goal {
+priv fn goal_of(w: World, quest: Option<inkvale.content.Quest>, lead: Lead) -> Goal {
     let at = if lead.place == w.place {
         lead.at
     } else {
@@ -245,22 +246,40 @@ priv fn goal_of(w: World, quest: inkvale.content.Quest, lead: Lead) -> Goal {
 }
 
 /// What to do next: hand in a quest that is ready, else work on the first quest under
-/// way, else go and be given the next one. `.None` once every quest is finished.
+/// way, else go and be given the next one, else see to an errand. `.None` when there
+/// is neither quest nor errand.
 pub fn World.goal(w: World) -> Option<Goal> {
     for quest in inkvale.content.QUESTS {
         if w.progress(quest) == .Begun && w.quest_ready(quest) {
-            return .Some(goal_of(w, quest, to_villager(w, quest.giver())))
+            return .Some(goal_of(w, .Some(quest), to_villager(w, quest.giver())))
         }
     }
     for quest in inkvale.content.QUESTS {
         if w.progress(quest) != .Begun { continue }
         for ask in quest.asks() {
             if w.holds(ask) { continue }
-            return .Some(goal_of(w, quest, towards_ask(w, ask)))
+            return .Some(goal_of(w, .Some(quest), towards_ask(w, ask)))
         }
     }
     for quest in inkvale.content.QUESTS {
-        if offered(w, quest) { return .Some(goal_of(w, quest, to_villager(w, quest.giver()))) }
+        if offered(w, quest) { return .Some(goal_of(w, .Some(quest), to_villager(w, quest.giver()))) }
+    }
+    errand_goal(w)
+}
+
+/// The goal when no quest has one: an errand that was said, then one still to hear.
+priv fn errand_goal(w: World) -> Option<Goal> {
+    for kind in ERRAND_KINDS {
+        let .Some(errand) = w.errand(kind) else { continue }
+        if !errand.told || errand.done { continue }
+        for need in errand.needs() {
+            if w.bag.count(need.item) < need.count { return .Some(goal_of(w, .None, towards_item(w, need.item))) }
+        }
+        return .Some(goal_of(w, .None, to_villager(w, errand.who)))
+    }
+    for kind in ERRAND_KINDS {
+        let .Some(errand) = w.errand(kind) else { continue }
+        if !errand.told { return .Some(goal_of(w, .None, to_villager(w, errand.who))) }
     }
     .None
 }

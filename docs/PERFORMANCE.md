@@ -9,20 +9,33 @@ frame rate, and the milestone 2 build has not been on a device.
 
 | Budget | Limit | Now | Where |
 | --- | ---: | ---: | --- |
-| Game module, gzip | 220 KB | 191.0 KB | `tools budget` |
+| Game module, gzip | 260 KB | 222.5 KB | `tools budget` |
 | Scripts, gzip | 45 KB | 40.3 KB | `tools budget` |
-| Styles, gzip | 4 KB | 1.9 KB | `tools budget` |
+| Styles, gzip | 4 KB | 2.0 KB | `tools budget` |
 | Script time per steady frame | 4 ms | 0.5 to 0.6 ms | browser test, DevTools `ScriptDuration` |
 
 The module's limit was 160 KB for milestone 0, when the module weighed 88 KB and held
 a meadow and a walk. Milestone 1 added the whole game (items, farming, crafting,
-villagers, quests, saves, and every text in two languages: 34 KB of source) and brought
-it to 148 KB. The limit was raised on purpose to 220 KB, to leave milestone 2 room
-without letting growth go unnoticed. Milestone 2 used most of that room: three places,
-three villagers, four activities and 22 quests brought the module to 191 KB, between 3
-and 9 KB per step. Milestone 3 will need the limit raised again or the module trimmed.
-Where the weight sits inside the module has still not been measured; the texts are
-80 KB of source in two languages and the likeliest place to look.
+villagers, quests, saves, and every text in two languages) and brought it to 148 KB.
+The limit was raised on purpose to 220 KB for milestone 2, which used most of it:
+three places, three villagers, four activities and 22 quests brought the module to
+191 KB. Milestone 3 (the hours, the weather, the seasons, a fifth place, three
+villagers, 16 quests, the sketchbook and the errands) brought it to 222.5 KB, and the
+limit was raised on purpose again, to 260 KB.
+
+What the limit protects is the first visit, and what it costs was measured:
+
+- **Download.** 222.5 KB is the whole game: at 10 Mbit/s it is under a fifth of a
+  second, at 1.5 Mbit/s a little over a second. The 38 KB of room left is worth a
+  fifth of a second on the slower line. After the first visit the browser has it.
+- **Compile.** `WebAssembly.compile` of the 549 KB module takes 2 to 3 ms in
+  Chromium, at full speed and with the processor slowed four times (median of
+  five). Chromium compiles each function the first time it is called, so this is
+  the cost of checking the module, not of compiling all of it. Safari was not
+  measured.
+- **Where the weight is.** Code is about 85% of the module and data 15% (measured
+  at milestone 2 by section). The texts are in the code as match arms; they are
+  the likeliest place to trim if the limit is reached again.
 
 The scripts grew by 6 KB: blood-web's audio adapter.
 

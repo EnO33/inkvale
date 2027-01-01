@@ -43,6 +43,14 @@ pub fn Who.key(who: Who) -> str {
     }
 }
 
+/// The villager a save calls `key`, if there is one.
+pub fn Who.from_key(key: str) -> Option<Who> {
+    for who in VILLAGERS {
+        if who.key() == key { return .Some(who) }
+    }
+    .None
+}
+
 /// How a villager takes a gift.
 @derive(Copy, Eq, Show)
 pub enum Taste {
@@ -313,6 +321,8 @@ pub enum Line {
     Enough
     /// A moment of one of their quests.
     Quest { quest: Quest, beat: Beat }
+    /// A moment of an errand of theirs, which asks for one thing or two.
+    Errand { seasonal: bool, beat: Beat, first: Need, second: Option<Need> }
 }
 
 pub const CHAT_TURNS: u32 = 3u32

@@ -117,6 +117,11 @@ pub struct World {
     pub bag: Bag
     /// Whether each item, by its place in `ITEMS`, has ever been held.
     pub found: Vec<bool>
+    /// The everyday errand and the season's, if there is one of each.
+    pub daily: Option<Errand>
+    pub seasonal: Option<Errand>
+    /// The day errands were last made for.
+    pub errands_day: u64
     pub can: Can
     pub rod: Rod
     pub pick: Pick
@@ -164,6 +169,9 @@ pub fn World.new() -> World {
         player: Player {},
         bag: Bag.new(),
         found: Vec.filled(inkvale.content.ITEMS.len(), false),
+        daily: .None,
+        seasonal: .None,
+        errands_day: 0,
         can: .Missing,
         rod: .Missing,
         pick: .Missing,
@@ -252,6 +260,7 @@ priv fn divide_away(n: i64, d: i64) -> i64 {
 /// around solids.
 pub fn World.step(mut w: World, intent: Intent) {
     w.tick += 1
+    renew_errands(mut w)
     grow(mut w)
     stroll(mut w)
     let push = intent.clamped()

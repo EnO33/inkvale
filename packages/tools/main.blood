@@ -75,6 +75,7 @@ priv fn run_suites(mut b: Browser, mut r: Report, site: str)
     test_inn(mut b, mut r, site)?
     test_ending(mut b, mut r, site)?
     test_sketchbook(mut b, mut r, site)?
+    test_errands(mut b, mut r, site)?
     b.new_tab()?
     test_cooking(mut b, mut r, site)?
     b.new_tab()?

@@ -111,6 +111,8 @@ pub struct Hud {
     pub clock: Clock
     /// What to do next and where, while there is a quest to follow.
     pub goal: Option<Pointer>
+    /// The errands under way or waiting to be said.
+    pub errands: Vec<Errand>
     /// Every quest that has begun, in the game's order.
     pub journal: Vec<Entry>
     /// Every place of the valley, as the map shows it.
@@ -248,4 +250,16 @@ pub struct Sketch {
     pub villagers: u32
     pub painted: u32
     pub places: u32
+}
+
+/// An errand as the journal lists it.
+pub struct Errand {
+    pub who: inkvale.content.Who
+    pub seasonal: bool
+    /// Whether its asker has said it; until then the journal only says who to see.
+    pub told: bool
+    pub first: inkvale.content.Need
+    pub second: Option<inkvale.content.Need>
+    /// How much of what it asks for is in the bag.
+    pub brought: Vec<Brought>
 }

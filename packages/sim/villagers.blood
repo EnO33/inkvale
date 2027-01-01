@@ -109,6 +109,8 @@ priv fn talk(mut w: World, who: inkvale.content.Who) -> Vec<Event> {
         .Hello
     } else if quest_talk(mut w, who, mut after) is .Some(about_quest) {
         about_quest
+    } else if errand_talk(mut w, who, mut after) is .Some(about_errand) {
+        about_errand
     } else {
         w.villagers[index].chats += 1u32
         .Chat(villager.chats % inkvale.content.CHAT_TURNS)
