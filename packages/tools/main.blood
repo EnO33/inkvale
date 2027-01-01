@@ -56,6 +56,8 @@ priv fn run_suites(mut b: Browser, mut r: Report, site: str)
     fails { Stuck } {
     test_game(mut b, mut r, site)?
     b.new_tab()?
+    test_foraging(mut b, mut r, site)?
+    b.new_tab()?
     test_french(mut b, mut r, site)?
 }
 

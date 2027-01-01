@@ -3,6 +3,10 @@ namespace inkvale.app
 
 priv const STAGE: str = "#stage"
 priv const LOCALE_KEY: str = "locale"
+priv const IMPORT_KEY: str = "import"
+priv const EXPORT_NAME: str = "inkvale-save.json"
+/// Where the game an import replaced is kept, so a reload does not lose it.
+priv const BEFORE_IMPORT_KEY: str = "inkvale.save.before-import"
 /// The drawing moves this many stages per second when the player changes it.
 priv const STAGE_RATE: f32 = 1.5
 
@@ -39,6 +43,9 @@ pub struct State {
     pub order: inkvale.i18n.BagOrder
     /// Something the HUD shows changed since it was last drawn.
     pub stale: bool
+    pub saving: Saving
+    /// The game an import replaced, as text, while it can still be brought back.
+    pub before_import: Option<str>
 }
 
 /// What can happen to the island.
@@ -50,6 +57,11 @@ pub enum Msg {
     Key { key: str, held: bool }
     Press(inkvale.ui.Press)
     Stored(Option<str>)
+    StoredGame(Option<str>)
+    /// The text of the file chosen for import, if it could be read as text.
+    ImportRead(Option<str>)
+    /// The page became visible or hidden.
+    Visible(bool)
     Locale(str)
     Context(web.GpuContextEvent)
 }
@@ -80,6 +92,8 @@ priv fn init(move _props: ()) -> State {
         panel: .None,
         order: .Kind,
         stale: false,
+        saving: Saving {},
+        before_import: .None,
     }
 }
 
@@ -87,6 +101,7 @@ priv fn init(move _props: ()) -> State {
 /// browser's language. Both answers arrive later as messages.
 pub fn on_mount(mut _s: State, _env: web.Env, mut cmds: web.Cmds<Msg>) {
     cmds.storage_get(inkvale.persistence.SETTINGS_KEY)
+    cmds.storage_get(inkvale.persistence.SAVE_KEY)
     cmds.format_intl(LOCALE_KEY, [])
 }
 
@@ -95,6 +110,9 @@ pub fn listen(_s: State, mut sub: web.Subs<Msg>) {
     sub.animation_frame { e => .Frame(e) }
     sub.gpu_context { move e => .Context(move e) }
     sub.storage(inkvale.persistence.SETTINGS_KEY) { move text => .Stored(move text) }
+    sub.storage(inkvale.persistence.SAVE_KEY) { move text => .StoredGame(move text) }
+    sub.files(IMPORT_KEY) { move read => .ImportRead(first_text(read)) }
+    sub.visible { shown => .Visible(shown) }
     sub.intl(LOCALE_KEY) { move answer => .Locale(answer.locale.clone()) }
     sub.window_key("down") { move e => .Key { key: e.key.key.clone(), held: true } }
     sub.window_key("up", keyup: true) { move e => .Key { key: e.key.key.clone(), held: false } }
@@ -133,6 +151,12 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
         }
         .Press(press) => on_press(mut s, press, mut cmds),
         .Stored(text) => on_stored(mut s, text, mut cmds),
+        .StoredGame(text) => on_stored_game(mut s, text, mut cmds),
+        .ImportRead(text) => on_import(mut s, text, mut cmds),
+        .Visible(shown) => {
+            if !shown && s.saving.leaving() { write_game(s, mut cmds) }
+            cmds.skip_draw()
+        }
         .Locale(locale) => {
             s.browser_lang = inkvale.i18n.Lang.for_locale(locale)
             announce_lang(s, mut cmds)
@@ -142,6 +166,85 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: web.Cmds<Msg>) {
             s.renderer.reset()
         }
     }
+}
+
+/// The text of the first file that was read, if it is text.
+priv fn first_text(read: Result<Vec<web.FileData>, web.FileError>) -> Option<str> {
+    let .Ok(files) = read else { return .None }
+    if files.is_empty() { return .None }
+    files[0].text()
+}
+
+priv fn write_game(s: State, mut cmds: web.Cmds<Msg>) {
+    cmds.storage_set(inkvale.persistence.SAVE_KEY, inkvale.persistence.encode_world(s.world))
+}
+
+/// Makes `world` the game in play: the picture and the camera jump to where it is.
+priv fn adopt(mut s: State, move world: inkvale.sim.World) {
+    s.before = world.player
+    s.world = move world
+    let at = feet(s.world, s.before, 0.0)
+    s.pose = inkvale.render.Pose { at, yaw: heading(s.before.face_x, s.before.face_z), walked: 0.0, gait: 0.0 }
+    s.camera = inkvale.render.Camera { yaw: s.pose.yaw, ..opening_camera(at) }
+    s.target = .None
+    s.stale = true
+}
+
+/// The stored game arrived: play it. One from a later version is left alone for good;
+/// one that cannot be read is set aside before anything is written over it.
+priv fn on_stored_game(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>) {
+    let .Some(stored) = text else {
+        s.saving.open(false)
+        return
+    }
+    let world = inkvale.persistence.restore(stored, inkvale.content.MEADOW) catch {
+        inkvale.persistence.LoadError.Newer => {
+            s.notices.push(.SaveNewer)
+            s.saving.open(true)
+            return
+        }
+        inkvale.persistence.LoadError.Unreadable => {
+            cmds.storage_set(inkvale.persistence.UNREADABLE_KEY, stored)
+            s.notices.push(.SaveUnreadable)
+            s.saving.open(false)
+            return
+        }
+    }
+    adopt(mut s, move world)
+    s.saving.open(false)
+}
+
+/// A file was read for import: if it holds a game, play it and keep the one it replaces.
+priv fn on_import(mut s: State, text: Option<str>, mut cmds: web.Cmds<Msg>) {
+    let .Some(chosen) = text else {
+        s.notices.push(.ImportFailed)
+        return
+    }
+    let world = inkvale.persistence.restore(chosen, inkvale.content.MEADOW) catch {
+        inkvale.persistence.LoadError.Newer => {
+            s.notices.push(.ImportNewer)
+            return
+        }
+        inkvale.persistence.LoadError.Unreadable => {
+            s.notices.push(.ImportFailed)
+            return
+        }
+    }
+    let replaced = inkvale.persistence.encode_world(s.world)
+    cmds.storage_set(BEFORE_IMPORT_KEY, replaced)
+    s.before_import = .Some(move replaced)
+    adopt(mut s, move world)
+    s.saving.touch()
+    s.notices.push(.Imported)
+}
+
+/// Brings back the game that the last import replaced.
+priv fn undo_import(mut s: State, mut cmds: web.Cmds<Msg>) {
+    let .Some(kept) = std.mem.take(mut s.before_import) else { return }
+    let .Ok(world) = try inkvale.persistence.restore(kept, inkvale.content.MEADOW) else { return }
+    adopt(mut s, move world)
+    s.saving.touch()
+    cmds.storage_remove(BEFORE_IMPORT_KEY)
 }
 
 /// Tells the page which language its content is now in.
@@ -168,6 +271,7 @@ priv fn act(mut s: State) {
     for event in s.world.apply(target.command()) {
         if notice_of(event) is .Some(text) { s.notices.push(text) }
     }
+    s.saving.touch()
 }
 
 /// What to tell the player about something the simulation did.
@@ -213,6 +317,9 @@ priv fn on_press(mut s: State, press: inkvale.ui.Press, mut cmds: web.Cmds<Msg>)
             announce_lang(s, mut cmds)
             save_settings(s, mut cmds)
         }
+        .Export => cmds.download_text(EXPORT_NAME, inkvale.persistence.encode_world(s.world), "application/json"),
+        .ImportChosen => cmds.read_files(IMPORT_KEY, .Select("#${inkvale.ui.IMPORT_INPUT}")),
+        .UndoImport => undo_import(mut s, mut cmds),
     }
 }
 
@@ -275,6 +382,7 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
         s.stale = true
     }
     if s.notices.age(dt_ms) { s.stale = true }
+    if s.saving.due(dt_ms) { write_game(s, mut cmds) }
 
     s.pose = next_pose(s.pose, s.world, s.before, s.pace.blend(), dt_s)
     key_turn(mut s.camera, s.keys.turn(), dt_s)
@@ -342,6 +450,7 @@ priv fn hud(s: State) -> inkvale.ui.Hud {
         panel: s.panel,
         bag: held(s),
         order: s.order,
+        can_undo_import: s.before_import.is_some(),
     }
 }
 

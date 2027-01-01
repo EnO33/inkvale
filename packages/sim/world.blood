@@ -137,6 +137,16 @@ priv fn crowded(trees: Vec<Tree>, x: i32, z: i32, gap: i32) -> bool {
     false
 }
 
+/// The direction of the vector `(x, z)` as a vector of length `FULL`, never longer.
+/// The vector must not be zero, and its parts must be within a few million.
+priv fn towards(x: i32, z: i32) -> (i32, i32) {
+    // The length is taken a thousand times finer than the vector, so that a short
+    // vector such as (1, 1) is not divided by a length rounded down to 1.
+    let fine = FULL.to_i64()
+    let length = distance(x.to_i64() * fine, z.to_i64() * fine)
+    ((x.to_i64() * fine * fine / length).to_i32(), (z.to_i64() * fine * fine / length).to_i32())
+}
+
 /// `n / d` rounded away from zero; `d` must be positive.
 priv fn divide_away(n: i64, d: i64) -> i64 {
     if n >= 0i64 { (n + d - 1i64) / d } else { -((d - 1i64 - n) / d) }
@@ -154,11 +164,12 @@ pub fn World.step(mut w: World, intent: Intent) {
     }
     let from = w.player
     let (x, z) = w.settle(from.x + push.dx * RUN_MM_PER_TICK / FULL, from.z + push.dz * RUN_MM_PER_TICK / FULL)
+    let (face_x, face_z) = towards(push.dx, push.dz)
     w.player = Player {
         x,
         z,
-        face_x: push.dx * FULL / strength,
-        face_z: push.dz * FULL / strength,
+        face_x,
+        face_z,
         walked_mm: from.walked_mm + distance((x - from.x).to_i64(), (z - from.z).to_i64()).to_u32(),
         moving: true,
     }
@@ -185,6 +196,23 @@ priv fn World.settle(w: World, x: i32, z: i32) -> (i32, i32) {
         return (solid.x + divide_away(dx * keep, apart).to_i32(), solid.z + divide_away(dz * keep, apart).to_i32())
     }
     (inside_x, inside_z)
+}
+
+/// Puts the player at a place that did not come from walking there, such as one read
+/// from a save: moved to the nearest allowed place. A facing no step could have left
+/// (no direction at all, or a vector longer than `FULL`) is replaced or shortened; any
+/// other is kept exactly, so that saving and loading change nothing.
+pub fn World.put_player(mut w: World, player: Player) {
+    let (x, z) = w.settle(player.x, player.z)
+    let length = distance(player.face_x.to_i64(), player.face_z.to_i64())
+    let (face_x, face_z) = if length == 0i64 {
+        (Player {}.face_x, Player {}.face_z)
+    } else if length > FULL.to_i64() {
+        towards(player.face_x, player.face_z)
+    } else {
+        (player.face_x, player.face_z)
+    }
+    w.player = Player { x, z, face_x, face_z, walked_mm: player.walked_mm, moving: false }
 }
 
 /// Whether the player stands clear of every solid and inside the walkable radius.

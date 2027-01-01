@@ -200,3 +200,17 @@ body {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+
+/* A label that acts as a button: its file input is there but not seen. */
+.set-import {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.set-import__file {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}

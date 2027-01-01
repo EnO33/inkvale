@@ -117,3 +117,20 @@ test "the same intents replay to the same world" (seed: u64, mut random: std.Tap
     assert first.player == second.player
     assert first.tick == second.tick
 }
+
+test "the facing is a direction of length one thousand, however gentle the push" {
+    let world = meadow()
+    world.step(Intent { dx: 1i32, dz: 1i32 })
+    assert world.player.face_x == 707i32 && world.player.face_z == 707i32
+    world.step(Intent { dx: -3i32, dz: 4i32 })
+    assert world.player.face_x == -600i32 && world.player.face_z == 800i32
+}
+
+test "the facing is never longer than a full push" (seed: u64, mut random: std.Tape) {
+    let world = meadow()
+    let dx = random.int_span(-1500i64, 1500i64).to_i32()
+    let dz = random.int_span(-1500i64, 1500i64).to_i32()
+    world.step(Intent { dx, dz })
+    let length = distance(world.player.face_x.to_i64(), world.player.face_z.to_i64())
+    assert length <= FULL.to_i64() && length >= FULL.to_i64() - 2i64
+}
