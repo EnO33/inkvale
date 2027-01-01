@@ -1,0 +1,22 @@
+/// The valley's time. It only passes while the game runs: a day is ten minutes of play.
+namespace inkvale.sim
+
+pub const TICKS_PER_HOUR: u64 = 750
+pub const HOURS_PER_DAY: u64 = 24
+/// The hour a new game starts at: morning, with the day ahead.
+priv const FIRST_HOUR: u64 = 8
+
+/// Hours since the midnight before the game began.
+priv fn World.hours(w: World) -> u64 {
+    FIRST_HOUR + w.tick / TICKS_PER_HOUR
+}
+
+/// The hour of the day, 0 to 23.
+pub fn World.hour(w: World) -> u32 {
+    (w.hours() % HOURS_PER_DAY).to_u32()
+}
+
+/// The day of the game, counted from 1.
+pub fn World.day(w: World) -> u64 {
+    1 + w.hours() / HOURS_PER_DAY
+}

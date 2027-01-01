@@ -1,0 +1,34 @@
+/// What the traveller carries: a count of each item.
+namespace inkvale.sim
+
+@derive(Eq)
+pub struct Bag {
+    priv counts: Vec<u32>
+}
+
+pub fn Bag.new() -> Bag {
+    Bag { counts: Vec.filled(inkvale.content.ITEMS.len(), 0u32) }
+}
+
+pub fn Bag.count(b: Bag, item: inkvale.content.Item) -> u32 {
+    b.counts[item.index()]
+}
+
+pub fn Bag.add(mut b: Bag, item: inkvale.content.Item, count: u32) {
+    b.counts[item.index()] += count
+}
+
+/// Takes `count` of `item` out. Takes nothing and returns false when there are fewer.
+pub fn Bag.take(mut b: Bag, item: inkvale.content.Item, count: u32) -> bool {
+    if b.count(item) < count { return false }
+    b.counts[item.index()] -= count
+    true
+}
+
+/// Whether the bag holds nothing at all.
+pub fn Bag.is_empty(b: Bag) -> bool {
+    for i in 0..b.counts.len() {
+        if b.counts[i] > 0u32 { return false }
+    }
+    true
+}
