@@ -13,12 +13,12 @@ test "the way to the goal is read off the screen: ahead is up, and a quarter tur
 
 test "a new game points at Maren, and the pointer says so" {
     let s = init(())
-    let .Some(first) = pointer(s) else { assert false; return }
+    let .Some(first) = pointer(s, s.world.goal()) else { assert false; return }
     assert first.doing == .TalkTo(.Maren)
     assert first.metres == 4u32 && first.way == 0u32
     let body = s.world.villagers[0].body
     s.world.put_player(inkvale.sim.Player { x: body.x, z: body.z + 1100i32 })
-    assert (pointer(s) ?? first).way == inkvale.ui.HERE
+    assert (pointer(s, s.world.goal()) ?? first).way == inkvale.ui.HERE
 }
 
 test "the journal lists the quests that have begun, with what has been brought so far" {
@@ -115,7 +115,7 @@ test "a way that is still closed says which place to ink" {
 
 test "away from what the goal is about, the pointer names its place and leads to the signpost" {
     let s = in_hollow()
-    let .Some(goal) = pointer(s) else { assert false; return }
+    let .Some(goal) = pointer(s, s.world.goal()) else { assert false; return }
     assert goal.doing == .TalkTo(.Maren) && goal.elsewhere == .Some(.Meadow)
     // The traveller arrived a few steps from the signpost back.
     assert goal.way != inkvale.ui.HERE && goal.metres <= 4u32
@@ -168,4 +168,19 @@ test "an errand said and an errand done are each told once, with their sound" {
     s.world.bag.add(errand.first.item, errand.first.count)
     carry_out(mut s, .Talk(errand.who))
     assert s.notices.texts().contains(.ErrandDone(errand.who)) && s.mixer.waiting().contains(.QuestDone)
+}
+
+test "when there is only something to wait for, the pointer says so and nothing is marked" {
+    let s = init(())
+    for quest in inkvale.content.QUESTS { s.world.quests[quest.index()] = .Done }
+    s.world.quests[inkvale.content.Quest.MeadowGives.index()] = .Begun
+    s.world.bag.add(.Reed, 2u32)
+    for i in 0..s.world.nodes.len() {
+        if s.world.nodes[i].plant == .TwigPile { s.world.nodes[i].ripe_at = 5000 }
+    }
+    let goal = s.world.goal()
+    let .Some(shown) = pointer(s, goal) else { assert false; return }
+    assert shown.doing == .GoalAwait(.Twig) && shown.elsewhere == .None
+    let .Some(found) = goal else { assert false; return }
+    assert found.doing.waits()
 }

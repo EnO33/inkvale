@@ -71,6 +71,7 @@ priv fn every_text() -> Vec<Text> {
     for tool in [inkvale.content.Tool.Can, inkvale.content.Tool.Rod, inkvale.content.Tool.Pick, inkvale.content.Tool.LongRod, inkvale.content.Tool.TemperedPick] {
         texts.push(.ToolGiven(tool))
     }
+    for item in inkvale.content.ITEMS { texts.push(.GoalAwait(item)) }
     for lesson in LESSONS { texts.push(.Lesson(lesson)) }
     texts.push(.Begin)
     texts.push(.GotIt)
@@ -368,4 +369,22 @@ test "the clock is written as each language writes the time" {
     assert Lang.En.say(.Clock { hour: 14u32, minute: 20u32 }) == "14:20"
     assert Lang.Fr.say(.Clock { hour: 8u32, minute: 0u32 }) == "8\u{00a0}h\u{00a0}00"
     assert Lang.Fr.say(.Day(12u32)) == "Jour 12"
+}
+
+test "what can run out for a while is named after 'plus de' without an elision" {
+    // The goal says "Plus de brindilles pour l'instant": that only reads right while
+    // no such name begins with a vowel sound.
+    for item in inkvale.content.ITEMS {
+        let kind = item.kind()
+        if kind != .Foraged && kind != .Fish && kind != .Mined { continue }
+        let name = french_item(item, true)
+        let first = std.text.byte(name, 0)
+        for vowel in ["a", "e", "i", "o", "u", "y", "h"] {
+            assert first != std.text.byte(vowel, 0)
+        }
+        // Accented vowels begin with a byte above ASCII.
+        assert first < 128u8
+    }
+    assert Lang.Fr.say(.GoalAwait(.Twig)) == "Plus de brindilles pour l'instant"
+    assert Lang.En.say(.GoalAwait(.Twig)) == "No twigs left for now"
 }

@@ -153,6 +153,8 @@ pub enum Text {
     GoalSow { seed: inkvale.content.Item }
     GoalWater
     GoalWait { crop: inkvale.content.Crop }
+    /// The goal when everything of a kind has been taken and is coming back.
+    GoalAwait { item: inkvale.content.Item }
     GoalRestore { place: inkvale.content.Place, stage: inkvale.content.Stage }
     /// Fishing: the action button before the cast, while the line is out and during a
     /// bite; the notices; and the goal when a fish is wanted.

@@ -148,7 +148,9 @@ test "the goal for something made is its ingredients first, then the workbench" 
 
 test "the goal for a crop is to sow, water, wait and harvest in turn" {
     let world = acquainted(.Bram)
-    world.quests[inkvale.content.Quest.SeedsRemember.index()] = .Done
+    // Nobody else has anything to ask, so that waiting is all there is to do.
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    world.quests[inkvale.content.Quest.WaterMorning.index()] = .Waiting
     world.can = .Plain
     world.bag.add(.RadishSeed, 1u32)
     let _ = world.apply(.Talk(.Bram))
@@ -213,7 +215,7 @@ priv fn follow(mut w: World, goal: Goal) -> Vec<Event> {
         .Sow(seed) => w.apply(.Sow { plot: plot_at(w, goal.at), seed }),
         .Water => w.apply(.Water(plot_at(w, goal.at))),
         .Harvest(_) => w.apply(.Harvest(plot_at(w, goal.at))),
-        .Wait(_) => {
+        .Wait(_) | .Await(_) => {
             w.step(Intent {})
             []
         }
@@ -443,4 +445,127 @@ test "the story ends with the last quest, which asks for every place painted" {
     for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
     assert world.ended() && world.bell_hung() && world.works() == 6u32
     assert world.goal() == .None
+}
+
+test "while a crop grows, the goal is something that can be done, if there is anything" {
+    let world = acquainted(.Bram)
+    world.quests[inkvale.content.Quest.SeedsRemember.index()] = .Done
+    world.can = .Plain
+    world.bag.add(.RadishSeed, 1u32)
+    let _ = world.apply(.Talk(.Bram))
+    world.player = Player { x: world.plots[0].x, z: world.plots[0].z + 500i32 }
+    let _ = world.apply(.Sow { plot: 0, seed: .RadishSeed })
+    let _ = world.apply(.Water(0))
+    // Maren has a quest to give: better than watching a radish grow.
+    let .Some(goal) = world.goal() else { assert false; return }
+    assert goal.doing == .TalkTo(.Maren) && !goal.doing.waits()
+}
+
+/// A game in which Maren has asked for twigs and reeds and nobody has anything else
+/// to ask, so that what the goal does about twigs is all there is to see.
+priv fn with_one_quest() -> World {
+    let world = acquainted(.Maren)
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    world.quests[inkvale.content.Quest.MeadowGives.index()] = .Begun
+    world
+}
+
+/// Picks every plant of a kind in the place the traveller is in.
+priv fn pick_all(mut w: World, plant: inkvale.content.Plant) {
+    for i in 0..w.nodes.len() {
+        if w.nodes[i].plant != plant { continue }
+        w.put_player(Player { x: w.nodes[i].x + 400i32, z: w.nodes[i].z })
+        let _ = w.apply(.Forage(i))
+    }
+}
+
+test "the goal never leads to a plant that was picked: it leads to the next thing asked for, then to waiting" {
+    let world = with_one_quest()
+    pick_all(mut world, .TwigPile)
+    // She asked for three twigs and the traveller threw them away: none is left to pick.
+    let _ = world.bag.take(.Twig, world.bag.count(.Twig))
+    assert !world.ripe_in(.Meadow, .TwigPile)
+    // The other thing she asked for can still be gathered.
+    let .Some(next) = world.goal() else { assert false; return }
+    assert next.doing == .Gather(.Reeds)
+    world.bag.add(.Reed, 2u32)
+    // Nothing else to do, and no way out of the Meadow: the goal says so, where the
+    // first pile will be back.
+    let .Some(wait) = world.goal() else { assert false; return }
+    assert wait.doing == .Await(.Twig) && wait.place == .Meadow
+    let soonest = std.u64.MAX
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].plant == .TwigPile { soonest = std.num.min(soonest, world.nodes[i].ripe_at) }
+    }
+    let found = false
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].plant == .TwigPile && world.nodes[i].x == wait.at.x && world.nodes[i].z == wait.at.z {
+            found = world.nodes[i].ripe_at == soonest
+        }
+    }
+    assert found
+    // Once the piles have grown back, the goal is to gather again.
+    world.tick = soonest
+    let .Some(back) = world.goal() else { assert false; return }
+    assert back.doing == .Gather(.TwigPile) && back.place == .Meadow
+}
+
+test "when a plant is picked clean here, the goal leads to the nearest place where it can still be picked" {
+    let world = with_one_quest()
+    world.bag.add(.Reed, 2u32)
+    // The Meadow is inked, so the way to Hollow is open; twigs lie there too.
+    world.stage = .Ink
+    pick_all(mut world, .TwigPile)
+    let _ = world.bag.take(.Twig, world.bag.count(.Twig))
+    let .Some(goal) = world.goal() else { assert false; return }
+    assert goal.doing == .Gather(.TwigPile) && goal.place == .Hollow
+    let .Some(exit) = inkvale.content.Place.Meadow.exit_to(.Hollow) else { assert false; return }
+    assert goal.at == exit.at
+    // Picked clean there as well, it is a matter of waiting, back where the traveller is.
+    world.settle_in(.Hollow, Player {})
+    pick_all(mut world, .TwigPile)
+    let _ = world.bag.take(.Twig, world.bag.count(.Twig))
+    assert !world.ripe_in(.Hollow, .TwigPile) && !world.ripe_in(.Meadow, .TwigPile)
+    let .Some(wait) = world.goal() else { assert false; return }
+    assert wait.doing == .Await(.Twig) && wait.place == .Hollow
+}
+
+test "what a place left behind still has to pick is known from afar" (seed: u64, mut random: std.Tape) {
+    let world = World.new()
+    for place in inkvale.content.PLACES { world.set_page(place, Away { stage: .Ink }) }
+    let place = inkvale.content.PLACES[random.pick(inkvale.content.PLACES.len())]
+    world.settle_in(place, Player {})
+    for _ in 0..random.int_span(0, 60) {
+        let i = random.pick(world.nodes.len())
+        world.put_player(Player { x: world.nodes[i].x + 400i32, z: world.nodes[i].z })
+        let _ = world.apply(.Forage(i))
+    }
+    world.tick += random.int_span(0, 30).to_u64() * TICKS_PER_HOUR
+    let here: Vec<bool> = []
+    for plant in inkvale.content.PLANTS { here.push(world.ripe_in(place, plant)) }
+    let elsewhere = if place == .Meadow { inkvale.content.Place.Hollow } else { inkvale.content.Place.Meadow }
+    world.settle_in(elsewhere, Player {})
+    for i in 0..inkvale.content.PLANTS.len() {
+        assert world.ripe_in(place, inkvale.content.PLANTS[i]) == here[i]
+    }
+}
+
+test "whatever was picked, a goal to gather here points at something that can be picked" (seed: u64, mut random: std.Tape) {
+    let world = acquainted(.Maren)
+    let _ = world.apply(.Talk(.Maren))
+    for _ in 0..random.int_span(0, 90) {
+        let i = random.pick(world.nodes.len())
+        world.put_player(Player { x: world.nodes[i].x + 400i32, z: world.nodes[i].z })
+        let _ = world.apply(.Forage(i))
+        let _ = world.bag.take(.Twig, world.bag.count(.Twig))
+        let _ = world.bag.take(.Reed, world.bag.count(.Reed))
+    }
+    let .Some(goal) = world.goal() else { assert false; return }
+    let ripe_there = false
+    for i in 0..world.nodes.len() {
+        if world.nodes[i].x == goal.at.x && world.nodes[i].z == goal.at.z { ripe_there = world.nodes[i].ripe(world.tick) }
+    }
+    // Either it is something to gather, and it is there to be gathered, or it is a wait.
+    assert ripe_there == (goal.doing is .Gather { .. })
+    assert ripe_there != goal.doing.waits()
 }

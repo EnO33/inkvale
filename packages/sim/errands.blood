@@ -73,21 +73,26 @@ priv fn season_number(day: u64) -> u64 {
     (std.num.max(day, 1) - 1) / inkvale.content.DAYS_PER_SEASON
 }
 
-/// The places the traveller can walk to from where they are, by place index.
-priv fn reachable(w: World) -> Vec<bool> {
-    let reached = Vec.filled(inkvale.content.PLACES.len(), false)
-    reached[w.place.index()] = true
+/// The places the traveller can walk to from where they are, the nearest first,
+/// beginning with the place they are in.
+priv fn walkable(w: World) -> Vec<inkvale.content.Place> {
     let queue: Vec<inkvale.content.Place> = [w.place]
     let next = 0
     while next < queue.len() {
         let here = queue[next]
         next += 1
         for exit in here.zone().exits {
-            if reached[exit.to.index()] || !w.way_open(exit) { continue }
-            reached[exit.to.index()] = true
+            if queue.contains(exit.to) || !w.way_open(exit) { continue }
             queue.push(exit.to)
         }
     }
+    queue
+}
+
+/// The places the traveller can walk to from where they are, by place index.
+priv fn reachable(w: World) -> Vec<bool> {
+    let reached = Vec.filled(inkvale.content.PLACES.len(), false)
+    for place in walkable(w) { reached[place.index()] = true }
     reached
 }
 
