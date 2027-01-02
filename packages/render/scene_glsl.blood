@@ -138,11 +138,13 @@ void main() {
     // A metal has no colour of its own but what it reflects: darker, and the sky in it.
     wash = mix(wash, wash * 0.62 + u_air.rgb * (0.16 + 0.3 * grazing), made.y);
     vec3 sheen = mix(wash * 1.16 + 0.05, v_color * 1.3 + 0.1, made.y);
-    wash = mix(wash, sheen, smoothstep(0.35, 0.5, shine));
-    float glint = smoothstep(1.4, 1.8, shine) * (1.0 - 0.6 * rough);
+    // A rough surface spreads the sun too thin to show: dry wood and stone peak
+    // below the sheen, skin within it, and only what is smooth reaches the glint.
+    wash = mix(wash, sheen, smoothstep(1.3, 1.9, shine));
+    float glint = smoothstep(4.0, 6.0, shine) * (1.0 - 0.6 * rough);
     wash = mix(wash, mix(u_paper, v_color * 0.4 + 0.72, made.y), glint);
     wash += u_air.rgb * grazing * (1.0 - rough) * (1.0 - made.y) * 0.22;
-    if (shine > 0.5) hatch = 0.0;
+    if (shine > 1.6) hatch = 0.0;
   }
   // Towards the edge of the zone the drawing gives way to blank paper.
   float blank = smoothstep(u_fade.x, u_fade.y, length(v_world.xz));
