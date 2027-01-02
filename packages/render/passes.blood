@@ -137,6 +137,7 @@ priv fn draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: Vi
         f.uniform_mat4("u_model", math.Mat4.from_translation(lifted).mul(math.Mat4.from_rotation_y(moving * 1.4)))
         draw_instanced(mut f, BUFFER_BEACON, r.beacon_vertices, BUFFER_ONE, 1u32)
     }
+    draw_sparks(r, mut f)
     draw_figure(mut f, BUFFER_FIGURE, view.pose.limbs(r.figure, Build {}))
     for i in 0..std.num.min(view.cast.len(), r.cast.len()) {
         let who = inkvale.content.VILLAGERS[i]

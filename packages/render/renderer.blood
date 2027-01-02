@@ -40,6 +40,10 @@ priv const BUFFER_ROCK_WHOLE: u32 = 560u32
 /// A kind of furniture's mesh is at `BUFFER_FURNITURE + index`, in the order of
 /// `furniture_kinds`.
 priv const BUFFER_FURNITURE: u32 = 600u32
+/// A kind of spark's mesh is at `BUFFER_SPARKS + index`, and where this frame's
+/// sparks of the kind are at `BUFFER_SPARK_SPOTS + index`.
+priv const BUFFER_SPARKS: u32 = 700u32
+priv const BUFFER_SPARK_SPOTS: u32 = 720u32
 priv const BUFFER_PLANT_STAND: u32 = 100u32
 priv const BUFFER_PLANT_PICK: u32 = 150u32
 priv const BUFFER_PLANT_SPOTS: u32 = 200u32
@@ -154,6 +158,8 @@ pub struct View {
     pub beacon: Option<math.Vec3>
     /// How each villager stands, in the order of `inkvale.content.VILLAGERS`.
     pub cast: Vec<Pose>
+    /// What is in the air this frame: chips, leaves, drops, dust, rings on water.
+    pub sparks: Vec<Spark> = []
 }
 
 /// What the renderer remembers between frames: what the GPU already holds.
@@ -170,6 +176,9 @@ pub struct Renderer {
     priv mirror_w: u32 = 0u32
     priv mirror_h: u32 = 0u32
     priv shadow_px: u32 = 0u32
+    /// Vertices of each kind of spark's mesh, and how many of each are in the air.
+    priv spark_vertices: [u32; 6] = [0u32; 6]
+    priv spark_counts: [u32; 6] = [0u32; 6]
     priv ground_vertices: u32 = 0u32
     priv figure: FigureParts = FigureParts { body: Span { first: 0u32, count: 0u32 }, leg: Span { first: 0u32, count: 0u32 }, arm: Span { first: 0u32, count: 0u32 } }
     /// Vertices of each species' mesh and how many trees of it stand in the zone.
@@ -230,6 +239,7 @@ pub fn Renderer.draw(mut r: Renderer, world: inkvale.sim.World, view: View) -> V
     f.resize(view.css_w, view.css_h, view.detail.scale)
     r.fit_targets(mut f, w, h, view.detail.shadow_px)
     refresh_plants(mut r, mut f, world)
+    upload_sparks(mut r, mut f, view.sparks)
 
     let weather = world.weather()
     let day = daylight(hour_of(world)).under(weather)

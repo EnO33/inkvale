@@ -1,0 +1,114 @@
+/// What flies off when something is struck, picked, splashed or set down: small inked
+/// shapes, one mesh per kind, drawn wherever the app says one is.
+namespace inkvale.render
+
+/// The outline group of what water throws up, and of dust and steam: pale, matte.
+priv const INK_SPRAY: u32 = 49u32
+
+/// A kind of thing that flies off.
+@derive(Copy, Eq, Show)
+pub enum SparkKind {
+    /// A shard of rock.
+    Chip
+    /// A splinter of wood.
+    Splinter
+    /// A leaf.
+    Leaf
+    /// A drop of water.
+    Drop
+    /// A puff of dust or steam.
+    Puff
+    /// A ring spreading on water.
+    Ring
+}
+
+pub const SPARK_KINDS: [SparkKind; 6] = [.Chip, .Splinter, .Leaf, .Drop, .Puff, .Ring]
+
+pub fn SparkKind.index(kind: SparkKind) -> u64 {
+    match kind {
+        .Chip => 0,
+        .Splinter => 1,
+        .Leaf => 2,
+        .Drop => 3,
+        .Puff => 4,
+        .Ring => 5,
+    }
+}
+
+/// One thing in the air, or on the water: where, how large, and how it is turned.
+@derive(Copy, Eq)
+pub struct Spark {
+    pub kind: SparkKind
+    pub at: math.Vec3
+    pub size: f32
+    pub turn: f32
+}
+
+/// The mesh of a kind of spark at its full size, round the origin.
+pub fn spark_mesh(kind: SparkKind) -> Mesh {
+    let m = Mesh.new()
+    match kind {
+        .Chip => {
+            let stone = Paint { color: rgb(0.74, 0.72, 0.70), ink: INK_ROCK }
+            m.blob(Blob { centre: rgb(0.0, 0.0, 0.0), radii: rgb(0.06, 0.04, 0.05), lumps: 0.8, seed: 501u32, bands: 3u32, sides: 5u32 }, stone)
+        }
+        .Splinter => {
+            let wood = Paint { color: rgb(0.80, 0.64, 0.44), ink: INK_WOOD }
+            m.slab(rgb(0.07, 0.008, 0.014), math.Mat4.from_rotation_z(0.5), wood)
+        }
+        .Leaf => {
+            let leaf = Paint { color: rgb(0.46, 0.66, 0.38), ink: INK_PLANT }
+            m.blob(Blob { centre: rgb(0.0, 0.0, 0.0), radii: rgb(0.06, 0.008, 0.035), bands: 3u32, sides: 6u32 }, leaf)
+        }
+        .Drop => {
+            let water = Paint { color: rgb(0.80, 0.90, 0.94), ink: INK_SPRAY }
+            m.blob(Blob { centre: rgb(0.0, 0.0, 0.0), radii: rgb(0.028, 0.04, 0.028), bands: 3u32, sides: 5u32 }, water)
+        }
+        .Puff => {
+            let dust = Paint { color: rgb(0.93, 0.90, 0.83), ink: INK_SPRAY }
+            m.blob(Blob { centre: rgb(0.0, 0.0, 0.0), radii: rgb(0.11, 0.08, 0.11), lumps: 0.15, seed: 511u32, bands: 4u32, sides: 8u32 }, dust)
+        }
+        .Ring => {
+            // A flat band a metre across: the app grows it by its size.
+            let ripple = Paint { color: rgb(0.90, 0.95, 0.97), ink: INK_SPRAY }
+            let sides = 16u32
+            for side in 0..sides {
+                let from = std.f32.TAU * side.to_f32() / sides.to_f32()
+                let to = std.f32.TAU * (side + 1u32).to_f32() / sides.to_f32()
+                let a = Corner { at: rgb(0.42 * std.f32.cos(from), 0.0, 0.42 * std.f32.sin(from)), normal: math.Vec3.Y }
+                let b = Corner { at: rgb(0.5 * std.f32.cos(from), 0.0, 0.5 * std.f32.sin(from)), normal: math.Vec3.Y }
+                let c = Corner { at: rgb(0.5 * std.f32.cos(to), 0.0, 0.5 * std.f32.sin(to)), normal: math.Vec3.Y }
+                let d = Corner { at: rgb(0.42 * std.f32.cos(to), 0.0, 0.42 * std.f32.sin(to)), normal: math.Vec3.Y }
+                m.patch(a, b, c, d, ripple)
+            }
+        }
+    }
+    m
+}
+
+/// Sends this frame's sparks to the GPU, one list of instances per kind, and
+/// remembers how many there are of each.
+priv fn upload_sparks(mut r: Renderer, mut f: Frame, sparks: Vec<Spark>) {
+    for kind in SPARK_KINDS {
+        let k = kind.index()
+        let bytes = std.bytes.Bytes.new()
+        let count = 0u32
+        for i in 0..sparks.len() {
+            let spark = sparks[i]
+            if spark.kind != kind { continue }
+            push_instance(mut bytes, spark.at, spark.size, [spark.turn, 0.0, 0.0, 0.0])
+            count += 1u32
+        }
+        // Nothing is sent for a kind that has nothing in the air, now or last frame.
+        if count > 0u32 { f.create_buffer(BUFFER_SPARK_SPOTS + k.to_u32(), bytes.view_of()) }
+        r.spark_counts[k] = count
+    }
+}
+
+/// Draws the sparks of this frame with the program in use.
+priv fn draw_sparks(r: Renderer, mut f: Frame) {
+    for kind in SPARK_KINDS {
+        let k = kind.index()
+        draw_instanced(mut f, BUFFER_SPARKS + k.to_u32(), r.spark_vertices[k], BUFFER_SPARK_SPOTS + k.to_u32(), r.spark_counts[k])
+    }
+}

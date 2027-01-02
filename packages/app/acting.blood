@@ -27,7 +27,9 @@ priv fn offered(world: inkvale.sim.World, target: Option<inkvale.sim.Target>) ->
 /// Gives the simulation a command, tells the player what came of it and has the game saved.
 priv fn carry_out(mut s: State, command: inkvale.sim.Command) {
     let learning = s.world.in_introduction()
+    let acted_on = s.target
     let events = s.world.apply(command)
+    throw_up(mut s, acted_on, events)
     // The introduction is behind: the tutorial has one last thing to say.
     if learning && !s.world.in_introduction() && s.settings.tutorial { s.graduating = true }
     // A quest begun and finished in one breath is told once, as finished.

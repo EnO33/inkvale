@@ -1,0 +1,135 @@
+namespace inkvale.app
+
+priv fn at(x: f32, y: f32, z: f32) -> math.Vec3 {
+    math.Vec3 { x, y, z }
+}
+
+test "a burst throws as many as asked, each its own way, and never the same way twice" {
+    let motes = Motes.new()
+    motes.burst(.Chip, at(1.0, 2.0, 3.0), 0.0, Throw { count: 6u32, up: 3.0, out: 2.0, life: 1.0 })
+    assert motes.sparks().len() == 6
+    let first = motes.sparks()
+    for i in 0..first.len() {
+        assert first[i].kind == .Chip && first[i].at == at(1.0, 2.0, 3.0) && first[i].size == 1.0
+        for j in 0..i { assert first[i].turn != first[j].turn }
+    }
+    let again = Motes.new()
+    again.burst(.Chip, at(1.0, 2.0, 3.0), 0.0, Throw { count: 6u32, up: 3.0, out: 2.0, life: 1.0 })
+    // The same first burst is the same every time: what is seen can be tested.
+    for i in 0..first.len() { assert again.sparks()[i].turn == first[i].turn }
+    again.burst(.Chip, at(1.0, 2.0, 3.0), 0.0, Throw { count: 6u32, up: 3.0, out: 2.0, life: 1.0 })
+    assert again.sparks()[6].turn != first[0].turn
+}
+
+test "rock flies up, falls, lies where it lands and is gone when its time is up" {
+    let motes = Motes.new()
+    motes.burst(.Chip, at(0.0, 0.5, 0.0), 0.0, Throw { count: 8u32, up: 3.0, out: 2.0, life: 2.0 })
+    motes.advance(0.1)
+    let rising = motes.sparks()
+    for i in 0..rising.len() { assert rising[i].at.y > 0.5 }
+    for _ in 0..60u32 { motes.advance(0.02) }
+    let lying = motes.sparks()
+    assert lying.len() == 8
+    for i in 0..lying.len() {
+        assert lying[i].at.y == 0.0
+        assert std.f32.hypot(lying[i].at.x, lying[i].at.z) > 0.1
+    }
+    // The last part of its life it shrinks away.
+    for _ in 0..12u32 { motes.advance(0.02) }
+    let fading = motes.sparks()
+    for i in 0..fading.len() { assert fading[i].size < 1.0 && fading[i].size > 0.0 }
+    motes.advance(3.0)
+    assert motes.sparks().len() == 0
+}
+
+test "water is gone where it lands; dust rises and swells; a ring spreads where it lies" {
+    let motes = Motes.new()
+    motes.burst(.Drop, at(0.0, 0.1, 0.0), 0.0, Throw { count: 5u32, up: 1.0, out: 0.5, life: 5.0 })
+    for _ in 0..80u32 { motes.advance(0.02) }
+    assert motes.sparks().len() == 0
+    motes.burst(.Puff, at(0.0, 0.1, 0.0), 0.0, Throw { count: 1u32, up: 0.6, out: 0.0, life: 1.0 })
+    motes.advance(0.05)
+    let young = motes.sparks()[0]
+    for _ in 0..9u32 { motes.advance(0.05) }
+    let older = motes.sparks()[0]
+    assert older.at.y > young.at.y && older.size > young.size
+    let water = Motes.new()
+    water.burst(.Ring, at(2.0, 1.0, 2.0), 1.0, Throw { count: 1u32, up: 0.0, out: 0.0, life: 1.0, size: 2.0 })
+    water.advance(0.1)
+    let small = water.sparks()[0]
+    water.advance(0.6)
+    let wide = water.sparks()[0]
+    assert wide.at == small.at && wide.size > small.size && wide.size <= 2.0
+}
+
+test "there are never more in the air than the most there may be: the oldest make room" {
+    let motes = Motes.new()
+    for _ in 0..30u32 {
+        motes.burst(.Leaf, at(0.0, 2.0, 0.0), 0.0, Throw { count: 9u32, up: 1.0, out: 1.0, life: 9.0 })
+        assert motes.sparks().len() <= 96
+    }
+    assert motes.sparks().len() == 96
+}
+
+test "striking a rock throws chips, opening it throws more, and a talk throws nothing" {
+    let s = init(())
+    for place in inkvale.content.PLACES { s.world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    s.world.settle_in(.QuarryRidge, inkvale.sim.Player {})
+    s.world.pick = .Plain
+    let rock = 0
+    for i in 0..s.world.rocks.len() {
+        if s.world.rocks[i].rock == .Stone {
+            rock = i
+            break
+        }
+    }
+    s.world.put_player(inkvale.sim.Player { x: s.world.rocks[rock].x + 900i32, z: s.world.rocks[rock].z })
+    s.target = .Some(.Rock(rock))
+    act(mut s)
+    let struck = s.motes.sparks().len()
+    assert struck == 6
+    act(mut s)
+    assert s.motes.sparks().len() > struck + 10
+    // They are thrown from the rock, not from the traveller.
+    let where_rock = inkvale.render.metres(s.world.rocks[rock].x)
+    for spark in s.motes.sparks() { assert std.f32.abs(spark.at.x - where_rock) < 0.01 }
+    let quiet = init(())
+    let maren = quiet.world.villagers[0].body
+    quiet.world.put_player(inkvale.sim.Player { x: maren.x + 600i32, z: maren.z })
+    quiet.target = quiet.world.target()
+    act(mut quiet)
+    assert quiet.motes.sparks().len() == 0
+}
+
+test "with reduced motion nothing is thrown, and a loaded game starts with nothing in the air" {
+    let s = init(())
+    s.settings.calm = .Some(true)
+    for i in 0..s.world.nodes.len() {
+        s.world.put_player(inkvale.sim.Player { x: s.world.nodes[i].x + 400i32, z: s.world.nodes[i].z })
+        s.target = .Some(.Node(i))
+        act(mut s)
+        break
+    }
+    assert s.world.sketched().found == 1u32 && s.motes.sparks().len() == 0
+    s.settings.calm = .Some(false)
+    s.motes.burst(.Leaf, at(0.0, 1.0, 0.0), 0.0, Throw { count: 3u32, up: 1.0, out: 1.0, life: 2.0 })
+    let cmds = web.Cmds.new<Msg>()
+    on_stored_game(mut s, .Some(inkvale.persistence.encode_world(inkvale.sim.World.new())), mut cmds)
+    assert s.motes.sparks().len() == 0
+}
+
+test "dust is kicked up a stride at a time on bare ground, and not on grass" {
+    let s = init(())
+    s.settings.calm = .Some(false)
+    s.world.player.walked_mm = 5000u32
+    kick_up(mut s)
+    assert s.motes.sparks().len() == 0 && s.strode == 5000u32
+    for place in inkvale.content.PLACES { s.world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    s.world.settle_in(.QuarryRidge, inkvale.sim.Player { walked_mm: 5000u32 })
+    s.world.player.walked_mm = 5400u32
+    kick_up(mut s)
+    assert s.motes.sparks().len() == 0
+    s.world.player.walked_mm = 6000u32
+    kick_up(mut s)
+    assert s.motes.sparks().len() == 1 && s.motes.sparks()[0].kind == .Puff
+}
