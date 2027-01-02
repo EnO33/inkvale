@@ -39,6 +39,10 @@ pub struct State {
     pub pointer: Option<inkvale.ui.Pointer>
     /// How much of the page is still bare after the traveller arrived in a place.
     pub turn: f32
+    /// What is in the air: chips, leaves, drops, dust.
+    pub motes: Motes
+    /// How far the traveller had walked at the last puff of dust under their feet.
+    pub strode: u32
     /// The story has just ended: the ending is shown when the conversation closes.
     pub ending: bool
     /// The stored game, or the lack of one, is known: the game in play is the real one.
@@ -108,6 +112,8 @@ priv fn init(move _props: ()) -> State {
         offered: .None,
         pointer: .None,
         turn: 0.0,
+        motes: Motes.new(),
+        strode: 0u32,
         ending: false,
         started: false,
         welcomed: false,
@@ -258,6 +264,8 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
     let dt_ms = std.f32.clamp(e.dt_ms, 0.0, 250.0)
     let dt_s = dt_ms / 1000.0
     s.time_s += dt_s
+    s.motes.advance(dt_s)
+    kick_up(mut s)
 
     let wish = intent(s)
     for _ in 0..s.pace.ticks(dt_ms) {
@@ -339,6 +347,7 @@ priv fn on_frame(mut s: State, e: web.FrameEvent, mut cmds: web.Cmds<Msg>) {
                 .None => .None,
             },
             cast: s.cast.clone(),
+            sparks: s.motes.sparks(),
         }
         cmds.gpu(STAGE, s.renderer.draw(s.world, view))
     }

@@ -378,6 +378,9 @@ pub fn test_mining(mut b: Browser, mut r: Report, site: str)
     press(mut b, "act")?
     r.check(b.holds(hud_says("Mine the stone"))?, "one strike does not open a rock of stone")
     press(mut b, "act")?
+    // The rock has just opened: its chips are in the air.
+    std.time.sleep(std.time.millis(250))
+    b.screenshot("target/impact.png")?
     b.wait_for("(${STORED_GAME}).includes('\"stone\":1')", 8000, "the stone is in the bag and saved")?
     r.check(b.holds(hud_says("+1 stone"))?, "the stone is announced")
     r.check(!b.holds(hud_says("Mine the stone"))?, "a rock broken open is no longer offered")

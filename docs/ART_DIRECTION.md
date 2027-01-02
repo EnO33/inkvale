@@ -202,6 +202,19 @@ The first version measured the air only in the world and looked like haze: with
 few, solid crowns there are no gaps for shafts to form in. The rays on the picture
 are what make it read as light coming through trees.
 
+**What flies off.** Doing something throws something up: chips and dust from a
+rock that is struck, more of both when it opens; leaves from a plant that is
+picked, from crown height off a fruit tree; drops from a watered bed; splinters
+from the workbench and steam from the pot; drops and a spreading ring where a line
+lands or a fish is pulled out; dust where a seed goes in or a piece of furniture
+is set down, and under the traveller's feet on bare ground. They are small meshes
+like everything else, so they are washed, inked and shadowed like everything else
+and show in the pond. The app moves them (they fall, land, rise or spread by their
+kind, and shrink away); the simulation knows nothing of them. With reduced motion
+there are none. At most 96 are in the air.
+
+![A rock just opened](shots/m4-impact.jpg)
+
 What materials and the rim cost: one more depth read per pixel in the ink pass and a few dozen
 operations per fragment in the wash pass. On the software renderer the frame rate
 went from 18 to 17 frames in three seconds; on a phone it has not been measured.

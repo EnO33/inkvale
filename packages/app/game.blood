@@ -47,6 +47,8 @@ priv fn adopt(mut s: State, move world: inkvale.sim.World) {
     s.walked = s.before.walked_mm > 0u32
     s.welcomed = s.walked || s.world.villagers[inkvale.content.Who.Maren.index()].met
     s.graduating = false
+    s.motes = Motes.new()
+    s.strode = s.before.walked_mm
     s.target = .None
     s.stale = true
 }

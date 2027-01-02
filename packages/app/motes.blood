@@ -1,0 +1,203 @@
+/// The small things that fly off when something is struck, picked, splashed or set
+/// down. They are only looked at: the simulation knows nothing of them, and with
+/// reduced motion there are none.
+namespace inkvale.app
+
+/// No more than this many are in the air at once; the oldest make room.
+priv const MOST_MOTES: u64 = 96
+/// How fast things fall, in metres per second squared; leaves fall much slower.
+priv const FALL: f32 = 9.0
+priv const LEAF_FALL: f32 = 1.6
+/// The last part of a mote's life, over which it shrinks away.
+priv const FADE: f32 = 0.3
+
+/// One small thing in the air.
+@derive(Copy)
+priv struct Mote {
+    kind: inkvale.render.SparkKind
+    at: math.Vec3
+    speed: math.Vec3
+    turn: f32
+    spin: f32
+    age: f32
+    life: f32
+    size: f32
+    /// The height of the ground or the water under it.
+    floor: f32
+}
+
+/// How a burst is thrown: how many, how fast upwards and outwards, how long each
+/// lasts and how large it is.
+@derive(Copy)
+pub struct Throw {
+    pub count: u32
+    pub up: f32
+    pub out: f32
+    pub life: f32
+    pub size: f32 = 1.0
+}
+
+/// Everything in the air.
+pub struct Motes {
+    priv list: Vec<Mote>
+    /// How many bursts there have been, so that no two are thrown alike.
+    priv bursts: u64
+}
+
+pub fn Motes.new() -> Motes {
+    Motes { list: [], bursts: 0 }
+}
+
+/// A number from 0 to 1 that is the same for the same burst and place in it.
+priv fn chance(burst: u64, n: u64) -> f32 {
+    (std.rand.splitmix_word(burst * 977 + 13, n) >> 40u64).to_f32() / 16777216.0
+}
+
+/// Throws a burst of `kind` from `at`, above a floor at height `floor`.
+pub fn Motes.burst(mut m: Motes, kind: inkvale.render.SparkKind, at: math.Vec3, floor: f32, throw: Throw) {
+    m.bursts += 1
+    m.make_room(throw.count.to_u64())
+    for i in 0..throw.count.to_u64() {
+        let way = chance(m.bursts, i * 5) * std.f32.TAU
+        let out = throw.out * (0.4 + 0.6 * chance(m.bursts, i * 5 + 1))
+        m.list.push(Mote {
+            kind,
+            at,
+            speed: math.Vec3 { x: out * std.f32.cos(way), y: throw.up * (0.6 + 0.4 * chance(m.bursts, i * 5 + 2)), z: out * std.f32.sin(way) },
+            turn: way,
+            spin: (chance(m.bursts, i * 5 + 3) - 0.5) * 12.0,
+            age: 0.0,
+            life: throw.life * (0.7 + 0.3 * chance(m.bursts, i * 5 + 4)),
+            size: throw.size,
+            floor,
+        })
+    }
+}
+
+/// Drops the oldest motes so that `coming` more fit.
+priv fn Motes.make_room(mut m: Motes, coming: u64) {
+    if m.list.len() + coming <= MOST_MOTES { return }
+    let over = std.num.min(m.list.len() + coming - MOST_MOTES, m.list.len())
+    let kept: Vec<Mote> = []
+    for i in over..m.list.len() { kept.push(m.list[i]) }
+    m.list = kept
+}
+
+/// Moves everything on by `dt_s` seconds: things fall, land, rise or spread by their
+/// kind, and those whose time is up are gone.
+pub fn Motes.advance(mut m: Motes, dt_s: f32) {
+    let kept: Vec<Mote> = []
+    for i in 0..m.list.len() {
+        let mote = m.list[i]
+        let age = mote.age + dt_s
+        if age >= mote.life { continue }
+        let speed = match mote.kind {
+            // Dust and steam rise and slow; a ring lies where it is.
+            .Puff => mote.speed.scale(std.f32.max(1.0 - 2.5 * dt_s, 0.0)),
+            .Ring => math.Vec3 { x: 0.0, y: 0.0, z: 0.0 },
+            .Leaf => math.Vec3 { x: mote.speed.x * 0.98, y: std.f32.max(mote.speed.y - LEAF_FALL * dt_s, -0.7), z: mote.speed.z * 0.98 },
+            _ => math.Vec3 { x: mote.speed.x, y: mote.speed.y - FALL * dt_s, z: mote.speed.z },
+        }
+        let at = mote.at.add(speed.scale(dt_s))
+        if at.y <= mote.floor && mote.kind != .Puff && mote.kind != .Ring {
+            // Water and leaves are gone when they land; rock and wood lie a while.
+            if mote.kind == .Drop || mote.kind == .Leaf { continue }
+            kept.push(Mote { at: math.Vec3 { x: at.x, y: mote.floor, z: at.z }, speed: math.Vec3 { x: 0.0, y: 0.0, z: 0.0 }, spin: 0.0, age, ..mote })
+            continue
+        }
+        kept.push(Mote { at, speed, turn: mote.turn + mote.spin * dt_s, age, ..mote })
+    }
+    m.list = kept
+}
+
+/// What to draw this frame. Everything shrinks away at the end of its life; a puff
+/// swells as it rises and a ring spreads.
+pub fn Motes.sparks(m: Motes) -> Vec<inkvale.render.Spark> {
+    let sparks = Vec.with_capacity<inkvale.render.Spark>(m.list.len())
+    for i in 0..m.list.len() {
+        let mote = m.list[i]
+        let lived = mote.age / mote.life
+        let fading = std.f32.min((1.0 - lived) / FADE, 1.0)
+        let size = match mote.kind {
+            .Puff => mote.size * (0.5 + lived) * fading,
+            .Ring => mote.size * (0.15 + 0.85 * lived),
+            _ => mote.size * fading,
+        }
+        sparks.push(inkvale.render.Spark { kind: mote.kind, at: mote.at, size, turn: mote.turn })
+    }
+    sparks
+}
+
+/// Throws up what an action's outcome calls for, at the thing it was done to. A gain
+/// that came of a talk throws nothing: it was handed over.
+priv fn throw_up(mut s: State, target: Option<inkvale.sim.Target>, events: Vec<inkvale.sim.Event>) {
+    if s.calm() { return }
+    let .Some(thing) = target else { return }
+    if thing is .Villager { .. } { return }
+    let at = on_ground(s.world, s.world.spot(thing))
+    let ground = at.y
+    let up = math.Vec3 { x: at.x, y: at.y + 0.4, z: at.z }
+    for event in events {
+        match event {
+            .Struck { .. } => {
+                s.motes.burst(.Chip, up, ground, Throw { count: 5u32, up: 2.6, out: 1.6, life: 0.9 })
+                s.motes.burst(.Puff, up, ground, Throw { count: 1u32, up: 0.5, out: 0.3, life: 0.6 })
+            }
+            .Gained { item, .. } => match item.kind() {
+                .Mined => {
+                    s.motes.burst(.Chip, up, ground, Throw { count: 12u32, up: 3.4, out: 2.2, life: 1.3, size: 1.3 })
+                    s.motes.burst(.Puff, up, ground, Throw { count: 3u32, up: 0.7, out: 0.6, life: 0.9, size: 1.4 })
+                }
+                .Foraged => {
+                    // Fruit is picked from the crown; leaves come down from up there.
+                    let high = match item.grows_on() {
+                        .Some(plant) => plant.on_tree(),
+                        .None => false,
+                    }
+                    let from = if high { math.Vec3 { x: at.x, y: at.y + 2.2, z: at.z } } else { up }
+                    s.motes.burst(.Leaf, from, ground, Throw { count: if high { 8u32 } else { 5u32 }, up: 1.0, out: 0.9, life: 1.6 })
+                }
+                .Crop => {
+                    s.motes.burst(.Leaf, up, ground, Throw { count: 5u32, up: 1.4, out: 0.8, life: 1.2 })
+                    s.motes.burst(.Puff, up, ground, Throw { count: 2u32, up: 0.4, out: 0.4, life: 0.7 })
+                }
+                .Fish => {
+                    let level = inkvale.render.water_level(s.world)
+                    let surface = math.Vec3 { x: at.x, y: level + 0.02, z: at.z }
+                    s.motes.burst(.Drop, surface, level, Throw { count: 14u32, up: 3.2, out: 1.3, life: 1.0, size: 1.2 })
+                    s.motes.burst(.Ring, surface, level, Throw { count: 1u32, up: 0.0, out: 0.0, life: 0.9, size: 2.6 })
+                }
+                .Made | .Furniture => s.motes.burst(.Splinter, math.Vec3 { x: at.x, y: at.y + 0.95, z: at.z }, ground, Throw { count: 7u32, up: 2.0, out: 1.1, life: 1.0 }),
+                // Steam off the pot.
+                .Dish => s.motes.burst(.Puff, math.Vec3 { x: at.x, y: at.y + 1.1, z: at.z }, ground, Throw { count: 4u32, up: 0.9, out: 0.15, life: 1.4 }),
+                .Seed => {}
+            },
+            .Watered { .. } => s.motes.burst(.Drop, math.Vec3 { x: at.x, y: at.y + 0.6, z: at.z }, ground, Throw { count: 9u32, up: 0.6, out: 0.8, life: 0.8 }),
+            .Sown { .. } | .Placed { .. } | .TookBack { .. } => s.motes.burst(.Puff, up, ground, Throw { count: 3u32, up: 0.4, out: 0.5, life: 0.7 }),
+            .LineCast => {
+                let level = inkvale.render.water_level(s.world)
+                let surface = math.Vec3 { x: at.x, y: level + 0.02, z: at.z }
+                s.motes.burst(.Drop, surface, level, Throw { count: 4u32, up: 1.6, out: 0.6, life: 0.6 })
+                s.motes.burst(.Ring, surface, level, Throw { count: 1u32, up: 0.0, out: 0.0, life: 0.8, size: 1.4 })
+            }
+            .ReeledEmpty => {
+                let level = inkvale.render.water_level(s.world)
+                s.motes.burst(.Ring, math.Vec3 { x: at.x, y: level + 0.02, z: at.z }, level, Throw { count: 1u32, up: 0.0, out: 0.0, life: 0.7, size: 1.0 })
+            }
+            _ => {}
+        }
+    }
+}
+
+/// How far the traveller walks between two puffs of dust, in millimetres.
+priv const STRIDE_MM: u32 = 900u32
+
+/// Kicks up a little dust at the traveller's feet on bare ground, a stride at a time.
+priv fn kick_up(mut s: State) {
+    let walked = s.world.player.walked_mm
+    if walked < s.strode + STRIDE_MM { return }
+    s.strode = walked
+    if s.calm() || s.world.zone.ground == .Grass { return }
+    let feet = on_ground(s.world, inkvale.content.Spot { x: s.world.player.x, z: s.world.player.z })
+    s.motes.burst(.Puff, math.Vec3 { x: feet.x, y: feet.y + 0.05, z: feet.z }, feet.y, Throw { count: 1u32, up: 0.25, out: 0.2, life: 0.5, size: 0.55 })
+}

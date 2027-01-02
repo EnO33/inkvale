@@ -29,6 +29,11 @@ priv fn load(mut r: Renderer, mut f: Frame) {
     let mark = mark_mesh()
     f.create_buffer(BUFFER_MARK, mark.data())
     r.mark_vertices = mark.vertices
+    for kind in SPARK_KINDS {
+        let mesh = spark_mesh(kind)
+        f.create_buffer(BUFFER_SPARKS + kind.index().to_u32(), mesh.data())
+        r.spark_vertices[kind.index()] = mesh.vertices
+    }
     let beacon = beacon_mesh()
     f.create_buffer(BUFFER_BEACON, beacon.data())
     r.beacon_vertices = beacon.vertices
