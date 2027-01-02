@@ -16,6 +16,9 @@ uniform sampler2D u_scene;
 uniform sampler2D u_depth;
 uniform sampler2D u_paper;
 uniform sampler2D u_mirror;
+uniform sampler2D u_shafts;
+uniform vec4 u_beam;
+uniform vec3 u_sun_at;
 uniform float u_reflect;
 uniform vec3 u_eye;
 uniform vec2 u_size;
@@ -269,6 +272,23 @@ void main() {
   pigment = mix(pigment, pigment * pigment * 1.06, 0.4 * grain.g);
   vec3 sheet_color = PAPER * (1.0 - 0.07 * tooth);
   vec3 color = mix(sheet_color, pigment * PAPER, 0.1 * inked + 0.9 * painted);
+
+  // Light in the air. Where the air between the eye and the thing is in the light,
+  // the wash is lifted a little towards the paper, the more so the more air there
+  // is. Where there is open sky between the thing and the light it is lifted more:
+  // those are the shafts that come down between the trees. They are drawn as rays,
+  // streaks of uneven width that fan out from where the light is and drift a
+  // little; in the sky itself they are only hinted at.
+  if (u_beam.a > 0.0) {
+    vec3 air = texture(u_shafts, v_uv).rgb;
+    vec2 from_light = (v_uv - u_sun_at.xy) * vec2(1.0, u_sun_at.z);
+    float across = atan(from_light.x, -from_light.y) * length((vec2(0.5) - u_sun_at.xy) * vec2(1.0, u_sun_at.z));
+    float rays = 0.2 + 0.8 * smoothstep(0.3, 0.8, 0.5 + 0.5 * sin(across * 40.0 + 2.5 * sin(across * 13.0 + u_time * 0.07)));
+    float shaft = 0.9 * smoothstep(0.1, 0.6, air.b) * smoothstep(0.1, 0.5, air.r) * rays;
+    float haze = 0.3 * air.g * smoothstep(0.2, 0.85, air.r);
+    float lifted = group == SKY ? 0.3 * shaft : haze + shaft;
+    color = mix(color, sheet_color * u_beam.rgb, 0.7 * u_beam.a * painted * lifted);
+  }
 
   vec3 pen = mix(GRAPHITE, INK, inked);
   float pencil = mix(0.55 + 0.7 * grain.r, 1.0, inked);

@@ -160,8 +160,8 @@ were tried smooth: the crowns looked like balloons.)
 the pixels just inside a silhouette on the side the light comes from, with
 something well behind them, and there the wash pales, the hatching stops and the
 pen all but lifts: the lost edge of a drawing made into the light. It is strongest
-when the sun is low and ahead, and absent at noon, when nothing casts, and in the
-rain.
+when the sun is low and ahead, about a quarter as strong when the light is
+overhead or behind, and absent when nothing casts and in the rain.
 
 ![The forge against the evening light](shots/m4-forge-light.jpg)
 
@@ -181,6 +181,26 @@ the pixels, at Mill Brook only. On the software renderer it could not be measure
 120 to 122 frames in ten seconds without it, 120 to 140 with it, three runs each,
 which says that something else bounds the frame rate there. "Low" graphics do
 without it.
+
+**Light in the air.** When the camera looks into a low sun, on "high" graphics, a
+small pass (a quarter of the picture along each side) looks for light in the air
+in two ways. In the world: the ray from the eye to what is seen is walked in ten
+steps, each looked up in the shadow map, which says how much of the air on the way
+is lit; that pales the distance, as looking into the light does. On the picture:
+from each pixel towards where the light is on the screen, how much open sky there
+is; under a gap between two crowns that is high, under a crown low. The ink pass
+lifts the wash towards the paper by both, and draws the second as rays: streaks
+of uneven width that fan out from the light and drift slowly, hinted at in the sky
+and plain across the trees. At noon, with the light behind the camera, in the
+rain and on "low" graphics the pass is not run at all.
+
+| The Meadow, half past six in the evening | The Old Orchard, seven in the morning |
+| --- | --- |
+| ![Rays through the Meadow's trees](shots/m4-shafts-meadow.jpg) | ![Rays down a row of the grove](shots/m4-shafts-orchard.jpg) |
+
+The first version measured the air only in the world and looked like haze: with
+few, solid crowns there are no gaps for shafts to form in. The rays on the picture
+are what make it read as light coming through trees.
 
 What materials and the rim cost: one more depth read per pixel in the ink pass and a few dozen
 operations per fragment in the wash pass. On the software renderer the frame rate

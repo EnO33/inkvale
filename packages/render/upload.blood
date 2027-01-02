@@ -10,6 +10,7 @@ priv fn load(mut r: Renderer, mut f: Frame) {
     f.create_program(PROGRAM_SCENE, SCENE_VERT, SCENE_FRAG)
     f.create_program(PROGRAM_SHADOW, SCENE_VERT, SHADOW_FRAG)
     f.create_frag_program(PROGRAM_INK, INK_FRAG)
+    f.create_frag_program(PROGRAM_SHAFTS, SHAFTS_FRAG)
     f.create_texture_rgba(TEXTURE_PAPER, PAPER_PX, PAPER_PX, paint_paper(), Sampling { repeat: true })
 
     let (figure, parts) = figure_mesh()
