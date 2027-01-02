@@ -1,0 +1,68 @@
+/// GLSL of the pass that looks through the air for light.
+namespace inkvale.render
+
+/// For each pixel of a small target, two things about the light in the air.
+///
+/// The first is measured in the world: the ray from the eye to what is seen is
+/// walked in a few steps, each looked up in the shadow map, which gives how much of
+/// the air on the way is in the light and how much air there is. It is what makes
+/// the distance pale when looking into a low sun.
+///
+/// The second is measured on the picture: from the pixel towards where the light is
+/// on the screen, how much open sky there is, near samples counting most. Under a
+/// gap between two crowns it is high and under a crown it is low, and that is what
+/// shows as shafts coming down between the trees.
+///
+/// Each pixel starts its walks a little differently, so that the steps do not show
+/// as bands; the small target is stretched smooth when it is read. Red is the part
+/// of the air that is lit; green is how far the air was looked through, as a part of
+/// the farthest it is looked through at all; blue is the open sky towards the light.
+pub const SHAFTS_FRAG: str = """
+#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 v_uv;
+uniform sampler2D u_depth;
+uniform sampler2D u_shadow;
+uniform mat4 u_unproject;
+uniform mat4 u_light;
+uniform vec3 u_eye;
+uniform float u_reach;
+uniform vec3 u_sun_at;
+out vec4 o_color;
+
+const int STEPS = 10;
+
+void main() {
+  float raw = texture(u_depth, v_uv).r;
+  vec4 seen = u_unproject * vec4(v_uv * 2.0 - 1.0, raw * 2.0 - 1.0, 1.0);
+  vec3 ray = seen.xyz / seen.w - u_eye;
+  float far = min(length(ray), u_reach);
+  vec3 pace = normalize(ray) * (far / float(STEPS));
+  float start = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  vec3 at = u_eye + pace * start;
+  float lit = 0.0;
+  for (int i = 0; i < STEPS; i++) {
+    vec3 there = (u_light * vec4(at, 1.0)).xyz * 0.5 + 0.5;
+    bool outside = there.x <= 0.0 || there.x >= 1.0 || there.y <= 0.0 || there.y >= 1.0 || there.z >= 1.0;
+    if (outside || there.z - 0.002 <= texture(u_shadow, there.xy).r) lit += 1.0;
+    at += pace;
+  }
+  // Towards the light on the screen, in steps of equal length on the picture;
+  // `u_sun_at` is where the light is, in the picture's own proportions, and how
+  // tall the picture is for its width.
+  vec2 shape = vec2(1.0, u_sun_at.z);
+  vec2 towards = (u_sun_at.xy - v_uv) * shape;
+  float span = min(length(towards), 0.5);
+  vec2 way = normalize(towards) * span / shape;
+  float open = 0.0;
+  float counted = 0.0;
+  for (int i = 0; i < STEPS; i++) {
+    float along = (float(i) + start) / float(STEPS);
+    float near = 1.0 - 0.8 * along;
+    open += near * step(0.99999, texture(u_depth, clamp(v_uv + way * along, 0.0, 1.0)).r);
+    counted += near;
+  }
+  o_color = vec4(lit / float(STEPS), far / u_reach, open / counted, 1.0);
+}
+"""

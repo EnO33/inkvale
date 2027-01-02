@@ -679,3 +679,36 @@ test "mirroring about the water keeps the water where it is and turns the world 
     // Twice over is the world as it was.
     assert mirror.mul(mirror).transform_point3(rgb(1.0, 7.0, 4.0)).distance(rgb(1.0, 7.0, 4.0)) < 0.0001
 }
+
+/// The view of the tests, turned to look west.
+priv fn west_view(detail: Detail) -> View {
+    let view = test_view(detail)
+    view.camera.yaw = std.f32.PI / 2.0
+    view
+}
+
+test "the air is looked through for light only when the detail asks and the light is low and ahead" {
+    let world = meadow()
+    let plain = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }
+    let fine = Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32, shafts: true }
+    // Half past six in the evening of the first day: the sun is low in the west.
+    world.tick = 10 * inkvale.sim.TICKS_PER_HOUR + inkvale.sim.TICKS_PER_HOUR / 2
+    let without = Renderer.new()
+    let _ = without.draw(world, west_view(plain))
+    let with = Renderer.new()
+    let _ = with.draw(world, west_view(fine))
+    assert with.draw(world, west_view(fine)).len() > without.draw(world, west_view(plain)).len()
+    // At noon the light is overhead: nothing is looked for, whatever the detail.
+    world.tick = 4 * inkvale.sim.TICKS_PER_HOUR
+    assert with.draw(world, west_view(fine)).len() == without.draw(world, west_view(plain)).len()
+}
+
+test "the light on the picture is above it when the sun is ahead, and overhead when it is behind" {
+    let camera = Camera { focus: rgb(0.0, 1.0, 0.0), yaw: std.f32.PI / 2.0, pitch: 0.55, distance: 9.0 }
+    let view_proj = camera.view_proj(0.46)
+    let evening = daylight(18.5).light
+    let ahead = light_on_screen(view_proj, camera.eye(), evening, 2.16)
+    assert ahead.y > 1.0 && ahead.z == 2.16
+    let behind = light_on_screen(view_proj, camera.eye(), daylight(7.0).light, 2.16)
+    assert behind.x == 0.5 && behind.y == 8.0
+}

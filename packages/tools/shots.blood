@@ -114,6 +114,28 @@ priv fn forge_against_the_light() -> str {
     inkvale.persistence.encode_world(world)
 }
 
+/// A saved game that shows the Meadow's trees against the evening sun: the light
+/// between them shows in the air.
+priv fn meadow_into_the_light() -> str {
+    let world = inkvale.sim.World.new()
+    world.put_player(inkvale.sim.Player { x: 3200i32, z: 600i32, face_x: 1000i32, face_z: 0i32 })
+    world.stage = .Paint
+    world.tick = clear_tick(18) + inkvale.sim.TICKS_PER_HOUR / 2
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    inkvale.persistence.encode_world(world)
+}
+
+/// A saved game that shows the Old Orchard early in the morning, looking east down
+/// a row of the grove.
+priv fn orchard_in_the_morning() -> str {
+    let world = inkvale.sim.World.new()
+    world.tick = clear_tick(7)
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    for place in inkvale.content.PLACES { world.set_page(place, inkvale.sim.Away { stage: .Paint }) }
+    world.settle_in(.OldOrchard, inkvale.sim.Player { x: 5200i32, z: 4400i32, face_x: -1000i32, face_z: 0i32 })
+    inkvale.persistence.encode_world(world)
+}
+
 /// A saved game that shows the painted clearing at an hour of a clear day.
 priv fn meadow_at_hour(hour: u64) -> str {
     let world = inkvale.sim.World.new()
@@ -186,6 +208,8 @@ priv fn pictures() -> Vec<Picture> {
     all.push(Picture { name: "bell-fallen", save: bell_shot(false) })
     all.push(Picture { name: "bell-hung", save: bell_shot(true) })
     all.push(Picture { name: "forge-light", save: forge_against_the_light() })
+    all.push(Picture { name: "shafts-meadow", save: meadow_into_the_light() })
+    all.push(Picture { name: "shafts-orchard", save: orchard_in_the_morning() })
     // The painted meadow at sunset and in the night.
     for hour in [20u64, 24u64] { all.push(Picture { name: "hour-${hour}", save: meadow_at_hour(hour) }) }
     for weather in [inkvale.content.Weather.Rain, inkvale.content.Weather.Mist] {
