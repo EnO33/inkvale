@@ -57,18 +57,18 @@ pub fn test_foraging(mut b: Browser, mut r: Report, site: str)
     press(mut b, "panel__close")?
     check_layout(mut b, mut r)?
     press(mut b, "act")?
-    b.wait_for(hud_says("+1 reed"), 5000, "picking is announced")?
+    b.wait_for(hud_says("+2 reeds"), 5000, "picking is announced")?
     r.check(!b.holds(element("act"))?, "a picked plant is no longer offered, in the same redraw")
     press(mut b, "open-bag")?
-    b.wait_for(r#"document.querySelector(".bag__name")?.textContent === "reed""#, 5000, "the bag lists the reed")?
-    r.check(b.text(r#"document.querySelector(".bag__count").textContent"#)? == "1", "the bag holds what was picked")
-    b.wait_for("(${STORED_GAME}).includes('\"reed\":1')", 8000, "the game saves itself")?
+    b.wait_for(r#"document.querySelector(".bag__name")?.textContent === "reeds""#, 5000, "the bag lists the reeds")?
+    r.check(b.text(r#"document.querySelector(".bag__count").textContent"#)? == "2", "the bag holds what was picked")
+    b.wait_for("(${STORED_GAME}).includes('\"reed\":2')", 8000, "the game saves itself")?
     r.check(true, "the game saves itself after an action")
     b.screenshot("target/foraging.png")?
 
     open_game(mut b, site)?
     press(mut b, "open-bag")?
-    b.wait_for(r#"document.querySelector(".bag__name")?.textContent === "reed""#, 10000, "the reed is still in the bag after a reload")?
+    b.wait_for(r#"document.querySelector(".bag__name")?.textContent === "reeds""#, 10000, "the reeds are still in the bag after a reload")?
     r.check(true, "a reload finds the saved game")
     r.phase("foraging")
 }
@@ -494,8 +494,8 @@ pub fn test_orchard(mut b: Browser, mut r: Report, site: str)
     open_game(mut b, site)?
     b.wait_for(hud_says("Pick apples"), 10000, "the apple tree beside the traveller is offered")?
     press(mut b, "act")?
-    b.wait_for("(${STORED_GAME}).includes('\"apple\":1')", 8000, "the apple is in the bag and saved")?
-    r.check(b.holds(hud_says("+1 apple"))?, "the apple is announced")
+    b.wait_for("(${STORED_GAME}).includes('\"apple\":2')", 8000, "the apples are in the bag and saved")?
+    r.check(b.holds(hud_says("+2 apples"))?, "the apples are announced")
     r.check(!b.holds(hud_says("Pick apples"))?, "a tree that was picked is no longer offered")
     press(mut b, "open-map")?
     r.check(b.holds(hud_says("The Old Orchard"))?, "the map lists the Old Orchard")
@@ -597,7 +597,7 @@ pub fn test_sketchbook(mut b: Browser, mut r: Report, site: str)
     open_game(mut b, site)?
     b.wait_for(hud_says("Gather twigs"), 10000, "the twigs beside the traveller are offered")?
     press(mut b, "act")?
-    b.wait_for(hud_says("+1 twig, new in your sketchbook"), 5000, "a first find is told with its gain")?
+    b.wait_for(hud_says("+3 twigs, new in your sketchbook"), 5000, "a first find is told with its gain")?
     press(mut b, "open-bag")?
     b.wait_for(hud_says("Sketchbook: 1 of ${inkvale.content.ITEMS.len()}"), 5000, "the bag counts what the sketchbook holds")?
     press(mut b, "open-sketchbook")?

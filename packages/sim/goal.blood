@@ -269,8 +269,20 @@ priv fn towards_recipe(w: World, recipe: inkvale.content.Recipe) -> Lead {
     in_place(place, .Make(recipe), place.zone().station(recipe.station()) ?? w.zone.easel)
 }
 
+/// Whether a kind of furniture is already the traveller's: in the bag or in the yard.
+priv fn owns(w: World, item: inkvale.content.Item) -> bool {
+    if w.bag.count(item) > 0u32 { return true }
+    for i in 0..w.yard.len() {
+        if w.yard[i] == .Some(item) { return true }
+    }
+    false
+}
+
 /// How to furnish the yard: stand a piece from the bag in the first empty cell, else
-/// make the first piece of furniture the traveller knows how to make.
+/// make a piece. Of the pieces the traveller knows how to make, the goal is one they
+/// do not have yet, the last taught first: a yard is furnished with different
+/// things, and what was just taught is what its teacher had in mind. Only when they
+/// have one of each is it another of the first.
 priv fn towards_furniture(w: World) -> Lead {
     let home = inkvale.content.home_place()
     if !w.bag.furniture().is_empty() {
@@ -279,14 +291,22 @@ priv fn towards_furniture(w: World) -> Lead {
             if w.yard[i].is_none() { return in_place(home, .Furnish, cells[i]) }
         }
     }
+    let known: Vec<inkvale.content.Recipe> = []
     for recipe in inkvale.content.RECIPES {
         if !w.knows(recipe) { continue }
         if recipe.makes() is .Made(item) {
-            if item.kind() == .Furniture { return towards_recipe(w, recipe) }
+            if item.kind() == .Furniture { known.push(recipe) }
         }
     }
     // Nobody has taught a piece yet: the toolmaker does.
-    to_villager(w, .Ilse)
+    if known.is_empty() { return to_villager(w, .Ilse) }
+    for back in 0..known.len() {
+        let recipe = known[known.len() - 1 - back]
+        if recipe.makes() is .Made(item) {
+            if !owns(w, item) { return towards_recipe(w, recipe) }
+        }
+    }
+    towards_recipe(w, known[0])
 }
 
 /// How to make an ask hold.

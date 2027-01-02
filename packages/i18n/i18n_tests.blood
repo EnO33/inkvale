@@ -348,7 +348,7 @@ test "French gives a piece of furniture its article, eliding before a vowel" {
     assert Lang.Fr.say(.TakeBack(.Stool)) == "Reprendre le tabouret"
     assert Lang.Fr.say(.TakeBack(.Table)) == "Reprendre la table"
     assert Lang.Fr.say(.Placed(.Shelf)) == "Vous posez l'étagère"
-    assert Lang.Fr.say(.QuestAsk(.HomeNotHouse)) == "Placer 4 meubles dans votre cour"
+    assert Lang.Fr.say(.QuestAsk(.HomeNotHouse)) == "Placer 3 meubles dans votre cour"
     assert Lang.En.say(.QuestAsk(.SomewhereToSit)) == "Place a piece of furniture in your yard"
 }
 

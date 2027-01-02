@@ -46,12 +46,12 @@ test "fruit is picked from beside the trunk, and hangs again a day later" {
         assert distance((world.player.x - world.nodes[tree].x).to_i64(), (world.player.z - world.nodes[tree].z).to_i64()) >= (inkvale.content.GROVE_TRUNK_MM + PLAYER_RADIUS_MM).to_i64()
         assert world.target() == .Some(.Node(tree))
         assert world.offer(.Node(tree)) == .Some(.Gather(plant))
-        assert world.apply(.Forage(tree)).contains(.Gained { item: fruit, count: 1u32 })
+        assert world.apply(.Forage(tree)).contains(.Gained { item: fruit, count: plant.handful() })
         assert world.target() != .Some(.Node(tree))
         world.tick += inkvale.content.REGROW_HOURS.to_u64() * TICKS_PER_HOUR
         assert world.target() == .Some(.Node(tree))
     }
-    assert world.bag.count(.Apple) == 1u32 && world.bag.count(.Pear) == 1u32
+    assert world.bag.count(.Apple) == inkvale.content.Plant.AppleTree.handful() && world.bag.count(.Pear) == inkvale.content.Plant.PearTree.handful()
 }
 
 test "the way to the orchard leaves from Mill Brook once the brook is inked" {

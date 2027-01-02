@@ -142,7 +142,7 @@ pub fn Recipe.needs(recipe: Recipe) -> Vec<Need> {
         .Posy => [Need { item: .Sunbell, count: 3u32 }, Need { item: .Twine, count: 1u32 }],
         .CanRose => [Need { item: .Pebble, count: 3u32 }, Need { item: .Twine, count: 1u32 }],
         .BluePigment => [Need { item: .Woad, count: 3u32 }],
-        .Plank => [Need { item: .Twig, count: 4u32 }],
+        .Plank => [Need { item: .Twig, count: 3u32 }],
         .OchrePigment => [Need { item: .Clay, count: 2u32 }],
         .MintTea => [Need { item: .Mint, count: 2u32 }],
         .BerryJam => [Need { item: .Berry, count: 3u32 }],

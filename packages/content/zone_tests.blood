@@ -573,3 +573,30 @@ test "an open inn puts every dish aside in turn, and nothing that is not a dish"
     }
     assert seen.len() == 9
 }
+
+test "a pile gives a plank's worth of twigs, and a stand of reeds a length of twine's worth" {
+    assert Plant.TwigPile.handful() == 3u32 && Plant.Reeds.handful() == 2u32
+    for plant in PLANTS { assert plant.handful() >= 1u32 }
+    assert Recipe.Plank.needs() == [Need { item: .Twig, count: Plant.TwigPile.handful() }]
+    assert Recipe.Twine.needs() == [Need { item: .Reed, count: Plant.Reeds.handful() }]
+}
+
+test "no quest asks for more of anything gathered than four pickings give" {
+    // What a quest asks to be brought, and what the things it asks for are made of,
+    // one level down.
+    let too_many: Vec<Quest> = []
+    for quest in QUESTS {
+        for ask in quest.asks() {
+            let .Bring { item, count } = ask else { continue }
+            let needed: Vec<Need> = [Need { item, count }]
+            if item.made_by() is .Some(recipe) {
+                for need in recipe.needs() { needed.push(Need { item: need.item, count: need.count * count }) }
+            }
+            for need in needed {
+                let .Some(plant) = need.item.grows_on() else { continue }
+                if need.count > 4u32 * plant.handful() { too_many.push(quest) }
+            }
+        }
+    }
+    assert too_many == []
+}

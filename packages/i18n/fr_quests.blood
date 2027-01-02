@@ -182,7 +182,7 @@ priv fn french_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.Be
             .Thanks => "De belles cassures, bien nettes. Vous laissez travailler la pioche. La plupart des gens ne savent pas.",
         },
         .LongerReach => match beat {
-            .Ask => "La canne en roseau de Tomas est un jouet, le pauvre. Je peux vous en faire une qui atteint l'eau profonde. Apportez-moi 2 pépites de cuivre, une planche et une longueur de ficelle. Une planche, c'est quatre brindilles liées\u{00a0}: voilà, vous savez faire.",
+            .Ask => "La canne en roseau de Tomas est un jouet, le pauvre. Je peux vous en faire une qui atteint l'eau profonde. Apportez-moi 2 pépites de cuivre, une planche et une longueur de ficelle. Une planche, c'est trois brindilles liées\u{00a0}: voilà, vous savez faire.",
             .Remind => "Deux pépites de cuivre, une planche, une longueur de ficelle. Le cuivre est dans les rochers veinés de vert.",
             .Thanks => "Voilà. Des viroles en cuivre, et un talon qui ne glisse pas. Lancez-la vers les grandes ombres, au milieu.",
         },
@@ -222,8 +222,8 @@ priv fn french_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.Be
             .Thanks => "Voilà un souper. Si jamais vous prenez une carpe, faites-en un ragoût avec des pois et un radis. C'est la recette de ma mère.",
         },
         .RoofAgain => match beat {
-            .Ask => "Cette ruine sur la place du Creux, c'était une maison, et personne ne la réclame. Apportez-moi 6 planches et 4 pierres, et je lui remets un toit. Pour vous, j'entends. Tout le monde devrait avoir une porte à fermer.",
-            .Remind => "Six planches, quatre pierres. Quatre brindilles par planche, et la pierre, il y en a partout ici.",
+            .Ask => "Cette ruine sur la place du Creux, c'était une maison, et personne ne la réclame. Apportez-moi 4 planches et 4 pierres, et je lui remets un toit. Pour vous, j'entends. Tout le monde devrait avoir une porte à fermer.",
+            .Remind => "Quatre planches, quatre pierres. Un tas de brindilles fait une planche, et la pierre, il y en a partout ici.",
             .Thanks => "C'est fait. Des murs d'aplomb, un toit étanche, une porte sur ses gonds. Elle est à vous. La cour devant est nue, notez\u{00a0}: ça, c'est votre affaire.",
         },
         .SomewhereToSit => match beat {
@@ -232,8 +232,8 @@ priv fn french_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.Be
             .Thanks => "Bien. Maintenant, on dirait que quelqu'un y vit. Les tables et les étagères, c'est pareil, avec plus de planches. Je vous montre.",
         },
         .HomeNotHouse => match beat {
-            .Ask => "Ilse fabrique des choses qui tiennent debout. Moi, j'aime celles qui donnent envie de rester. Un tapis, c'est quatre roseaux et un godet de bleu\u{00a0}; un pot de fleurs, deux mottes d'argile et une clochette dorée. Mettez 4 meubles dans votre cour, ceux que vous voudrez.",
-            .Remind => "Quatre meubles dans votre cour. Ce qui vous plaît\u{00a0}: vous êtes chez vous.",
+            .Ask => "Ilse fabrique des choses qui tiennent debout. Moi, j'aime celles qui donnent envie de rester. Un tapis, c'est quatre roseaux et un godet de bleu\u{00a0}; un pot de fleurs, deux mottes d'argile et une clochette dorée. Faites ces deux-là et posez-les dans votre cour, à côté de votre tabouret\u{00a0}: 3 meubles, et c'est un foyer.",
+            .Remind => "Trois meubles dans votre cour\u{00a0}: un tapis et un pot de fleurs feraient l'affaire. Mais ce qui vous plaît\u{00a0}: vous êtes chez vous.",
             .Thanks => "Voilà. Ça, c'est un foyer. Tenez\u{00a0}: comment faire une lanterne, pour les soirées. Je viendrai m'asseoir dessous.",
         },
         .OrchardWelcome => match beat {

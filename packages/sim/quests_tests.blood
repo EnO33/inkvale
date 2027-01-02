@@ -569,3 +569,70 @@ test "whatever was picked, a goal to gather here points at something that can be
     assert ripe_there == (goal.doing is .Gather { .. })
     assert ripe_there != goal.doing.waits()
 }
+
+test "to furnish the yard the goal is a piece the traveller does not have yet, the last taught first" {
+    let world = World.new()
+    for quest in inkvale.content.QUESTS { world.quests[quest.index()] = .Done }
+    for place in inkvale.content.PLACES { world.set_page(place, Away { stage: .Paint }) }
+    world.house_repaired = true
+    world.quests[inkvale.content.Quest.HomeNotHouse.index()] = .Begun
+    for recipe in [inkvale.content.Recipe.Stool, inkvale.content.Recipe.Table, inkvale.content.Recipe.Shelf, inkvale.content.Recipe.FlowerPot, inkvale.content.Recipe.Rug] {
+        let _ = world.learn(recipe)
+    }
+    world.yard[0] = .Some(.Stool)
+    // The dyer has just shown the rug and the flower pot: the rug, shown last, comes
+    // first, and it takes reeds and blue, not planks.
+    world.bag.add(.Reed, 4u32)
+    world.bag.add(.BluePigment, 1u32)
+    let .Some(first) = world.goal() else { assert false; return }
+    assert first.doing == .Make(.Rug)
+    world.yard[1] = .Some(.Rug)
+    world.bag.add(.Clay, 2u32)
+    world.bag.add(.Sunbell, 1u32)
+    let .Some(second) = world.goal() else { assert false; return }
+    assert second.doing == .Make(.FlowerPot)
+    // Three pieces stand: the quest is ready.
+    world.yard[2] = .Some(.FlowerPot)
+    assert world.quest_ready(.HomeNotHouse)
+    // With one of each, another of the first is as good as any.
+    world.quests[inkvale.content.Quest.HomeNotHouse.index()] = .Done
+    world.yard[3] = .Some(.Table)
+    world.yard[4] = .Some(.Shelf)
+    world.bag.add(.Plank, 2u32)
+    assert towards_furniture(world).doing == .Make(.Stool)
+}
+
+test "the whole story asks for no plant to be picked more than twenty times, and twigs for fewer" {
+    // The owner found the game turning into a twig-picking simulator: a player who
+    // only follows the goal picked piles of twigs 82 times. This holds it down.
+    let world = World.new()
+    let plants = inkvale.content.PLANTS
+    let picks: Vec<u32> = []
+    for _ in plants { picks.push(0u32) }
+    let until = 14 * 24 * TICKS_PER_HOUR
+    while world.tick < until && !world.ended() {
+        let .Some(goal) = world.goal() else {
+            world.step(Intent {})
+            continue
+        }
+        let near = if goal.doing is .Fish { .. } && goal.place == world.place { 450i64 } else { (REACH_MM - 100i32).to_i64() }
+        if distance((world.player.x - goal.at.x).to_i64(), (world.player.z - goal.at.z).to_i64()) > near {
+            step_towards(mut world, goal.at)
+            continue
+        }
+        let here = goal.place == world.place
+        for event in follow(mut world, goal) {
+            if !here || !(event is .Gained { .. }) { continue }
+            for k in 0..plants.len() {
+                if goal.doing == .Gather(plants[k]) { picks[k] += 1u32 }
+            }
+        }
+        world.step(Intent {})
+    }
+    assert world.ended()
+    let most = 0u32
+    for count in picks { most = std.num.max(most, count) }
+    assert most <= 20u32
+    // Twigs come first in the list of plants.
+    assert plants[0] == .TwigPile && picks[0] <= 16u32
+}

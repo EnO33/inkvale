@@ -303,6 +303,7 @@ following, which was done in this order.
 | Light in the air | done | a quarter-size pass, rays through the trees when looking into a low sun: render tests; pictures |
 | What flies off | done | chips, leaves, drops, dust, rings on water, thrown by what is done: app and render tests; a picture from the mining suite |
 | More to look at | done | ground cover, eyes, richer trees and buildings: render tests with a count of triangles; pictures |
+| Far less gathering | done | the owner found "A home, not a house" tedious and the game a twig-picking simulator: a pile gives a plank's worth, the quest asks for a rug and a flower pot, not more stools; a test player's pickings of twigs go from 82 to 14 (a test holds it) |
 
 The owner asked for "PBR materials"; what was agreed and built keeps the drawn
 look: the physics of a highlight, cut into a drawing's two bands.

@@ -62,7 +62,7 @@ test "the action button goes as soon as what it offered has been done" {
     assert s.target == .Some(.Node(0))
     act(mut s)
     assert s.target == .None
-    assert s.world.bag.count(s.world.nodes[0].plant.gives()) == 1u32
+    assert s.world.bag.count(s.world.nodes[0].plant.gives()) == s.world.nodes[0].plant.handful()
 }
 
 /// A game in which the traveller stands in front of Bram with radishes to give.

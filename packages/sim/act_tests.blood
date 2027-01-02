@@ -101,8 +101,10 @@ test "picking a plant puts its item in the bag" {
     let item = world.nodes[0].plant.gives()
     assert world.offer(.Node(0)) == .Some(.Gather(world.nodes[0].plant))
     assert world.command(.Node(0)) == .Some(.Forage(0))
-    assert plainly(world.apply(.Forage(0))) == [Event.Gained { item, count: 1u32 }]
-    assert world.bag.count(item) == 1u32
+    // A pick gives a handful: three twigs from a pile, two reeds from a stand, else one.
+    let handful = world.nodes[0].plant.handful()
+    assert plainly(world.apply(.Forage(0))) == [Event.Gained { item, count: handful }]
+    assert world.bag.count(item) == handful
 }
 
 test "a picked plant is no longer a target and cannot be picked again until it regrows" {
@@ -116,7 +118,7 @@ test "a picked plant is no longer a target and cannot be picked again until it r
     world.tick += 1
     assert world.target() == .Some(.Node(0))
     assert world.apply(.Forage(0)).len() == 1
-    assert world.bag.count(world.nodes[0].plant.gives()) == 2u32
+    assert world.bag.count(world.nodes[0].plant.gives()) == 2u32 * world.nodes[0].plant.handful()
 }
 
 test "a plant out of reach, or that does not exist, is refused and nothing changes" {
@@ -144,7 +146,7 @@ test "foraging at random gives what each pick announced, and only from ripe plan
         let events = world.apply(.Forage(index))
         if was_ripe {
             let .Gained { item, count } = events[0] else { assert false; return }
-            assert item == world.nodes[index].plant.gives() && count >= 1u32 && count <= 2u32
+            assert item == world.nodes[index].plant.gives() && count >= world.nodes[index].plant.handful() && count <= world.nodes[index].plant.handful() + 1u32
             announced += count
         } else {
             assert events == [Event.Refused(.NotRipe)]

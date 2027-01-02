@@ -140,7 +140,13 @@ and six garden plots. Forage plants grow all over the meadow.
 | Posy | 3 sunbells, 1 twine |
 | Can rose | 3 pebbles, 1 twine |
 
-**Foraging.** A plant gives its item when picked and grows back after a day.
+**Foraging.** A plant gives its item when picked and grows back after a day. A
+pile of twigs gives three, which is a plank; a stand of reeds two, which is a
+length of twine; a fruit tree two fruit; everything else one. No quest asks for
+more of a gathered thing than four pickings give, and a player who only follows
+the goal picks no plant more than twenty times in the whole story (tests hold
+both): before that was so, they picked piles of twigs 82 times, and the owner
+said the game was turning into a twig-picking simulator.
 
 **Farming.** A seed goes into a plot; a watered crop grows a stage every two hours of
 the valley (radish, three stages) or three (peas, four stages); each stage needs
@@ -262,7 +268,7 @@ chime for a quest. Effects and ambience have separate volumes, and sound can be 
 | Fish | Minnow and brook trout near the bank; mirror carp, and trout, in the deep water |
 | Rocks | Stone and clay (2 strikes), copper (3), quartz (4); whole again after 36 hours |
 | Tools | Reed rod, then long rod (2 copper, a plank, twine); pick, then tempered pick (3 copper, a quartz) |
-| Recipes at the workbench | Woad blue (3 woad), quarry ochre (2 clay), a plank (4 twigs), stool, table, shelf, flower pot, rug, lantern |
+| Recipes at the workbench | Woad blue (3 woad), quarry ochre (2 clay), a plank (3 twigs, which is one pile), stool, table, shelf, flower pot, rug, lantern |
 | Dishes at the stove | Mint tea, bramble jam, radish salad, pea soup, grilled trout, carp stew |
 | Skills | Fishing (a longer bite, shoals back sooner), mining (a strike fewer, more stone and clay), cooking (by the pair) |
 | Restoration | Hollow: 3 inks; 2 blues, a yellow, a red. Mill Brook: 3 inks; 2 blues, 2 greens. Quarry Ridge: 3 inks; 2 ochres, a red, a green |
