@@ -215,6 +215,31 @@ there are none. At most 96 are in the air.
 
 ![A rock just opened](shots/m4-impact.jpg)
 
+**More to look at.** The models were few shapes each; they now have what a
+drawing would put in without being asked.
+
+- **The ground** has cover: tufts of grass, daisies, violet bells, pebbles, each a
+  few triangles, scattered by the kind of ground (grass worn away where feet go, a
+  village green mostly bare, a quarry floor strewn with stones). Grass is in the
+  ground's own outline group, so a tuft is a few darker strokes, not an outlined
+  object. It is only drawn, and left out on "low" graphics.
+- **Figures** have eyes: two dots, part of the skin, as a face is drawn from a
+  little way off. The traveller has a scarf whose end hangs down the back, a strap,
+  a belt with a buckle, a band round the hat.
+- **Trees**: the oak has smaller masses that break its outline, two boughs showing
+  under the crown and roots at its foot; the pine's skirts end in drooping tips
+  and it has dead snags below; the birch has hanging sprays.
+- **Buildings**: bars across windows, doorsteps, a handle, a box of flowers and a
+  chimney cap on the house; a barrel hooped with iron and a bench at the inn; a lamp
+  on a post by both doors, copper and glass; planks and pegs round each garden bed.
+
+| The Meadow | Hollow | The inn |
+| --- | --- | --- |
+| ![The Meadow](shots/m4-meadow.jpg) | ![Hollow](shots/m4-hollow.jpg) | ![The inn](shots/m4-inn.jpg) |
+
+What it costs is triangles (see `PERFORMANCE.md`): between a half and twice as
+many per pass as before, place by place.
+
 What materials and the rim cost: one more depth read per pixel in the ink pass and a few dozen
 operations per fragment in the wash pass. On the software renderer the frame rate
 went from 18 to 17 frames in three seconds; on a phone it has not been measured.

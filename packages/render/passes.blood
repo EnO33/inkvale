@@ -100,6 +100,12 @@ priv fn draw_world(r: Renderer, mut f: Frame, world: inkvale.sim.World, view: Vi
     f.uniform_mat4("u_model", math.Mat4.IDENTITY)
     f.uniform_1f("u_cuttable", 0.0)
     draw_instanced(mut f, BUFFER_GROUND, r.ground_vertices, BUFFER_ONE, 1u32)
+    if view.detail.cover {
+        for cover in COVERS {
+            let k = cover.index()
+            draw_instanced(mut f, BUFFER_COVER + k.to_u32(), r.cover_vertices[k], BUFFER_COVER_SPOTS + k.to_u32(), r.cover_spots[k])
+        }
+    }
     draw_instanced(mut f, BUFFER_PROPS, r.props_vertices, BUFFER_ONE, 1u32)
     draw_instanced(mut f, BUFFER_GARDEN, r.garden_vertices, BUFFER_ONE, 1u32)
     draw_instanced(mut f, BUFFER_WATER, r.water_vertices, BUFFER_ONE, 1u32)

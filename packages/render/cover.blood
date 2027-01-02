@@ -1,0 +1,177 @@
+/// What grows and lies on the ground between the things that matter: tufts of grass,
+/// small flowers, pebbles. It is only drawn: nobody walks into it or picks it.
+namespace inkvale.render
+
+/// A kind of ground cover.
+@derive(Copy, Eq, Show)
+pub enum Cover {
+    /// A tuft of green grass.
+    Tuft
+    /// A tuft of dry grass, as grows among rock.
+    DryTuft
+    /// A white flower with a yellow heart.
+    Daisy
+    /// A violet flower that hangs its head.
+    Bell
+    /// A pebble.
+    Pebble
+}
+
+pub const COVERS: [Cover; 5] = [.Tuft, .DryTuft, .Daisy, .Bell, .Pebble]
+
+pub fn Cover.index(cover: Cover) -> u64 {
+    match cover {
+        .Tuft => 0,
+        .DryTuft => 1,
+        .Daisy => 2,
+        .Bell => 3,
+        .Pebble => 4,
+    }
+}
+
+/// The ground is divided into squares of this side, each with at most one of a kind.
+priv const COVER_CELL_M: f32 = 1.5
+/// Cover keeps this far from anything solid, in metres.
+priv const COVER_CLEAR_M: f32 = 0.35
+
+/// A blade of grass or a stem: a thin triangle from the ground at `(x, z)` to a tip
+/// `tall` metres up that leans `lean` metres outwards in the direction `turn`. It is
+/// lit like the ground it stands on.
+priv fn blade(mut m: Mesh, x: f32, z: f32, tall: f32, lean: f32, turn: f32, paint: Paint) {
+    let (sin, cos) = std.f32.sin_cos(turn)
+    let half = 0.016
+    let a = Corner { at: rgb(x - sin * half, 0.0, z + cos * half), normal: math.Vec3.Y }
+    let b = Corner { at: rgb(x + sin * half, 0.0, z - cos * half), normal: math.Vec3.Y }
+    let tip = Corner { at: rgb(x + cos * lean, tall, z + sin * lean), normal: math.Vec3.Y }
+    m.triangle(a, b, tip, paint)
+}
+
+/// Seven blades fanned out from one foot.
+priv fn tuft(color: math.Vec3) -> Mesh {
+    let m = Mesh.new()
+    let grass = Paint { color, ink: INK_GROUND, sway: 0.3 }
+    for i in 0..7u32 {
+        let turn = i.to_f32() * 0.9
+        let out = 0.02 + 0.015 * (i % 3u32).to_f32()
+        blade(mut m, out * std.f32.cos(turn), out * std.f32.sin(turn), 0.13 + 0.035 * (i % 4u32).to_f32(), 0.03 + 0.02 * (i % 3u32).to_f32(), turn, grass)
+    }
+    m
+}
+
+/// A flower on a stem with two blades of grass at its foot.
+priv fn flower(petals: math.Vec3, heart: math.Vec3, nodding: f32) -> Mesh {
+    let m = Mesh.new()
+    let green = Paint { color: rgb(0.44, 0.62, 0.36), ink: INK_GROUND, sway: 0.3 }
+    blade(mut m, 0.0, 0.0, 0.17, nodding, 0.4, green)
+    blade(mut m, 0.02, 0.01, 0.1, 0.04, 2.3, green)
+    blade(mut m, -0.02, 0.0, 0.09, 0.04, 4.1, green)
+    let head = rgb(nodding * std.f32.cos(0.4), 0.18, nodding * std.f32.sin(0.4))
+    // Small enough that two cones base to base pass for a flower head.
+    m.blob(Blob { centre: head, radii: rgb(0.036, 0.018, 0.036), bands: 2u32, sides: 5u32 }, Paint { color: petals, ink: INK_PICK, sway: 0.3 })
+    m.blob(Blob { centre: rgb(head.x, head.y + 0.012, head.z), radii: rgb(0.014, 0.012, 0.014), bands: 2u32, sides: 4u32 }, Paint { color: heart, ink: INK_PICK, sway: 0.3 })
+    m
+}
+
+/// The mesh of a kind of cover, standing on the origin.
+pub fn cover_mesh(cover: Cover) -> Mesh {
+    match cover {
+        .Tuft => tuft(rgb(0.42, 0.61, 0.34)),
+        .DryTuft => tuft(rgb(0.68, 0.66, 0.40)),
+        .Daisy => flower(rgb(0.98, 0.97, 0.93), rgb(0.95, 0.78, 0.30), 0.02),
+        .Bell => flower(rgb(0.64, 0.52, 0.82), rgb(0.52, 0.40, 0.72), 0.05),
+        .Pebble => {
+            let m = Mesh.new()
+            let stone = Paint { color: rgb(0.74, 0.72, 0.69), ink: INK_STONE }
+            m.blob(Blob { centre: rgb(0.0, 0.025, 0.0), radii: rgb(0.085, 0.045, 0.065), lumps: 0.25, seed: 601u32, bands: 3u32, sides: 6u32 }, stone)
+            m
+        }
+    }
+}
+
+/// A number from 0 to 1 for a square of the ground, the same every time and unlike
+/// its neighbours'; `salt` gives a square several such numbers.
+priv fn square_chance(seed: u64, ix: i32, iz: i32, salt: u32) -> f32 {
+    let square = ((ix + 512i32) * 1024i32 + iz + 512i32).to_u32()
+    noise.cell_hash01(square, (seed % 100000).to_u32() + salt)
+}
+
+/// How likely a square of a kind of ground is to have a kind of cover, by how far
+/// from the middle it is as a part of the clearing's radius: grass is worn away
+/// where feet go, and a village green or a quarry floor is mostly bare.
+priv fn cover_chance(ground: inkvale.content.Ground, cover: Cover, out: f32) -> f32 {
+    let unworn = std.f32.smoothstep(0.15, 0.75, out)
+    match ground {
+        .Grass => match cover {
+            .Tuft => 0.8 * unworn,
+            .Daisy => 0.1 * unworn,
+            .Bell => 0.06 * unworn,
+            .DryTuft => 0.05,
+            .Pebble => 0.04,
+        },
+        .Village => match cover {
+            .Tuft => 0.12 + 0.6 * std.f32.smoothstep(0.8, 1.2, out),
+            .Daisy => 0.08 * std.f32.smoothstep(0.7, 1.1, out),
+            .Bell => 0.0,
+            .DryTuft => 0.06,
+            .Pebble => 0.14,
+        },
+        .Rock => match cover {
+            .Tuft => 0.05,
+            .Daisy | .Bell => 0.02,
+            .DryTuft => 0.22,
+            .Pebble => 0.4,
+        },
+    }
+}
+
+/// Whether ground cover may stand at a point: not in water, a garden bed or the
+/// yard, and not against anything solid.
+priv fn cover_fits(world: inkvale.sim.World, x: i32, z: i32) -> bool {
+    if world.zone.pond is .Some(pond) {
+        let dx = (x - pond.at.x).to_f32()
+        let dz = (z - pond.at.z).to_f32()
+        if std.f32.hypot(dx, dz) < pond.radius_mm.to_f32() + 300.0 { return false }
+    }
+    for i in 0..world.solids.len() {
+        let solid = world.solids[i]
+        let apart = std.f32.hypot((x - solid.x).to_f32(), (z - solid.z).to_f32())
+        if apart < solid.radius.to_f32() + COVER_CLEAR_M * 1000.0 { return false }
+    }
+    for spot in world.zone.plot_spots() {
+        if (x - spot.x).abs() < 900i32 && (z - spot.z).abs() < 900i32 { return false }
+    }
+    for cell in world.zone.yard_cells() {
+        if (x - cell.x).abs() < 700i32 && (z - cell.z).abs() < 700i32 { return false }
+    }
+    true
+}
+
+/// Writes one instance per piece of `cover` in the place and returns how many there
+/// are. Each square of the ground rolls once for each kind and stands it somewhere
+/// in the square, turned and sized by chance.
+priv fn push_cover(mut bytes: std.bytes.Bytes, world: inkvale.sim.World, cover: Cover) -> u32 {
+    let zone = world.zone
+    let reach = metres(zone.walk_mm) + FADE_START_M
+    let clearing = metres(zone.clearing_mm)
+    let squares = (reach / COVER_CELL_M).to_i32() + 1i32
+    let salt = cover.index().to_u32() * 10u32
+    let count = 0u32
+    for ix in -squares..squares {
+        for iz in -squares..squares {
+            let x = (ix.to_f32() + square_chance(zone.seed, ix, iz, salt + 1u32)) * COVER_CELL_M
+            let z = (iz.to_f32() + square_chance(zone.seed, ix, iz, salt + 2u32)) * COVER_CELL_M
+            let out = std.f32.hypot(x, z)
+            if out > reach { continue }
+            if square_chance(zone.seed, ix, iz, salt) >= cover_chance(zone.ground, cover, out / clearing) { continue }
+            let mx = (x * 1000.0).to_i32()
+            let mz = (z * 1000.0).to_i32()
+            if !cover_fits(world, mx, mz) { continue }
+            let at = math.Vec3 { x, y: metres(world.terrain.height_at(mx, mz)), z }
+            let size = 0.8 + 0.6 * square_chance(zone.seed, ix, iz, salt + 3u32)
+            let turn = square_chance(zone.seed, ix, iz, salt + 4u32) * std.f32.TAU
+            push_instance(mut bytes, at, size, [turn, square_chance(zone.seed, ix, iz, salt + 5u32) * 2.0 - 1.0, 0.0, turn * 7.0])
+            count += 1u32
+        }
+    }
+    count
+}

@@ -123,6 +123,32 @@ priv fn add_house(mut m: Mesh, place: math.Mat4) {
     m.slab(rgb(0.3, 0.26, 0.025), moved(place, 0.85, 1.5, 1.5), Paint { color: rgb(0.62, 0.74, 0.84), ink: INK_SHEET })
     m.slab(rgb(0.36, 0.03, 0.05), moved(place, 0.85, 1.21, 1.52), wood)
     m.slab(rgb(0.2, 0.55, 0.2), moved(place, 1.3, 3.3, -0.5), stone)
+    m.slab(rgb(0.26, 0.04, 0.26), moved(place, 1.3, 3.88, -0.5), stone)
+    // The window's bars, a doorstep, a handle, a box of flowers, and a lamp by the door.
+    m.slab(rgb(0.3, 0.014, 0.008), moved(place, 0.85, 1.5, 1.53), wood)
+    m.slab(rgb(0.014, 0.26, 0.008), moved(place, 0.85, 1.5, 1.53), wood)
+    m.slab(rgb(0.42, 0.05, 0.16), moved(place, -0.55, 0.44, 1.64), stone)
+    m.slab(rgb(0.018, 0.018, 0.02), moved(place, -0.34, 1.02, 1.54), Paint { color: rgb(0.80, 0.68, 0.38), ink: INK_IRON })
+    m.slab(rgb(0.34, 0.07, 0.07), moved(place, 0.85, 1.1, 1.6), wood)
+    let blooms: [math.Vec3; 4] = [rgb(0.90, 0.36, 0.34), rgb(0.96, 0.82, 0.40), rgb(0.93, 0.50, 0.62), rgb(0.90, 0.36, 0.34)]
+    for i in 0..blooms.len() {
+        let at = moved(place, 0.61 + 0.16 * i.to_f32(), 1.22, 1.6).transform_point3(rgb(0.0, 0.0, 0.0))
+        m.blob(Blob { centre: at, radii: rgb(0.07, 0.06, 0.06), lumps: 0.3, seed: 700u32 + i.to_u32(), bands: 3u32, sides: 6u32 }, Paint { color: blooms[i], ink: INK_CLOTH })
+    }
+    add_lamp(mut m, moved(place, -1.45, 0.0, 1.85))
+}
+
+/// A lamp on a post: a bracket of iron and a lantern of copper and glass.
+priv fn add_lamp(mut m: Mesh, place: math.Mat4) {
+    let wood = Paint { color: DARK_WOOD, ink: INK_WOOD }
+    let iron = Paint { color: rgb(0.34, 0.35, 0.39), ink: INK_IRON }
+    let copper = Paint { color: rgb(0.78, 0.50, 0.34), ink: INK_IRON }
+    let glass = Paint { color: rgb(1.0, 0.88, 0.52), ink: INK_SHEET }
+    m.lathe([Ring { y: 0.0, radius: 0.07 }, Ring { y: 0.25, radius: 0.045 }, Ring { y: 2.05, radius: 0.035 }], 6u32, place, wood)
+    m.slab(rgb(0.16, 0.012, 0.012), moved(place, 0.14, 2.0, 0.0), iron)
+    m.lathe([Ring { y: 1.62, radius: 0.0 }, Ring { y: 1.66, radius: 0.075 }, Ring { y: 1.68, radius: 0.075 }], 6u32, moved(place, 0.27, 0.0, 0.0), copper)
+    m.lathe([Ring { y: 1.68, radius: 0.06 }, Ring { y: 1.86, radius: 0.07 }], 6u32, moved(place, 0.27, 0.0, 0.0), glass)
+    m.lathe([Ring { y: 1.86, radius: 0.09 }, Ring { y: 1.95, radius: 0.03 }, Ring { y: 1.99, radius: 0.0 }], 6u32, moved(place, 0.27, 0.0, 0.0), copper)
 }
 
 /// Flat stones, one under each cell of the yard.
@@ -230,6 +256,20 @@ priv fn add_inn(mut m: Mesh, place: math.Mat4, open: bool) {
         m.slab(rgb(0.34, 0.3, 0.025), moved(place, x, 0.95, 1.5), glass)
         m.slab(rgb(0.3, 0.26, 0.025), moved(place, x, 2.25, 1.565), glass)
     }
+    // A doorstep, and bars across every window.
+    m.slab(rgb(0.5, 0.05, 0.18), moved(place, 0.0, 0.05, 1.66), stone)
+    for x in [-1.5f32, 1.5f32] {
+        m.slab(rgb(0.34, 0.014, 0.008), moved(place, x, 0.95, 1.53), beam)
+        m.slab(rgb(0.014, 0.3, 0.008), moved(place, x, 0.95, 1.53), beam)
+        m.slab(rgb(0.014, 0.26, 0.008), moved(place, x, 2.25, 1.595), beam)
+    }
+    // A barrel by the wall, hooped with iron.
+    let stave = Paint { color: WOOD, ink: INK_WOOD }
+    let hoop = Paint { color: rgb(0.34, 0.35, 0.39), ink: INK_IRON }
+    let barrel = moved(place, 2.15, 0.0, 1.85)
+    m.lathe([Ring { y: 0.0, radius: 0.24 }, Ring { y: 0.35, radius: 0.3 }, Ring { y: 0.7, radius: 0.24 }], 9u32, barrel, stave)
+    m.lathe([Ring { y: 0.14, radius: 0.275 }, Ring { y: 0.19, radius: 0.285 }], 9u32, barrel, hoop)
+    m.lathe([Ring { y: 0.51, radius: 0.285 }, Ring { y: 0.56, radius: 0.275 }], 9u32, barrel, hoop)
     if !open {
         // Boards nailed across the door and the lower windows.
         for x in [-1.5f32, 0.0f32, 1.5f32] {
@@ -250,6 +290,12 @@ priv fn add_inn(mut m: Mesh, place: math.Mat4, open: bool) {
     m.slab(rgb(0.015, 0.015, 0.16), moved(place, -0.62, 1.5, 1.66), copper)
     m.slab(rgb(0.07, 0.1, 0.07), moved(place, -0.62, 1.34, 1.78), flame)
     m.slab(rgb(0.09, 0.02, 0.09), moved(place, -0.62, 1.46, 1.78), copper)
+    // A bench under the window and a lamp on a post for those who come late.
+    m.slab(rgb(0.5, 0.025, 0.14), moved(place, -1.5, 0.42, 1.78), stave)
+    for x in [-1.9f32, -1.1f32] {
+        m.slab(rgb(0.03, 0.2, 0.12), moved(place, x, 0.2, 1.78), stave)
+    }
+    add_lamp(mut m, moved(place, -2.35, 0.0, 1.9))
 }
 
 /// A bell as a shape turned round its axis, its crown at `y` 0 and its mouth below.

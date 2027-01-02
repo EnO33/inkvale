@@ -29,6 +29,11 @@ priv fn load(mut r: Renderer, mut f: Frame) {
     let mark = mark_mesh()
     f.create_buffer(BUFFER_MARK, mark.data())
     r.mark_vertices = mark.vertices
+    for cover in COVERS {
+        let mesh = cover_mesh(cover)
+        f.create_buffer(BUFFER_COVER + cover.index().to_u32(), mesh.data())
+        r.cover_vertices[cover.index()] = mesh.vertices
+    }
     for kind in SPARK_KINDS {
         let mesh = spark_mesh(kind)
         f.create_buffer(BUFFER_SPARKS + kind.index().to_u32(), mesh.data())
@@ -109,6 +114,11 @@ priv fn load_place(mut r: Renderer, mut f: Frame, world: inkvale.sim.World) {
         let stands = std.bytes.Bytes.new()
         r.tree_stands[k] = push_stands(mut stands, world, trees[k])
         f.create_buffer(BUFFER_STANDS + k.to_u32(), stands.view_of())
+    }
+    for cover in COVERS {
+        let spots = std.bytes.Bytes.new()
+        r.cover_spots[cover.index()] = push_cover(mut spots, world, cover)
+        f.create_buffer(BUFFER_COVER_SPOTS + cover.index().to_u32(), spots.view_of())
     }
     let plants = inkvale.content.PLANTS
     for k in 0..plants.len() {

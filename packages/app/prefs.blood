@@ -53,6 +53,6 @@ priv fn change_settings(s: State, mut cmds: web.Cmds<Msg>) {
 pub fn detail(graphics: inkvale.persistence.Graphics, dpr: f32) -> inkvale.render.Detail {
     match graphics {
         .High => inkvale.render.Detail { scale: std.f32.min(dpr, 2.0), shadow_px: 2048u32, directions: 8u32, reflections: true, shafts: true },
-        .Low => inkvale.render.Detail { scale: std.f32.min(dpr, 1.25), shadow_px: 1024u32, directions: 4u32 },
+        .Low => inkvale.render.Detail { scale: std.f32.min(dpr, 1.25), shadow_px: 1024u32, directions: 4u32, cover: false },
     }
 }
