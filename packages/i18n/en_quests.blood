@@ -182,7 +182,7 @@ priv fn english_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.B
             .Thanks => "Good, clean breaks. You let the pick do the work. Most people don't.",
         },
         .LongerReach => match beat {
-            .Ask => "Tomas's reed rod is a toy, bless him. I can make you one that reaches the deep water. Bring me 2 nuggets of copper, a plank and a length of twine. A plank is four twigs, bound: there, now you know how.",
+            .Ask => "Tomas's reed rod is a toy, bless him. I can make you one that reaches the deep water. Bring me 2 nuggets of copper, a plank and a length of twine. A plank is three twigs, bound: there, now you know how.",
             .Remind => "Two nuggets of copper, a plank, a length of twine. Copper is in the rocks with green in them.",
             .Thanks => "There. Ferrules of copper, and a butt that won't slip. Cast it at the big shadows, out in the middle.",
         },
@@ -222,8 +222,8 @@ priv fn english_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.B
             .Thanks => "That's a supper. If you ever land a carp, stew it with peas and a radish. My mother's way.",
         },
         .RoofAgain => match beat {
-            .Ask => "That ruin on the green in Hollow was a house once, and nobody has claimed it. Bring me 6 planks and 4 stones and I'll put a roof on it. For you, I mean. Everyone ought to have a door to close.",
-            .Remind => "Six planks, four stones. Four twigs to a plank, and the stone is all around us.",
+            .Ask => "That ruin on the green in Hollow was a house once, and nobody has claimed it. Bring me 4 planks and 4 stones and I'll put a roof on it. For you, I mean. Everyone ought to have a door to close.",
+            .Remind => "Four planks, four stones. A pile of twigs makes a plank, and the stone is all around us.",
             .Thanks => "Done. Walls true, roof tight, door hung. It's yours. The yard in front of it is bare, mind: that part is up to you.",
         },
         .SomewhereToSit => match beat {
@@ -232,8 +232,8 @@ priv fn english_quest_line(quest: inkvale.content.Quest, beat: inkvale.content.B
             .Thanks => "Good. Now it looks lived in. Tables and shelves go the same way, only with more planks. I'll show you.",
         },
         .HomeNotHouse => match beat {
-            .Ask => "Ilse builds things that stand up. I like things that make you want to stay. A rug wants four reeds and a pan of blue; a flower pot, two lumps of clay and a sunbell. Put 4 pieces in that yard of yours, any four.",
-            .Remind => "Four pieces of furniture in your yard. Anything you like: it's your home.",
+            .Ask => "Ilse builds things that stand up. I like things that make you want to stay. A rug wants four reeds and a pan of blue; a flower pot, two lumps of clay and a sunbell. Make those two and stand them in your yard beside your stool: 3 pieces, and it's a home.",
+            .Remind => "Three pieces of furniture in your yard: a rug and a flower pot would do it. But anything you like: it's your home.",
             .Thanks => "There. That is somebody's home. Take this: how to make a lantern, for the evenings. I'll come and sit under it.",
         },
         .OrchardWelcome => match beat {

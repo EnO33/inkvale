@@ -106,7 +106,7 @@ test "the goal for furnishing is a piece to make, then the first empty cell of t
     assert goal.doing == .Furnish && goal.at == cells[0]
     let _ = world.apply(.Place { cell: 0, item: .Stool })
     assert world.quest_ready(.SomewhereToSit)
-    // For four pieces, with one standing and one in the bag, the next cell is the goal.
+    // For more pieces, with one standing and one in the bag, the next cell is the goal.
     world.quests[inkvale.content.Quest.HomeNotHouse.index()] = .Begun
     world.quests[inkvale.content.Quest.SomewhereToSit.index()] = .Done
     let .Some(next) = world.goal() else { assert false; return }

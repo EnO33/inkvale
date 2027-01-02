@@ -54,6 +54,17 @@ pub fn Plant.gives(plant: Plant) -> Item {
     }
 }
 
+/// How many of its item one picking of a plant gives: a pile of twigs is several
+/// twigs, a stand of reeds several reeds and a tree several fruit, so that what is
+/// made of them does not take a walk per twig.
+pub fn Plant.handful(plant: Plant) -> u32 {
+    match plant {
+        .TwigPile => 3u32,
+        .Reeds | .AppleTree | .PearTree => 2u32,
+        _ => 1u32,
+    }
+}
+
 /// Hours of the valley before a picked plant can be picked again.
 pub const REGROW_HOURS: u32 = 24u32
 

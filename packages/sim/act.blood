@@ -340,7 +340,7 @@ priv fn forage(mut w: World, index: u64) -> Vec<Event> {
     let level = w.skills.level(.Foraging)
     // A practised forager finds a second berry on a bramble, and later leaves plants
     // able to grow back a quarter sooner.
-    let count = if node.plant == .Bramble && level >= 2u32 { 2u32 } else { 1u32 }
+    let count = node.plant.handful() + (if node.plant == .Bramble && level >= 2u32 { 1u32 } else { 0u32 })
     let regrow_hours = inkvale.content.REGROW_HOURS.to_u64() * (if level >= 3u32 { 3 } else { 4 }) / 4
     w.nodes[index].ripe_at = w.tick + regrow_hours * TICKS_PER_HOUR
     let events: Vec<Event> = []

@@ -153,7 +153,7 @@ test "a press that makes no sound of its own answers with a tap, and an action w
     s.settings.effects = .Off
     let quiet = web.Cmds.new<Msg>()
     on(mut s, .Press(.Act), mut quiet)
-    assert s.world.bag.count(s.world.nodes[0].plant.gives()) == 1u32
+    assert s.world.bag.count(s.world.nodes[0].plant.gives()) == s.world.nodes[0].plant.handful()
     // With the effects off, and the ambience already playing, nothing is sent.
     assert quiet.host_count() == 0
 }

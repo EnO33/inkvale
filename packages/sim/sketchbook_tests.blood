@@ -19,14 +19,15 @@ test "the first of an item is entered in the sketchbook and said once; giving it
     let world = World.new()
     world.put_player(Player { x: world.nodes[0].x + 400i32, z: world.nodes[0].z })
     let item = world.nodes[0].plant.gives()
+    let handful = world.nodes[0].plant.handful()
     let first = world.apply(.Forage(0))
-    assert first.contains(.Gained { item, count: 1u32 }) && first.contains(.Discovered(item))
+    assert first.contains(.Gained { item, count: handful }) && first.contains(.Discovered(item))
     assert world.has_found(item) && world.sketched().found == 1u32
-    let _ = world.bag.take(item, 1u32)
+    let _ = world.bag.take(item, handful)
     assert world.has_found(item)
     world.tick += inkvale.content.REGROW_HOURS.to_u64() * TICKS_PER_HOUR
     let second = world.apply(.Forage(0))
-    assert second.contains(.Gained { item, count: 1u32 }) && !second.contains(.Discovered(item))
+    assert second.contains(.Gained { item, count: handful }) && !second.contains(.Discovered(item))
 }
 
 test "the find that completes a page says so, once" {
