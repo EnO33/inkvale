@@ -34,6 +34,17 @@ priv fn oak() -> Mesh {
     m.blob(Blob { centre: rgb(0.2, 5.3, -0.3), radii: rgb(1.4, 1.2, 1.4), lumps: 0.12, seed: 4u32 }, foliage(sunlit, sway))
     m.blob(Blob { centre: rgb(-0.3, 3.8, 1.4), radii: rgb(1.3, 1.1, 1.3), lumps: 0.12, seed: 5u32 }, foliage(leaf, sway))
     m.blob(Blob { centre: rgb(0.5, 3.9, -1.5), radii: rgb(1.3, 1.1, 1.3), lumps: 0.12, seed: 6u32 }, foliage(leaf, sway))
+    // Smaller masses that break the outline, and a sunlit one on the shoulder.
+    m.blob(Blob { centre: rgb(2.3, 4.4, -0.4), radii: rgb(0.8, 0.7, 0.8), lumps: 0.14, seed: 7u32, bands: 5u32, sides: 7u32 }, foliage(leaf, sway))
+    m.blob(Blob { centre: rgb(-2.2, 4.6, 0.6), radii: rgb(0.85, 0.75, 0.85), lumps: 0.14, seed: 8u32, bands: 5u32, sides: 7u32 }, foliage(leaf, sway))
+    m.blob(Blob { centre: rgb(-0.9, 5.5, 0.9), radii: rgb(0.9, 0.8, 0.9), lumps: 0.14, seed: 9u32, bands: 5u32, sides: 7u32 }, foliage(sunlit, sway))
+    // Two boughs showing under the crown, and roots spreading at the foot.
+    m.lathe([Ring { y: 0.0, radius: 0.13 }, Ring { y: 1.7, radius: 0.07 }], 5u32, math.Mat4.from_translation(rgb(0.1, 2.3, 0.0)).mul(math.Mat4.from_rotation_z(-0.9)), bark)
+    m.lathe([Ring { y: 0.0, radius: 0.12 }, Ring { y: 1.5, radius: 0.06 }], 5u32, math.Mat4.from_translation(rgb(-0.1, 2.6, 0.0)).mul(math.Mat4.from_rotation_z(0.8)).mul(math.Mat4.from_rotation_y(0.7)), bark)
+    for root in 0..4u32 {
+        let turn = root.to_f32() * 1.57 + 0.4
+        m.blob(Blob { centre: rgb(0.5 * std.f32.cos(turn), 0.05, 0.5 * std.f32.sin(turn)), radii: rgb(0.28, 0.12, 0.16), bands: 3u32, sides: 6u32 }, bark)
+    }
     m
 }
 
@@ -49,6 +60,18 @@ priv fn pine() -> Mesh {
     m.lathe([Ring { y: 3.0, radius: 1.5 }, Ring { y: 5.2, radius: 0.35 }], 9u32, math.Mat4.from_rotation_y(0.4), needles)
     m.lathe([Ring { y: 4.5, radius: 1.1 }, Ring { y: 6.5, radius: 0.25 }], 9u32, math.Mat4.from_rotation_y(0.9), needles)
     m.lathe([Ring { y: 5.9, radius: 0.72 }, Ring { y: 8.0, radius: 0.0 }], 9u32, math.Mat4.from_rotation_y(0.2), needles)
+    // Each skirt ends in a fringe of drooping tips, and dead snags stick out below.
+    let skirts: [(f32, f32); 3] = [(1.4, 1.9), (3.0, 1.5), (4.5, 1.1)]
+    for i in 0..skirts.len() {
+        let (y, reach) = skirts[i]
+        for tip in 0..6u32 {
+            let turn = tip.to_f32() * 1.047 + i.to_f32() * 0.5
+            let at = math.Mat4.from_translation(rgb(reach * 0.93 * std.f32.cos(turn), y + 0.05, reach * 0.93 * std.f32.sin(turn)))
+            m.lathe([Ring { y: -0.32, radius: 0.0 }, Ring { y: 0.0, radius: 0.2 }, Ring { y: 0.18, radius: 0.0 }], 4u32, at, if i == 0 { shaded } else { needles })
+        }
+    }
+    m.lathe([Ring { y: 0.0, radius: 0.05 }, Ring { y: 0.7, radius: 0.015 }], 4u32, math.Mat4.from_translation(rgb(0.1, 1.0, 0.0)).mul(math.Mat4.from_rotation_z(-1.2)), bark)
+    m.lathe([Ring { y: 0.0, radius: 0.05 }, Ring { y: 0.6, radius: 0.015 }], 4u32, math.Mat4.from_translation(rgb(-0.1, 0.8, 0.0)).mul(math.Mat4.from_rotation_z(1.1)).mul(math.Mat4.from_rotation_y(0.9)), bark)
     m
 }
 
@@ -73,6 +96,11 @@ priv fn birch() -> Mesh {
     m.blob(Blob { centre: rgb(0.9, 4.3, 0.3), radii: rgb(1.0, 1.0, 1.0), lumps: 0.16, seed: 12u32 }, foliage(leaf, sway))
     m.blob(Blob { centre: rgb(-0.8, 4.5, -0.4), radii: rgb(1.0, 1.1, 1.0), lumps: 0.16, seed: 13u32 }, foliage(leaf, sway))
     m.blob(Blob { centre: rgb(0.1, 6.3, 0.1), radii: rgb(0.9, 1.0, 0.9), lumps: 0.16, seed: 14u32 }, foliage(sunlit, sway))
+    // Sprays of leaves hanging off the crown, as a birch has.
+    m.blob(Blob { centre: rgb(1.5, 5.0, -0.6), radii: rgb(0.55, 0.7, 0.55), lumps: 0.18, seed: 15u32, bands: 5u32, sides: 7u32 }, foliage(leaf, sway))
+    m.blob(Blob { centre: rgb(-1.4, 5.4, 0.5), radii: rgb(0.55, 0.75, 0.55), lumps: 0.18, seed: 16u32, bands: 5u32, sides: 7u32 }, foliage(sunlit, sway))
+    m.blob(Blob { centre: rgb(0.3, 4.0, 1.1), radii: rgb(0.5, 0.65, 0.5), lumps: 0.18, seed: 17u32, bands: 5u32, sides: 7u32 }, foliage(leaf, sway))
+    m.lathe([Ring { y: 0.0, radius: 0.05 }, Ring { y: 1.2, radius: 0.02 }], 4u32, math.Mat4.from_translation(rgb(0.05, 3.2, 0.0)).mul(math.Mat4.from_rotation_z(-0.7)), bark)
     m
 }
 

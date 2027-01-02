@@ -250,9 +250,10 @@ test "every crop has a mesh at every stage, and a ripe one shows more than a spr
     }
 }
 
-test "the garden has a bed for every plot" {
+test "the garden has a bed for every plot, edged with four planks and four pegs" {
     let world = meadow()
-    assert garden_mesh(world).vertices == world.plots.len().to_u32() * 36u32
+    // A box is 36 vertices: the soil, four planks and four pegs make nine.
+    assert garden_mesh(world).vertices == world.plots.len().to_u32() * 9u32 * 36u32
 }
 
 test "a planted plot adds its crop to the frame, and a watered one its dark patch" {
@@ -711,4 +712,77 @@ test "the light on the picture is above it when the sun is ahead, and overhead w
     assert ahead.y > 1.0 && ahead.z == 2.16
     let behind = light_on_screen(view_proj, camera.eye(), daylight(7.0).light, 2.16)
     assert behind.x == 0.5 && behind.y == 8.0
+}
+
+test "ground cover is the same every time, keeps off water, beds and anything solid, and suits the ground" {
+    for place in inkvale.content.PLACES {
+        let world = inkvale.sim.World.new()
+        for other in inkvale.content.PLACES { world.set_page(other, inkvale.sim.Away { stage: .Paint }) }
+        world.settle_in(place, inkvale.sim.Player {})
+        let counts: Vec<u32> = []
+        for cover in COVERS {
+            let bytes = std.bytes.Bytes.new()
+            let count = push_cover(mut bytes, world, cover)
+            let again = std.bytes.Bytes.new()
+            assert push_cover(mut again, world, cover) == count && again.view_of() == bytes.view_of()
+            assert bytes.view_of().len() == count.to_u64() * INSTANCE_BYTES.to_u64()
+            counts.push(count)
+        }
+        let tufts = counts[Cover.Tuft.index()]
+        let pebbles = counts[Cover.Pebble.index()]
+        // Grass where there is grass, stones where there is rock, and never a crowd.
+        match world.zone.ground {
+            .Grass => assert tufts > 300u32 && tufts > pebbles * 5u32,
+            .Village => assert tufts > 50u32 && pebbles > 20u32,
+            .Rock => assert pebbles > tufts && pebbles > 100u32,
+        }
+        assert tufts + pebbles < 3000u32
+    }
+    // Nothing stands in the pond, in a bed or against a trunk.
+    let brook = inkvale.sim.World.new()
+    for other in inkvale.content.PLACES { brook.set_page(other, inkvale.sim.Away { stage: .Paint }) }
+    brook.settle_in(.MillBrook, inkvale.sim.Player {})
+    let .Some(pond) = brook.zone.pond else { assert false; return }
+    assert !cover_fits(brook, pond.at.x, pond.at.z) && !cover_fits(brook, pond.at.x + pond.radius_mm - 100i32, pond.at.z)
+    let meadow_world = meadow()
+    assert !cover_fits(meadow_world, meadow_world.plots[0].x, meadow_world.plots[0].z)
+    assert !cover_fits(meadow_world, meadow_world.trees[0].x, meadow_world.trees[0].z)
+    assert cover_fits(meadow_world, 0i32, 0i32)
+}
+
+test "every kind of cover and of spark has a small mesh" {
+    for cover in COVERS {
+        let vertices = cover_mesh(cover).vertices
+        assert vertices > 0u32 && vertices <= 300u32
+    }
+    for kind in SPARK_KINDS {
+        let vertices = spark_mesh(kind).vertices
+        assert vertices > 0u32 && vertices <= 200u32
+    }
+}
+
+test "every figure has two eyes, and the detail of a place stays within its count of triangles" {
+    // A face is two blobs of three bands and five sides: 180 vertices more than none.
+    let eyes = Mesh.new()
+    add_eyes(mut eyes, 1.6, 0.12)
+    assert eyes.vertices == 180u32
+    for place in inkvale.content.PLACES {
+        let world = inkvale.sim.World.new()
+        for other in inkvale.content.PLACES { world.set_page(other, inkvale.sim.Away { stage: .Paint }) }
+        world.settle_in(place, inkvale.sim.Player {})
+        let renderer = Renderer.new()
+        let _ = renderer.draw(world, test_view(Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }))
+        // What stands in a place for good, drawn once per pass.
+        assert renderer.triangles() < 160000u32
+    }
+}
+
+test "ground cover is left out when the detail says so" {
+    let world = meadow()
+    let with = Renderer.new()
+    let _ = with.draw(world, test_view(Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 }))
+    let without = Renderer.new()
+    let _ = without.draw(world, test_view(Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32, cover: false }))
+    let bare = without.draw(world, test_view(Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32, cover: false })).len()
+    assert with.draw(world, test_view(Detail { scale: 1.0, shadow_px: 1024u32, directions: 4u32 })).len() > bare
 }

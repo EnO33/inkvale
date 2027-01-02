@@ -42,6 +42,10 @@ priv const BUFFER_ROCK_WHOLE: u32 = 560u32
 priv const BUFFER_FURNITURE: u32 = 600u32
 /// A kind of spark's mesh is at `BUFFER_SPARKS + index`, and where this frame's
 /// sparks of the kind are at `BUFFER_SPARK_SPOTS + index`.
+/// A kind of ground cover's mesh is at `BUFFER_COVER + index`, and where it stands in
+/// the place at `BUFFER_COVER_SPOTS + index`.
+priv const BUFFER_COVER: u32 = 740u32
+priv const BUFFER_COVER_SPOTS: u32 = 760u32
 priv const BUFFER_SPARKS: u32 = 700u32
 priv const BUFFER_SPARK_SPOTS: u32 = 720u32
 priv const BUFFER_PLANT_STAND: u32 = 100u32
@@ -113,6 +117,8 @@ pub struct Detail {
     pub reflections: bool = false
     /// Whether light shows in the air as shafts where trees break it.
     pub shafts: bool = false
+    /// Whether the ground has its tufts of grass, flowers and pebbles.
+    pub cover: bool = true
 }
 
 /// The on-screen stick, in CSS pixels from the top left of the canvas.
@@ -176,6 +182,9 @@ pub struct Renderer {
     priv mirror_w: u32 = 0u32
     priv mirror_h: u32 = 0u32
     priv shadow_px: u32 = 0u32
+    /// Vertices of each kind of ground cover's mesh, and how many of each stand in the place.
+    priv cover_vertices: [u32; 5] = [0u32; 5]
+    priv cover_spots: [u32; 5] = [0u32; 5]
     /// Vertices of each kind of spark's mesh, and how many of each are in the air.
     priv spark_vertices: [u32; 6] = [0u32; 6]
     priv spark_counts: [u32; 6] = [0u32; 6]
@@ -222,6 +231,18 @@ pub fn Renderer.new() -> Renderer {
 /// Forgets what the GPU held: call after the WebGL context was lost.
 pub fn Renderer.reset(mut r: Renderer) {
     r = Renderer {}
+}
+
+/// How many triangles one pass draws of what stands in the place for good: the ground
+/// and its cover, props, garden, water, trees, plants and rocks. Figures, crops,
+/// furniture and what is in the air come on top and are few.
+pub fn Renderer.triangles(r: Renderer) -> u32 {
+    let vertices = r.ground_vertices + r.props_vertices + r.garden_vertices + r.water_vertices
+    for k in 0..r.cover_vertices.len() { vertices += r.cover_vertices[k] * r.cover_spots[k] }
+    for k in 0..r.tree_vertices.len() { vertices += r.tree_vertices[k] * r.tree_stands[k] }
+    for k in 0..r.plant_stand.len() { vertices += r.plant_stand[k] * r.plant_spots[k] + r.plant_pick[k] * r.plant_ripe[k] }
+    for k in 0..r.rock_stand.len() { vertices += r.rock_stand[k] * r.rock_spots[k] + r.rock_pick[k] * r.rock_whole[k] }
+    vertices / 3u32
 }
 
 /// Target pixels along a side of `css` CSS pixels, rounded as the adapter rounds.

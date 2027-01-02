@@ -289,6 +289,36 @@ to 3, and are said here so that the plan is not read as a description.
 - **Restored places that give back** beyond opening ways: painted ground does not
   grow better crops.
 
+## After milestone 3: what the owner asked for next
+
+The brief ends at milestone 3. The owner then played the game and asked for the
+following, which was done in this order.
+
+| Step | State | How it was checked |
+| --- | --- | --- |
+| The goal leads only to what is there | done | it led to twigs already gathered: simulation and property tests; what a place left behind still has is known from afar |
+| A new game from the settings | done | keeps the game in play, which can be brought back, also after a reload (that way back had been written and never read): app tests; the tutorial's browser suite |
+| Materials and a rim of light | done | roughness and metal per outline group, a highlight in two bands; the lit side of silhouettes: pictures |
+| Water that mirrors | done | a mirrored pass at half size where there is a pond: render tests; pictures |
+| Light in the air | done | a quarter-size pass, rays through the trees when looking into a low sun: render tests; pictures |
+| What flies off | done | chips, leaves, drops, dust, rings on water, thrown by what is done: app and render tests; a picture from the mining suite |
+| More to look at | done | ground cover, eyes, richer trees and buildings: render tests with a count of triangles; pictures |
+
+The owner asked for "PBR materials"; what was agreed and built keeps the drawn
+look: the physics of a highlight, cut into a drawing's two bands.
+
+### Not yet verified
+
+- **Frame rate on a phone.** This is the step most likely to cost frames: up to
+  twice the triangles, one more pass at Mill Brook, a small pass when looking into
+  a low sun, more work per pixel in both fragment shaders. On the software renderer
+  the Meadow draws 15 frames in three seconds where it drew 17 or 18. "Low"
+  graphics leave out the mirror, the light in the air and the ground cover.
+- **Whether the rays, the rim and the mirror look right on a real screen**, in
+  motion: they were judged from still pictures.
+- **Sparks in motion**: how long they last and how far they fly was set by
+  reading numbers and one still picture.
+
 ## Kept up to date
 
 This file and `GAME_DESIGN.md` are revised at every milestone.

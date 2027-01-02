@@ -9,10 +9,10 @@ frame rate, and the milestone 2 build has not been on a device.
 
 | Budget | Limit | Now | Where |
 | --- | ---: | ---: | --- |
-| Game module, gzip | 260 KB | 224.8 KB | `tools budget` |
+| Game module, gzip | 260 KB | 237.7 KB | `tools budget` |
 | Scripts, gzip | 45 KB | 40.3 KB | `tools budget` |
 | Styles, gzip | 4 KB | 2.2 KB | `tools budget` |
-| Script time per steady frame | 4 ms | 0.5 to 0.6 ms | browser test, DevTools `ScriptDuration` |
+| Script time per steady frame | 4 ms | 0.7 ms | browser test, DevTools `ScriptDuration` |
 
 The module's limit was 160 KB for milestone 0, when the module weighed 88 KB and held
 a meadow and a walk. Milestone 1 added the whole game (items, farming, crafting,
@@ -43,6 +43,27 @@ Script time is everything the page's main thread runs for a frame: blood-web's r
 the island (simulation ticks, pose, camera, encoding the frame) and the adapter replaying
 about 2 KB of commands. It was measured in headless Chromium on a 4-core cloud VM. It
 does not include the GPU's work.
+
+## Triangles
+
+Counted by `Renderer.triangles()`: what stands in a place for good (ground and its
+cover, props, garden, water, trees, plants, rocks), drawn once per pass. A frame
+has two passes (shadow and wash), three at Mill Brook on "high" graphics (the
+mirror). Figures, crops, furniture and what is in the air come on top and are few.
+
+| Place | Before the added detail | After | Of which ground cover |
+| --- | ---: | ---: | --- |
+| The Meadow | 77,539 | 132,181 | left out on "low" |
+| Hollow | 43,492 | 69,602 | |
+| Mill Brook | 42,313 | 74,643 | |
+| Quarry Ridge | 29,005 | 57,198 | |
+| The Old Orchard | 51,509 | 79,531 | |
+
+A test holds every place under 160,000. On the software renderer the Meadow went
+from 17 or 18 frames in three seconds to 15, and the script time per frame from
+0.6 to 0.7 ms (more draws). What a phone makes of it has not been measured; the
+owner's iPhone held 60 frames per second at milestone 1, with a little over half
+of today's triangles and none of the new passes.
 
 ## What a first visit downloads
 

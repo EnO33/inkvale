@@ -80,6 +80,28 @@ priv fn add_body(mut m: Mesh) {
     )
     let leather = Paint { color: rgb(0.63, 0.47, 0.31), ink: INK_BAG }
     m.blob(Blob { centre: rgb(-0.25, 0.80, -0.03), radii: rgb(0.075, 0.11, 0.13), bands: 4u32, sides: 6u32 }, leather)
+    // The satchel's strap across the chest, a belt, and a buckle that catches the light.
+    let strap = math.Mat4.from_translation(rgb(0.0, 1.1, 0.0)).mul(math.Mat4.from_rotation_z(-0.62))
+    m.slab(rgb(0.018, 0.34, 0.165), strap, leather)
+    m.lathe([Ring { y: 0.93, radius: 0.225 }, Ring { y: 0.98, radius: 0.225 }], 10u32, flatten, leather)
+    m.slab(rgb(0.03, 0.03, 0.01), math.Mat4.from_translation(rgb(0.0, 0.955, 0.165)), Paint { color: rgb(0.80, 0.68, 0.38), ink: INK_IRON })
+    // A band round the hat and a scarf whose end hangs down the back.
+    let band = Paint { color: rgb(0.36, 0.40, 0.56), ink: INK_HAT }
+    m.lathe([Ring { y: 1.715, radius: 0.14 }, Ring { y: 1.75, radius: 0.135 }], 12u32, math.Mat4.IDENTITY, band)
+    let scarf = Paint { color: rgb(0.93, 0.86, 0.66), ink: INK_BAG }
+    m.lathe([Ring { y: 1.42, radius: 0.105 }, Ring { y: 1.5, radius: 0.09 }], 8u32, math.Mat4.IDENTITY, scarf)
+    m.slab(rgb(0.05, 0.16, 0.012), math.Mat4.from_translation(rgb(0.07, 1.28, -0.165)).mul(math.Mat4.from_rotation_z(0.12)), scarf)
+    add_eyes(mut m, 1.625, 0.12)
+}
+
+/// Two eyes on the front of a head whose middle is at height `y` and whose face is
+/// `front` metres ahead of the neck. They are part of the skin, so no line is drawn
+/// round them: two dots, as a face is drawn from a little way off.
+priv fn add_eyes(mut m: Mesh, y: f32, front: f32) {
+    let dark = Paint { color: rgb(0.17, 0.15, 0.19), ink: INK_SKIN }
+    for side in [-1.0f32, 1.0f32] {
+        m.blob(Blob { centre: rgb(side * 0.045, y, front), radii: rgb(0.014, 0.019, 0.01), bands: 3u32, sides: 5u32 }, dark)
+    }
 }
 
 /// One leg hanging from its hip joint at the origin: trouser, boot and foot.

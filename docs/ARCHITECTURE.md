@@ -127,6 +127,20 @@ what falls.
   again when the bits change. The inn and the bell are the state of a quest, not a
   field of their own.
 
+## What is only drawn
+
+Three things the picture has and the simulation does not know of:
+
+- **Ground cover** (`render/cover.blood`): tufts, flowers and pebbles scattered by
+  the zone's seed and its kind of ground, clear of water, beds and anything solid.
+- **Sparks** (`render/sparks.blood`, `app/motes.blood`): the app throws them up
+  from what the simulation reports, moves them each frame and hands the renderer
+  a list; the same first burst is the same every time.
+- **Passes** beside the three of milestone 0 (`render/renderer.blood`): the world
+  mirrored about the water where there is a pond, and a quarter-size pass that
+  looks through the air for light. Both are made only when needed and only on
+  "high" graphics; their samplers point at the paper texture otherwise.
+
 ## The tutorial
 
 `app/tutor.blood` reads the lesson off the game: how far the traveller has walked,
